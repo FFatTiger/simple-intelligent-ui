@@ -171,12 +171,14 @@ Set `--siu-*` properties on an ancestor or on a card. Public suffixes include th
 
 | Group | Suffixes |
 | --- | --- |
-| Surfaces | `bg`, `panel`, `card`, `surface`, `field`, `sel`, `line`, `border`, `divider`, `inner-line`, `inner-radius`, `inner-bg`, `input-bg` |
+| Surfaces | `bg`, `panel`, `card`, `surface`, `field`, `track`, `sel`, `line`, `border`, `divider`, `inner-line`, `inner-radius`, `inner-bg`, `input-bg` |
 | Type and dimensions | `text`, `text2`, `text3`, `user`, `utext`, `font-family`, `card-width`, `fs-xs/sm/md/base/lg/reading`, `sp-1` through `sp-9`, `r-sm/md/lg/xl/card/pill` |
 | Colors | `accent`, `ok`, `live`, `warn`, `danger`, `tint-1` through `tint-3`, `chart-0` through `chart-7` |
 | Controls | `control`, `slider-track`, `slider-fill`, `slider-thumb`, `focus` |
 | Overlays | `shadow` (color), `card-shadow` and `overlay-shadow` (full shadows), `z-menu`, `z-sheet`, `z-lightbox`, `z-tooltip` |
 | Motion | `t-fast/mid/slow`, `ease-in/out` |
+
+Set `--siu-track` for the unfilled track color. `--siu-slider-track` takes precedence on sliders.
 
 ```tsx
 import { CardThemeProvider, CardView } from 'simple-intelligent-ui/react'

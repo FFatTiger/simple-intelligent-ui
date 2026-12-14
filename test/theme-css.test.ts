@@ -68,3 +68,10 @@ it("gives the share ring breathing room and lowers the total slightly", () => {
   expect(css).toMatch(/\.hc-share-center\{[^{}]*padding:3px var\(--_siu-sp-5\) 0;/);
   expect(css).toMatch(/\.hc-share-total\{[^{}]*font-size:20px;[^{}]*line-height:1\.15;/);
 });
+
+it("uses theme track colors unless the slider has a specific override", () => {
+  expect(css).toContain("--_siu-track:var(--siu-track,#d9d9d4);");
+  expect(css).toContain("--_siu-track:var(--siu-track,#45454b);");
+  expect(css.match(/var\(--siu-slider-track,var\(--_siu-track\)\)/g)).toHaveLength(2);
+  expect(css).not.toContain("--_siu-track:linear-gradient(");
+});

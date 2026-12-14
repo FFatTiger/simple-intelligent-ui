@@ -379,7 +379,7 @@ Use named fields on the same card. A root-level `<calc>` defines a unique interm
 </card>
 ```
 
-Use arithmetic, comparisons, `and`, `or`, `not`, `condition ? yes : no` and the functions `min max round floor ceil abs sqrt pow exp ln log10 sum avg if`. Use `round(x, digits)` with integer digits from −10 to 10. Keep expressions within 500 characters and the card within 200 formula slots. A curve takes a slider, rating or number input, 1–3 series and 2–100 samples. Match the field’s legal endpoints. Keep script, network access and external hooks out of the card.
+Use arithmetic, comparisons (`== != < > <= >=`, no chaining, write ranges as `1 < x && x < 10`), `and`, `or`, `not`, `condition ? yes : no` and the functions `min max round floor ceil abs sqrt pow exp ln log10 sum avg if`. Use `round(x, digits)` with integer digits from −10 to 10. Keep expressions within 500 characters and the card within 200 formula slots. A curve takes a slider, rating or number input, 1–3 series and 2–100 samples. Match the field’s legal endpoints. Keep script, network access and external hooks out of the card.
 
 Place `when` and `steps` at the root. Use 2–10 titled steps. Put 1–24 display items in each step or condition. Keep fields, actions, links, images, switches and nested containers outside. Keep prompts, controls, receipt titles and URLs static. Inline badge text can also use `<badge text="Ready" />`. For the Chinese guide see `references/zh.md`.
 

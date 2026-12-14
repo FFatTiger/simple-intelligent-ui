@@ -84,7 +84,7 @@ export const usePart = (): Part =>
   useContext(InstanceTheme)?.part ??
   ((slot, base = "") => ({ className: base, style: undefined, "data-siu-part": slot, "data-variant": undefined }));
 const tokens =
-  `bg panel card field sel line divider inner-line inner-radius surface border inner-bg input-bg text text2 text3 user utext fs-xs fs-sm fs-md fs-base fs-lg sp-1 sp-2 sp-3 sp-4 sp-5 sp-6 sp-7 sp-8 sp-9 r-sm r-md r-lg r-xl r-card r-pill font-family fs-reading card-width accent ok live warn danger tint-1 tint-2 tint-3 control slider-track slider-fill slider-thumb focus chart-0 chart-1 chart-2 chart-3 chart-4 chart-5 chart-6 chart-7 shadow card-shadow overlay-shadow t-fast t-mid t-slow ease-in ease-out z-menu z-sheet z-lightbox z-tooltip`.split(
+  `bg panel card field track sel line divider inner-line inner-radius surface border inner-bg input-bg text text2 text3 user utext fs-xs fs-sm fs-md fs-base fs-lg sp-1 sp-2 sp-3 sp-4 sp-5 sp-6 sp-7 sp-8 sp-9 r-sm r-md r-lg r-xl r-card r-pill font-family fs-reading card-width accent ok live warn danger tint-1 tint-2 tint-3 control slider-track slider-fill slider-thumb focus chart-0 chart-1 chart-2 chart-3 chart-4 chart-5 chart-6 chart-7 shadow card-shadow overlay-shadow t-fast t-mid t-slow ease-in ease-out z-menu z-sheet z-lightbox z-tooltip`.split(
     " ",
   );
 export const useBeforePaint = typeof document === "undefined" ? useEffect : useLayoutEffect;

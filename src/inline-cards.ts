@@ -1059,18 +1059,14 @@ export function trendDomain(
   if (!values.length) return { min: 0, max: 1 };
   const min = Math.min(...values);
   const max = Math.max(...values);
-  if (style === "bar") {
-    const rawMin = Math.min(0, min);
-    const rawMax = Math.max(0, max);
-    if (rawMin === 0 && rawMax === 0) return { min: 0, max: 1 };
-    return { min: rawMin, max: rawMax };
-  }
-  if (min === max) {
-    const pad = Math.abs(min) * 0.1 || 1;
-    return { min: min - pad, max: max + pad };
-  }
-  const pad = (max - min) * 0.12;
-  return { min: min - pad, max: max + pad };
+  if (min === 0 && max === 0) return { min: 0, max: 1 };
+  if (style === "bar") return { min: Math.min(0, min), max: Math.max(0, max) };
+  const pad = min === max ? Math.abs(min) * 0.1 || 1 : (max - min) * 0.12;
+  // 单侧数据（包括以零为端点的曲线）的留白不跨越零点。
+  return {
+    min: min >= 0 ? Math.max(0, min - pad) : min - pad,
+    max: max <= 0 ? Math.min(0, max + pad) : max + pad,
+  };
 }
 
 /** 把刻度取成 1、2、5 乘 10 的幂这样的整数步长，上下各扩到这个步长的整数倍。 */

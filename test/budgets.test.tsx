@@ -138,3 +138,20 @@ it("preserves static literals, uses numeric slots, and masks unready values", ()
   expect(text).toContain("true | `{n}`");
   expect(cardPlainText(s.card, { formulas: false })).not.toContain("0 / 10");
 });
+
+it("only caches valid expressions in the card plan", () => {
+  const parse = vi.spyOn(expression, "parseFormula");
+  try {
+    const expressions = ["1 < x < 10", "1 < x < 10", "2 + 3", "2 + 3"];
+    const plan = compileCard({ body: { elements: [
+      { tag: "input", name: "x" },
+      ...expressions.map((value, i) => ({ tag: "calc" as const, name: `v${i}`, value })),
+    ] } });
+    expect(parse.mock.calls.map(([source]) => source)).toEqual(["1 < x < 10", "1 < x < 10", "2 + 3"]);
+    expect(plan.slots.slice(0, 2)).toEqual([undefined, undefined]);
+    expect(plan.slots[2]).toBe(plan.slots[3]);
+    expect(plan.diagnostics.map(d => d.code)).toEqual(["chained_comparison", "chained_comparison"]);
+  } finally {
+    parse.mockRestore();
+  }
+});

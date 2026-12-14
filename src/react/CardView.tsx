@@ -1065,11 +1065,6 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
   const style = element.style === "bar" ? "bar" : "line";
   const prepared = prepareTrendSeries(series, unit);
   const domain = tidyTrendDomain(trendDomain(prepared, style));
-  const ys=prepared.flatMap(s=>s.points.map(p=>p.value).filter((v):v is number=>v!==null));
-  if(samples){
-    if(Math.min(...ys)>=0) domain.min=Math.max(0,domain.min);
-    else if(Math.max(...ys)<=0) domain.max=Math.min(0,domain.max);
-  }
   if(!Number.isFinite(domain.min) || !Number.isFinite(domain.max) || !Number.isFinite(domain.max-domain.min)) {
     domain.min=-Number.MAX_VALUE/2;domain.max=Number.MAX_VALUE/2;
   }

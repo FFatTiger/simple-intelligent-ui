@@ -930,6 +930,16 @@ describe("正文里的卡片：趋势、条形、时间线的文字摘要和刻�
     expect(cardHistorySummary(card)).toBe("（卡片「一周概览」：订单走势；堂食：周一 12 单、周二 15 单、周三 11 单）");
   });
 
+  it("单侧折线留白不跨零，含零和全零序列也保留有效纵轴", () => {
+    const domain = (...values: number[]) => trendDomain([{ points: values.map(value => ({ value })) }]);
+    expect(domain(14, 602).min).toBe(0);
+    expect(domain(-602, -14).max).toBe(0);
+    expect(domain(-10, 10).min).toBeLessThan(-10);
+    expect(domain(0, 602).min).toBe(0);
+    expect(domain(-602, 0).max).toBe(0);
+    expect(domain(0, 0)).toEqual({ min: 0, max: 1 });
+  });
+
   it("纵轴范围按数据上下留空，标签点多了隔几个显示一个", () => {
     expect(trendDomain([{ points: [{ value: 20 }, { value: 26 }] }])).toEqual({ min: 19.28, max: 26.72 });
     expect(trendDomain([{ points: [{ value: 5 }] }])).toEqual({ min: 4.5, max: 5.5 });
@@ -1154,5 +1164,29 @@ describe("正文里的卡片：趋势、条形、时间线的文字摘要和刻�
     // replyPlainText 不传 records 时保持原始历史；传入 records 时使用对应记录的当前/快照值
     expect(replyPlainText(src)).toContain("值班排班 [待确认]\n下周一至周三\n☑ 夜班");
     expect(replyPlainText(src, [doneRecord])).toContain("值班排班 [已提交]\n下周一至周三\n☐ 夜班\n☑ 备勤\n值班室：西楼\n备注：提交时备注\n［确认排班］");
+  });
+});
+
+describe("条件块的比较运算", () => {
+  const source = (test: string) => `<card title="Range">
+<slider name="x" label="X" min="0" max="100" default="50" />
+<when test="{${test}}"><callout tone="info" title="In range">Between 1 and 10</callout></when>
+Value {x}. {1 < x < 10 is the range}
+</card>`;
+
+  it("连写比较上报明确诊断并隐藏条件块，保留普通花括号正文", () => {
+    const parsed = parseReply(source("1 < x < 10"));
+    expect(parsed.issues.map(i => i.code)).toEqual(["chained_comparison"]);
+    const plain = cardPlainText(cards(parsed.segments)[0].card, { mode: "current", values: { x: 5 } });
+    expect(plain).not.toContain("Between 1 and 10");
+    expect(plain).toContain("Value 5. {1 < x < 10 is the range}");
+  });
+
+  it("拆开的区间按实际字段值切换显示", () => {
+    const parsed = parseReply(source("1 < x && x < 10"));
+    expect(parsed.issues).toEqual([]);
+    const plain = (x: number) => cardPlainText(cards(parsed.segments)[0].card, { mode: "current", values: { x } });
+    expect(plain(5)).toContain("Between 1 and 10");
+    expect(plain(50)).not.toContain("Between 1 and 10");
   });
 });

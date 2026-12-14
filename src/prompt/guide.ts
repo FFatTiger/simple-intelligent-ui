@@ -480,7 +480,7 @@ carousel 放 2–10 个 slide。title 和 cover 必填，alt 默认标题。sour
 </card>
 \`\`\`
 
-支持算术、比较、\`and\`、\`or\`、\`not\`、\`条件 ? 是 : 否\` 及函数 \`min max round floor ceil abs sqrt pow exp ln log10 sum avg if\`。\`round(x, 位数)\` 的位数取 −10 到 10 的整数。单式最多 500 码元，全卡最多 200 个公式槽。曲线横轴用滑块、评分或数字框，端点须合法，1–3 条系列，每条 2–100 个样点。只在本地计算，不接脚本、网络和外部钩子。
+支持算术、比较（\`== != < > <= >=\`，不能连写，区间写成 \`1 < x && x < 10\`）、\`and\`、\`or\`、\`not\`、\`条件 ? 是 : 否\` 及函数 \`min max round floor ceil abs sqrt pow exp ln log10 sum avg if\`。\`round(x, 位数)\` 的位数取 −10 到 10 的整数。单式最多 500 码元，全卡最多 200 个公式槽。曲线横轴用滑块、评分或数字框，端点须合法，1–3 条系列，每条 2–100 个样点。只在本地计算，不接脚本、网络和外部钩子。
 
 \`when\` 和 \`steps\` 都放在根级。每组 2–10 步，每步有标题。每步或条件块放 1–24 个纯展示组件，字段、动作、链接、图片、开关和其他容器放在外面。题干、控件、回执标题和地址保持静态。行内徽标也可写成 \`<badge text="就绪" />\`。
 
@@ -873,7 +873,7 @@ Use named fields on the same card. A root-level \`<calc>\` defines a unique inte
 </card>
 \`\`\`
 
-Use arithmetic, comparisons, \`and\`, \`or\`, \`not\`, \`condition ? yes : no\` and the functions \`min max round floor ceil abs sqrt pow exp ln log10 sum avg if\`. Use \`round(x, digits)\` with integer digits from −10 to 10. Keep expressions within 500 characters and the card within 200 formula slots. A curve takes a slider, rating or number input, 1–3 series and 2–100 samples. Match the field’s legal endpoints. Keep script, network access and external hooks out of the card.
+Use arithmetic, comparisons (\`== != < > <= >=\`, no chaining, write ranges as \`1 < x && x < 10\`), \`and\`, \`or\`, \`not\`, \`condition ? yes : no\` and the functions \`min max round floor ceil abs sqrt pow exp ln log10 sum avg if\`. Use \`round(x, digits)\` with integer digits from −10 to 10. Keep expressions within 500 characters and the card within 200 formula slots. A curve takes a slider, rating or number input, 1–3 series and 2–100 samples. Match the field’s legal endpoints. Keep script, network access and external hooks out of the card.
 
 Place \`when\` and \`steps\` at the root. Use 2–10 titled steps. Put 1–24 display items in each step or condition. Keep fields, actions, links, images, switches and nested containers outside. Keep prompts, controls, receipt titles and URLs static. Inline badge text can also use \`<badge text="Ready" />\`. For the Chinese guide see \`references/zh.md\`.
 

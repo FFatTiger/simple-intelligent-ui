@@ -63,6 +63,7 @@ it("bridges only the allowed portal variables without sharing per-card results",
     const copy = new Map<string, string>();
     const source = new Map([
       ["--siu-control", color],
+      ["--siu-track", color],
       ["--share-c7", color],
       ["--host-only", "private"],
       ["--hc-surface", color],
@@ -76,6 +77,7 @@ it("bridges only the allowed portal variables without sharing per-card results",
     b = bridge("blue");
   expect(a.get("--share-c7")).toBe("var(--siu-chart-7,red)");
   expect(b.get("--siu-control")).toBe("blue");
+  expect(a.get("--siu-track")).toBe("red");
   expect(a.has("--host-only")).toBe(false);
   expect(b.get("--hc-surface")).toBe("var(--siu-surface,blue)");
 });

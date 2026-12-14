@@ -133,10 +133,143 @@ Here is a live checklist card (no buttons — edits save silently via \`onValues
 
 <card title="Broken Telemetry Draft" magic-glow="neon" badge="Partial" tone="warning">
 <stat label="Throughput" value="840 req/s" sparkle="yes" />
-<trend title="Too Few Points" labels="Mon|Tue" values="12|19" />
 <callout tone="info" title="Graceful fallback">
 Unknown attributes are ignored, invalid link protocols become non-clickable text, and an unclosed \`</card>\` auto-closes at the end of the reply.
 </callout>
 <button url="ftp://files.example.com/raw.csv">Download CSV</button>`,
+  },
+];
+
+export const DEMO_EXAMPLES_ZH: DemoExample[] = [
+  {
+    id: "stats",
+    label: "周报",
+    prompt: "烘焙坊这周怎么样？",
+    reply: `这周烘焙量一路上涨，埃塞俄比亚单品占了最大头。
+
+<card title="烘焙坊周报" subtitle="批次记录 · 10月12日 – 10月18日" badge="达标" tone="success">
+<stat label="烘焙产量" value="318" unit="kg" note="比上周 +9.4%" tone="good" trend="245,262,278,291,318" />
+<stat label="损耗率" value="1.8%" note="目标 ≤ 2.5%" tone="good" />
+<stat label="批发待发" value="6" unit="单" note="今天发 2 单" />
+
+<share title="生豆产地构成" unit="kg" total-label="合计">
+  <part label="埃塞俄比亚 耶加雪菲" value="132" />
+  <part label="哥伦比亚 慧兰" value="94" />
+  <part label="危地马拉 安提瓜" value="58" />
+  <part label="瑞士水洗低因" value="34" />
+</share>
+</card>
+
+要不要我把下周的生豆补货单也拟好？`,
+  },
+  {
+    id: "items",
+    label: "订单进度",
+    prompt: "4821 号订单到哪一步了？有卡住的吗？",
+    reply: `四个环节已经走完三个，还有一个国际包裹缺报关信息。
+
+<card title="书店订单 #4821" subtitle="24 本 · 秋季书目预订" badge="打包中" tone="info">
+<progress label="履约进度" steps="拣货|核对|打包|发出" current="3" />
+<progress label="已贴面单" value="19" total="24" />
+
+<item icon="doc" title="国内标准件（18 个包裹）" sub="快递 16:30 上门取件" badge="就绪" tone="success" />
+<item icon="globe" title="欧盟航空小包（4 个包裹）" sub="报关发票已附上" value="4.6 kg" />
+<item icon="alert" title="日本特快（2 个包裹）" sub="画册缺 HS 编码">
+  <button action="fix_customs">补 HS 编码</button>
+</item>
+</card>`,
+  },
+  {
+    id: "table",
+    label: "对比",
+    prompt: "比较一下这周末能租的几套镜头。",
+    reply: `三套周末租赁镜头，按价格、重量和能不能取到对比如下。
+
+<card title="周末相机器材租赁" subtitle="周五 18:00 – 周一 10:00 · 三天价" badge="有货" tone="info">
+| 套装 | 租金 | 重量 | 状态 |
+| --- | ---: | ---: | --- |
+| 35mm f/1.4 定焦 | ¥320 | 524 g | <badge tone="success">可取</badge> |
+| 24–70mm f/2.8 变焦 | ¥420 | 695 g | <badge tone="warning">仅剩 1 套</badge> |
+| 70–200mm f/4 长焦 | ¥380 | 794 g | <badge tone="success">可取</badge> |
+
+<columns weights="1 1">
+<col>
+**扫街最合适**
+最轻，光圈最大，傍晚光线也够用。
+</col>
+<col>
+**最全能**
+人像和室内都能拍，不用换镜头。
+</col>
+</columns>
+
+<details>
+<summary>押金和损坏保障</summary>
+
+- 押金：**¥1500**（归还后解冻）
+- 可选意外损坏保障：**¥80/天**
+- 取件前 24 小时可免费取消
+</details>
+</card>`,
+  },
+  {
+    id: "trend",
+    label: "故障记录",
+    prompt: "东区温室今天出什么事了？",
+    reply: `14:10 天窗电机卡住后东区升温，手动接管后已经回到目标范围。
+
+<card title="植物温室 · 东区" subtitle="24 小时传感器数据和故障记录" badge="已恢复" tone="success">
+<trend title="东区温度" unit="°C" labels="08:00|10:00|12:00|14:00|16:00|18:00" values="21.4|22.8|24.1|28.6|24.9|22.1" />
+
+<bars title="湿度与目标的差值" unit="%" sort="desc">
+  <part label="蕨类馆" value="4" sub="略潮" />
+  <part label="兰花育苗区" value="1" />
+  <part label="东区" value="-6" sub="通风后偏干" />
+</bars>
+
+<timeline title="故障记录">
+  <event time="14:10" title="天窗执行器卡住" sub="20 分钟内升温 4.5 °C" tone="danger" />
+  <event time="14:28" title="拉开遮阳网、开备用风机" sub="远程手动接管" tone="active" />
+  <event time="15:05" title="回到 21–25 °C 区间" sub="自动排程恢复正常" tone="success" />
+</timeline>
+</card>`,
+  },
+  {
+    id: "form",
+    label: "报名表",
+    prompt: "帮我报名这周末的陶艺课。",
+    reply: `在下面选一个时段；课前准备清单随时可以勾。
+
+<card title="周末拉坯体验课" subtitle="小工作室 · 每场最多 8 人" badge="报名中" tone="info">
+<choice name="session" label="上课时段" options="周六 10:00|周六 14:30|周日 11:00" default="周六 10:00" required />
+<choice name="glaze" label="想试的釉色" options="青瓷|哑光白|铁斑|钴蓝" default="青瓷|铁斑" multiple />
+<date name="pickup" label="烧好后哪天来取" default="2026-12-26" required />
+<toggle name="apron" label="借一条工作室围裙" checked />
+<input name="note" label="经验或备注" placeholder="比如：第一次上拉坯机" />
+<button primary submit action="book">确认报名</button>
+<button action="waitlist">排候补</button>
+<button url="https://example.com/studio-guide">常见问题</button>
+</card>
+
+这张是课前清单（没有按钮，改了就悄悄保存，不会锁住）：
+
+<card title="来之前">
+<toggle name="nails" label="把指甲剪短" />
+<toggle name="clothes" label="穿耐脏的袖子和包头鞋" checked />
+<input name="idea" label="想做什么" placeholder="比如：茶杯或面碗" />
+</card>`,
+  },
+  {
+    id: "malformed",
+    label: "写坏的卡片",
+    prompt: "模型把卡片写坏了会怎样？",
+    reply: `就算模型编了不存在的属性、忘了闭合标签、写了不合法的链接，解析器也会尽量画出来，并给出结构化的 \`issues\`。
+
+<card title="遥测草稿（写坏了）" magic-glow="neon" badge="部分" tone="warning">
+<stat label="吞吐量" value="840 req/s" sparkle="yes" />
+<callout tone="info" title="出错也能显示">
+不认识的属性直接忽略，不合法的链接协议变成不可点的文字，没闭合的 \`</card>\` 在回复结尾自动补上。
+</callout>
+<button url="ftp://files.example.com/raw.csv">下载 CSV</button>`,
   },
 ];

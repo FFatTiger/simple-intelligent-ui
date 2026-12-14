@@ -1,12 +1,124 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseReply, type Card, type CardActionRequest, type CardState } from "../src/index.js";
-import { InlineCardMessage } from "../src/react/index.js";
-import { DEMO_EXAMPLES, type DemoExample } from "./examples.js";
+import { InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
+import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH, type DemoExample } from "./examples.js";
+import { GALLERY } from "./gallery.js";
+import { highlightMarkup, highlightTsx } from "./highlight.js";
 import { DemoMarkdown } from "./markdown.js";
 
 const REPO = "https://github.com/FFatTiger/simple-intelligent-ui";
 const NPM = "https://www.npmjs.com/package/simple-intelligent-ui";
 const INSTALL = "npm i simple-intelligent-ui";
+
+type Lang = "en" | "zh";
+
+const T = {
+  en: {
+    docs: "Docs",
+    gallery: "Components",
+    eyebrow: "Open source · MIT · React renderer, framework-free core",
+    h1a: "Cards that live",
+    h1b: "inside the chat.",
+    lede: (c: ReactNode) => <>Let your model drop a {c} into an ordinary Markdown reply. It streams in place, between the words, and the conversation stays a conversation.</>,
+    start: "Get started",
+    copy: "Copy",
+    copied: "Copied",
+    assistant: "Assistant",
+    typing: "typing…",
+    online: "online",
+    replay: "Replay",
+    composer: "Reply to Assistant…",
+    modelOutput: "Model output",
+    callbacks: "Callbacks",
+    sourceNote: (c: ReactNode) => <>What the model actually wrote — plain Markdown with {c} tags. Edit it and the chat updates.</>,
+    segments: (s: number, c: number) => `${s} segments · ${c} ${c === 1 ? "card" : "cards"}`,
+    recovered: (n: number) => `${n} recovered ${n === 1 ? "issue" : "issues"}`,
+    valid: "valid",
+    eventsNote: (a: ReactNode, b: ReactNode) => <>Editing a field fires {a} — saved quietly, the model isn't woken. Pressing a button fires {b} with every value, and the card freezes.</>,
+    eventsEmpty: "Try a field or button in the chat.",
+    features: [
+      ["Stays a conversation", "Cards sit between paragraphs in the order the model wrote them. No tool calls, no generated app — just a reply that happens to have structure."],
+      ["Small models get it right", "The whole syntax fits in a ~2 KB cheatsheet. Unknown attributes are ignored and unclosed tags close themselves, so a sloppy card still renders."],
+      ["Interaction that respects the turn", "Changing a field just saves the value. Only a button press sends an answer back to the model — with a snapshot of the whole card."],
+    ],
+    galleryTitle: "Every component",
+    galleryLede: "Fourteen building blocks, each one live below. Click a button, change a field — it all works.",
+    showSource: "Show markup",
+    hideSource: "Hide markup",
+    startTitle: "Two steps to wire it up",
+    startBody: (c: ReactNode) => <>Add the cheatsheet to your system prompt, then render replies with {c}. The core parser has no dependencies, so you can also parse on the server and render anywhere.</>,
+    guide: "Read the full guide →",
+    quick: `import { InlineCardMessage } from "simple-intelligent-ui/react";
+import { getCardCheatsheet } from "simple-intelligent-ui/prompt";
+import "simple-intelligent-ui/styles.css";
+
+// 1. Teach the model the syntax
+const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\\n\\n");
+
+// 2. Render whatever it replies — streaming is fine
+<InlineCardMessage
+  text={reply}
+  streaming={isStreaming}
+  onAction={(req) => sendToModel(req)}     // a button was pressed
+  onValuesChange={(delta) => save(delta)}  // a field changed
+/>`,
+    examples: DEMO_EXAMPLES,
+  },
+  zh: {
+    docs: "文档",
+    gallery: "组件",
+    eyebrow: "开源 · MIT · React 渲染器，核心不依赖任何框架",
+    h1a: "卡片，",
+    h1b: "长在对话里。",
+    lede: (c: ReactNode) => <>让模型在普通的 Markdown 回复里直接写一个 {c}。它边生成边出现在文字之间，对话还是对话，不会变成一个应用。</>,
+    start: "开始使用",
+    copy: "复制",
+    copied: "已复制",
+    assistant: "助手",
+    typing: "正在输入…",
+    online: "在线",
+    replay: "重播",
+    composer: "回复助手…",
+    modelOutput: "模型原文",
+    callbacks: "回调",
+    sourceNote: (c: ReactNode) => <>模型实际写出来的东西：普通 Markdown 加 {c} 标签。改这里，左边跟着变。</>,
+    segments: (s: number, c: number) => `${s} 段 · ${c} 张卡片`,
+    recovered: (n: number) => `修复了 ${n} 处问题`,
+    valid: "无错误",
+    eventsNote: (a: ReactNode, b: ReactNode) => <>改字段触发 {a}：只存值，不叫醒模型。按按钮触发 {b}：带上卡片里所有的值发回去，卡片随即锁定。</>,
+    eventsEmpty: "在左边的卡片里改个字段或者按个按钮试试。",
+    features: [
+      ["还是一段对话", "卡片按模型写的顺序夹在段落之间。不用工具调用，也不生成应用，只是一条恰好带了结构的回复。"],
+      ["小模型也写得对", "整套写法压在约 2 KB 的速查里。不认识的属性直接忽略，没闭合的标签自动补上，写得潦草也能显示。"],
+      ["交互不抢话", "改字段只是把值存下来；只有按按钮才把答案发回给模型，附上整张卡片的快照。"],
+    ],
+    galleryTitle: "组件一览",
+    galleryLede: "十四类组件，下面每一个都是真的在跑：按钮能按，字段能改。",
+    showSource: "查看写法",
+    hideSource: "收起写法",
+    startTitle: "两步接进你的项目",
+    startBody: (c: ReactNode) => <>把速查加进系统提示词，再用 {c} 渲染回复。核心解析器没有任何依赖，也可以在服务端解析、在任何地方渲染。</>,
+    guide: "看完整文档 →",
+    quick: `import { InlineCardMessage, ZH_CARD_MESSAGES } from "simple-intelligent-ui/react";
+import { getCardCheatsheet } from "simple-intelligent-ui/prompt";
+import "simple-intelligent-ui/styles.css";
+
+// 1. 教模型写法
+const system = ["你是一个助手。", getCardCheatsheet("zh")].join("\\n\\n");
+
+// 2. 渲染它的回复，流式输出也可以
+<InlineCardMessage
+  text={reply}
+  streaming={isStreaming}
+  messages={ZH_CARD_MESSAGES}             // 卡片界面用中文
+  onAction={(req) => sendToModel(req)}     // 按了按钮
+  onValuesChange={(delta) => save(delta)}  // 改了字段
+/>`,
+    examples: DEMO_EXAMPLES_ZH,
+  },
+} as const;
+
+type Strings = (typeof T)[Lang];
 
 interface EventEntry {
   id: number;
@@ -33,7 +145,20 @@ function useTheme() {
   return [theme, () => setTheme((t) => (t === "light" ? "dark" : "light"))] as const;
 }
 
-function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+function useLang() {
+  const [lang, setLang] = useState<Lang>(() => {
+    const p = param("lang");
+    if (p === "zh" || p === "en") return p;
+    return navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
+  });
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    document.title = lang === "zh" ? "simple-intelligent-ui · 长在对话里的卡片" : "simple-intelligent-ui — cards that live inside the chat";
+  }, [lang]);
+  return [lang, setLang] as const;
+}
+
+function CopyButton({ text, s }: { text: string; s: Strings }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -45,7 +170,7 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
         setTimeout(() => setDone(false), 1400);
       }}
     >
-      {done ? "Copied" : label}
+      {done ? s.copied : s.copy}
     </button>
   );
 }
@@ -69,62 +194,33 @@ function ThemeIcon({ dark }: { dark: boolean }) {
   );
 }
 
-/** One example played as a chat turn: user bubble, then the assistant reply streaming in. */
-function Playground() {
-  const initial = DEMO_EXAMPLES.find((e) => e.id === param("example")) ?? DEMO_EXAMPLES[0]!;
-  const [example, setExample] = useState<DemoExample>(initial);
-  const [source, setSource] = useState(initial.reply);
-  const [offset, setOffset] = useState(shouldStream() ? 0 : initial.reply.length);
+/** Editable code with a highlighted layer under a transparent textarea. */
+function CodeEditor({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const pre = useRef<HTMLPreElement>(null);
+  return (
+    <div className="d-editor">
+      <pre ref={pre} aria-hidden="true"><code>{highlightMarkup(value)}{"\n"}</code></pre>
+      <textarea
+        aria-label={label}
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onScroll={(e) => {
+          if (pre.current) {
+            pre.current.scrollTop = e.currentTarget.scrollTop;
+            pre.current.scrollLeft = e.currentTarget.scrollLeft;
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+/** Card state handling shared by the playground and the gallery tiles. */
+function useCardRecords(log?: (kind: EventEntry["kind"], payload: unknown) => void) {
   const [records, setRecords] = useState<Array<CardState | undefined>>([]);
-  const [events, setEvents] = useState<EventEntry[]>([]);
-  const [tab, setTab] = useState<"source" | "events">("source");
-  const seq = useRef(0);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const scroller = useRef<HTMLDivElement>(null);
-
-  const streaming = offset < source.length;
-
-  const play = (text: string) => {
-    clearInterval(timer.current);
-    setRecords([]);
-    if (!shouldStream()) return setOffset(text.length);
-    let pos = 0;
-    setOffset(0);
-    timer.current = setInterval(() => {
-      pos = Math.min(text.length, pos + 5);
-      setOffset(pos);
-      if (pos >= text.length) clearInterval(timer.current);
-    }, 22);
-  };
-
-  useEffect(() => {
-    play(initial.reply);
-    return () => clearInterval(timer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (el && streaming) el.scrollTop = el.scrollHeight;
-  }, [offset, streaming]);
-
-  const pick = (next: DemoExample) => {
-    setExample(next);
-    setSource(next.reply);
-    if (scroller.current) scroller.current.scrollTop = 0;
-    play(next.reply);
-  };
-
-  const shown = source.slice(0, offset);
-  const parsed = useMemo(() => parseReply(source), [source]);
-  const cards = parsed.segments.filter((s) => s.type === "card").length;
-
-  const log = (kind: EventEntry["kind"], payload: unknown) => {
-    setEvents((prev) => [{ id: ++seq.current, kind, time: new Date().toTimeString().slice(0, 8), payload }, ...prev].slice(0, 30));
-  };
-
   const onAction = (req: CardActionRequest, { cardIndex, card }: { cardIndex: number; card: Card }) => {
-    log("onAction", { cardIndex, ...req });
+    log?.("onAction", { cardIndex, ...req });
     setRecords((prev) => {
       const next = [...prev];
       const old = next[cardIndex];
@@ -138,9 +234,8 @@ function Playground() {
       return next;
     });
   };
-
   const onValuesChange = (delta: Record<string, unknown>, { cardIndex, card }: { cardIndex: number; card: Card }) => {
-    log("onValuesChange", { cardIndex, delta });
+    log?.("onValuesChange", { cardIndex, delta });
     setRecords((prev) => {
       const next = [...prev];
       const old = next[cardIndex];
@@ -149,77 +244,127 @@ function Playground() {
       return next;
     });
   };
+  return { records, setRecords, onAction, onValuesChange };
+}
+
+function Reply({ text, streaming, lang, cards }: { text: string; streaming?: boolean; lang: Lang; cards: ReturnType<typeof useCardRecords> }) {
+  return (
+    <InlineCardMessage
+      text={text}
+      streaming={streaming}
+      records={cards.records}
+      messages={lang === "zh" ? ZH_CARD_MESSAGES : undefined}
+      onAction={cards.onAction}
+      onValuesChange={cards.onValuesChange}
+      renderText={(t) => <DemoMarkdown className="d-text" text={t} />}
+      renderMarkdown={({ text: t, className, inline }) => <DemoMarkdown className={className} text={t} inline={inline} />}
+    />
+  );
+}
+
+/** One example played as a chat turn: user bubble, then the assistant reply streaming in. */
+function Playground({ s, lang }: { s: Strings; lang: Lang }) {
+  const examples = s.examples;
+  const [exampleId, setExampleId] = useState(() => (examples.some((e) => e.id === param("example")) ? param("example")! : examples[0]!.id));
+  const example: DemoExample = examples.find((e) => e.id === exampleId) ?? examples[0]!;
+  const [source, setSource] = useState(example.reply);
+  const [offset, setOffset] = useState(shouldStream() ? 0 : example.reply.length);
+  const [events, setEvents] = useState<EventEntry[]>([]);
+  const [tab, setTab] = useState<"source" | "events">("source");
+  const seq = useRef(0);
+  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const scroller = useRef<HTMLDivElement>(null);
+  const cards = useCardRecords((kind, payload) =>
+    setEvents((prev) => [{ id: ++seq.current, kind, time: new Date().toTimeString().slice(0, 8), payload }, ...prev].slice(0, 30)),
+  );
+
+  const streaming = offset < source.length;
+
+  const play = (text: string) => {
+    clearInterval(timer.current);
+    cards.setRecords([]);
+    setSource(text);
+    if (!shouldStream()) return setOffset(text.length);
+    let pos = 0;
+    setOffset(0);
+    timer.current = setInterval(() => {
+      pos = Math.min(text.length, pos + (lang === "zh" ? 3 : 5));
+      setOffset(pos);
+      if (pos >= text.length) clearInterval(timer.current);
+    }, 22);
+  };
+
+  // Start (or restart after a language switch) the current example.
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+    play(example.reply);
+    return () => clearInterval(timer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [example.reply]);
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (el && streaming) el.scrollTop = el.scrollHeight;
+  }, [offset, streaming]);
+
+  const parsed = useMemo(() => parseReply(source), [source]);
+  const cardCount = parsed.segments.filter((seg) => seg.type === "card").length;
 
   return (
     <div className="d-play">
-      <div className="d-tabs" role="tablist" aria-label="Examples">
-        {DEMO_EXAMPLES.map((e) => (
-          <button key={e.id} type="button" role="tab" aria-selected={e.id === example.id} className="d-tab" onClick={() => pick(e)}>
+      <div className="d-tabs" role="tablist">
+        {examples.map((e) => (
+          <button key={e.id} type="button" role="tab" aria-selected={e.id === example.id} className="d-tab" onClick={() => setExampleId(e.id)}>
             {e.label}
           </button>
         ))}
       </div>
 
       <div className="d-frame">
-        <section className="d-chat" aria-label="Chat preview">
+        <section className="d-chat">
           <header className="d-chat-head">
             <span className="d-avatar" aria-hidden="true"><Logo /></span>
             <div className="d-chat-title">
-              <strong>Assistant</strong>
-              <span>{streaming ? "typing…" : "online"}</span>
+              <strong>{s.assistant}</strong>
+              <span>{streaming ? s.typing : s.online}</span>
             </div>
-            <button type="button" className="d-ghost" onClick={() => play(source)} disabled={streaming}>
-              Replay
-            </button>
+            <button type="button" className="d-ghost" onClick={() => play(source)} disabled={streaming}>{s.replay}</button>
           </header>
           <div className="d-chat-body" ref={scroller}>
             <div className="d-user"><p>{example.prompt}</p></div>
             <div className="d-reply">
-              <InlineCardMessage
-                text={shown}
-                streaming={streaming}
-                records={records}
-                onAction={onAction}
-                onValuesChange={onValuesChange}
-                renderText={(text) => <DemoMarkdown className="d-text" text={text} />}
-                renderMarkdown={({ text, className, inline }) => <DemoMarkdown className={className} text={text} inline={inline} />}
-              />
+              <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
             </div>
           </div>
           <div className="d-composer" aria-hidden="true">
-            <span>Reply to Assistant…</span>
+            <span>{s.composer}</span>
             <span className="d-send">↑</span>
           </div>
         </section>
 
-        <aside className="d-side" aria-label="Under the hood">
+        <aside className="d-side">
           <div className="d-side-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>
-              Model output
-            </button>
+            <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>{s.modelOutput}</button>
             <button type="button" role="tab" aria-selected={tab === "events"} onClick={() => setTab("events")}>
-              Callbacks{events.length ? <em>{events.length}</em> : null}
+              {s.callbacks}{events.length ? <em>{events.length}</em> : null}
             </button>
           </div>
           {tab === "source" ? (
             <div className="d-source">
-              <p className="d-side-note">
-                What the model actually wrote — plain Markdown with <code>&lt;card&gt;</code> tags. Edit it and the chat updates.
-              </p>
-              <textarea
-                aria-label="Model reply source"
-                spellCheck={false}
+              <p className="d-side-note">{s.sourceNote(<code>&lt;card&gt;</code>)}</p>
+              <CodeEditor
+                label={s.modelOutput}
                 value={source}
-                onChange={(e) => {
+                onChange={(v) => {
                   clearInterval(timer.current);
-                  setSource(e.target.value);
-                  setOffset(e.target.value.length);
-                  setRecords([]);
+                  setSource(v);
+                  setOffset(v.length);
+                  cards.setRecords([]);
                 }}
               />
               <div className="d-source-foot">
-                <span>{parsed.segments.length} segments · {cards} {cards === 1 ? "card" : "cards"}</span>
-                {parsed.issues.length ? <span className="d-warn">{parsed.issues.length} recovered {parsed.issues.length === 1 ? "issue" : "issues"}</span> : <span className="d-ok">valid</span>}
+                <span>{s.segments(parsed.segments.length, cardCount)}</span>
+                {parsed.issues.length ? <span className="d-warn">{s.recovered(parsed.issues.length)}</span> : <span className="d-ok">{s.valid}</span>}
               </div>
               {parsed.issues.length ? (
                 <ul className="d-issues">
@@ -231,11 +376,9 @@ function Playground() {
             </div>
           ) : (
             <div className="d-events">
-              <p className="d-side-note">
-                Editing a field fires <code>onValuesChange</code> — saved quietly, the model isn't woken. Pressing a button fires <code>onAction</code> with every value, and the card freezes.
-              </p>
+              <p className="d-side-note">{s.eventsNote(<code>onValuesChange</code>, <code>onAction</code>)}</p>
               {events.length === 0 ? (
-                <div className="d-empty">Try a field or button in the chat.</div>
+                <div className="d-empty">{s.eventsEmpty}</div>
               ) : (
                 events.map((ev) => (
                   <div className="d-event" key={ev.id}>
@@ -252,61 +395,46 @@ function Playground() {
   );
 }
 
-const FEATURES = [
-  {
-    title: "Stays a conversation",
-    body: "Cards sit between paragraphs in the order the model wrote them. No tool calls, no generated app — just a reply that happens to have structure.",
-  },
-  {
-    title: "Small models get it right",
-    body: "The whole syntax fits in a ~2 KB cheatsheet. Unknown attributes are ignored and unclosed tags close themselves, so a sloppy card still renders.",
-  },
-  {
-    title: "Interaction that respects the turn",
-    body: "Changing a field just saves the value. Only a button press sends an answer back to the model — with a snapshot of the whole card.",
-  },
-];
-
-const COMPONENTS: Array<[string, string]> = [
-  ["stat", "Headline numbers with notes and sparklines"],
-  ["share", "Donut breakdowns of a total"],
-  ["trend", "Line and bar charts, multi-series"],
-  ["progress", "Steps or value / total"],
-  ["item", "Rows with icon, status and actions"],
-  ["table", "Markdown tables with sticky first column"],
-  ["timeline", "Time-ordered events"],
-  ["callout", "Notes, tips and warnings"],
-  ["choice", "Single or multi select, chips or dropdown"],
-  ["input · date · toggle", "Form fields that save as you type"],
-  ["button", "Submit, secondary or link actions"],
-  ["details", "Collapsible extra detail"],
-];
-
-const QUICKSTART = `import { InlineCardMessage } from "simple-intelligent-ui/react";
-import { getCardCheatsheet } from "simple-intelligent-ui/prompt";
-import "simple-intelligent-ui/styles.css";
-
-// 1. Teach the model the syntax
-const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\\n\\n");
-
-// 2. Render whatever it replies — streaming is fine
-<InlineCardMessage
-  text={reply}
-  streaming={isStreaming}
-  onAction={(req) => sendToModel(req)}   // a button was pressed
-  onValuesChange={(delta) => save(delta)} // a field changed
-/>`;
+function GalleryTile({ item, s, lang }: { item: (typeof GALLERY)[number]; s: Strings; lang: Lang }) {
+  const [open, setOpen] = useState(false);
+  const cards = useCardRecords();
+  const src = item.src[lang];
+  useEffect(() => cards.setRecords([]), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <article className="d-tile">
+      <header>
+        <div>
+          <h3>{item.name[lang]}</h3>
+          <code>{item.tag}</code>
+        </div>
+        <button type="button" className="d-ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          {open ? s.hideSource : s.showSource}
+        </button>
+      </header>
+      <p>{item.desc[lang]}</p>
+      {open ? <pre className="d-snippet"><code>{highlightMarkup(src)}</code></pre> : null}
+      <div className="d-tile-card"><Reply text={src} lang={lang} cards={cards} /></div>
+    </article>
+  );
+}
 
 export function App() {
   const [theme, toggleTheme] = useTheme();
+  const [lang, setLang] = useLang();
+  const s = T[lang];
   return (
     <div className="d-page">
       <nav className="d-nav">
         <a className="d-brand" href="#top"><Logo /> simple-intelligent-ui</a>
         <div className="d-nav-links">
-          <a href="#start">Docs</a>
+          <a href="#gallery">{s.gallery}</a>
+          <a href="#start">{s.docs}</a>
           <a href={NPM}>npm</a>
-          <a href={REPO}>GitHub</a>
+          <a href={REPO} className="d-gh">GitHub</a>
+          <div className="d-lang" role="group" aria-label="Language">
+            <button type="button" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>中</button>
+            <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
+          </div>
           <button type="button" className="d-icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Light mode" : "Dark mode"}>
             <ThemeIcon dark={theme === "dark"} />
           </button>
@@ -314,48 +442,44 @@ export function App() {
       </nav>
 
       <header className="d-hero" id="top">
-        <p className="d-eyebrow">Open source · MIT · React renderer, framework-free core</p>
-        <h1>Cards that live <br className="d-br" />inside the chat.</h1>
-        <p className="d-lede">
-          Let your model drop a <code>&lt;card&gt;</code> into an ordinary Markdown reply. It streams in place, between the words,
-          and the conversation stays a conversation.
-        </p>
+        <p className="d-eyebrow">{s.eyebrow}</p>
+        <h1>{s.h1a} <br className="d-br" />{s.h1b}</h1>
+        <p className="d-lede">{s.lede(<code>&lt;card&gt;</code>)}</p>
         <div className="d-cta">
-          <div className="d-install"><span>$</span><code>{INSTALL}</code><CopyButton text={INSTALL} /></div>
-          <a className="d-btn" href="#start">Get started</a>
+          <div className="d-install"><span>$</span><code>{INSTALL}</code><CopyButton text={INSTALL} s={s} /></div>
+          <a className="d-btn" href="#start">{s.start}</a>
         </div>
       </header>
 
-      <Playground />
+      <Playground key={lang} s={s} lang={lang} />
 
       <section className="d-features">
-        {FEATURES.map((f) => (
-          <div key={f.title}>
-            <h3>{f.title}</h3>
-            <p>{f.body}</p>
+        {s.features.map(([title, body]) => (
+          <div key={title}>
+            <h3>{title}</h3>
+            <p>{body}</p>
           </div>
         ))}
       </section>
 
-      <section className="d-start" id="start">
-        <div className="d-start-text">
-          <h2>Two steps to wire it up</h2>
-          <p>Add the cheatsheet to your system prompt, then render replies with <code>InlineCardMessage</code>. The core parser has no dependencies, so you can also parse on the server and render anywhere.</p>
-          <a className="d-link" href={`${REPO}#readme`}>Read the full guide →</a>
-        </div>
-        <div className="d-code">
-          <div className="d-code-head"><span>chat.tsx</span><CopyButton text={QUICKSTART} /></div>
-          <pre><code>{QUICKSTART}</code></pre>
+      <section className="d-gallery" id="gallery">
+        <h2>{s.galleryTitle}</h2>
+        <p className="d-section-lede">{s.galleryLede}</p>
+        <div className="d-tiles">
+          {GALLERY.map((item) => <GalleryTile key={item.id} item={item} s={s} lang={lang} />)}
         </div>
       </section>
 
-      <section className="d-components">
-        <h2>What a card can hold</h2>
-        <ul>
-          {COMPONENTS.map(([name, desc]) => (
-            <li key={name}><code>&lt;{name.split(" · ")[0]}&gt;</code>{name.includes(" · ") ? <span className="d-more">{name.slice(name.indexOf(" · "))}</span> : null}<p>{desc}</p></li>
-          ))}
-        </ul>
+      <section className="d-start" id="start">
+        <div className="d-start-text">
+          <h2>{s.startTitle}</h2>
+          <p>{s.startBody(<code>InlineCardMessage</code>)}</p>
+          <a className="d-link" href={`${REPO}#readme`}>{s.guide}</a>
+        </div>
+        <div className="d-code">
+          <div className="d-code-head"><span>chat.tsx</span><CopyButton text={s.quick} s={s} /></div>
+          <pre><code>{highlightTsx(s.quick)}</code></pre>
+        </div>
       </section>
 
       <footer className="d-foot">

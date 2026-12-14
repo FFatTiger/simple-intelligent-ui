@@ -2277,6 +2277,18 @@ function useDirectionalIndex(initial: number) {
   return [position.index, move, position.direction] as const;
 }
 
+function NavigationFooter({ index, total, previous, onPrevious, disabled, children }: {
+  index: number; total: number; previous: string; onPrevious: () => void; disabled: boolean; children: ReactNode;
+}) {
+  const part = usePart();
+  const { msg } = useCardCtx();
+  return <div {...part("footer", "hc-step-footer")}>
+    <button type="button" className="hob-btn" disabled={!index || disabled} onClick={onPrevious}>{previous}</button>
+    <span aria-live="polite">{msg("pageOf", { page: index + 1, total })}</span>
+    {children}
+  </div>;
+}
+
 function TabViews({ element, initial, ...props }: ElementProps & { element: CardTabs;initial?:number }) {
   const part=usePart();
   const { msg, title } = useCardCtx();
@@ -2323,11 +2335,11 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
     {element.tabs.map((tab, i) => <div role="tabpanel" key={i} id={`${id}-p${i}`} tabIndex={0} aria-labelledby={`${id}-t${i}`} hidden={active !== i}>
       {active === i && <div className="hc-elements" data-direction={direction}><CardElementList {...props} elements={tab.elements} disabled /></div>}
     </div>)}
-    {steps && <div {...part("footer","hc-step-footer")}>
-      <button type="button" disabled={!active || !props.canNavigate} onClick={()=>move(active-1)}>{msg('previousStep')}</button>
-      <span aria-live="polite">{active+1}/{count}</span>
-      <button type="button" disabled={active===count-1 || !props.canNavigate} onClick={()=>move(active+1)}>{msg('nextStep')}</button>
-    </div>}
+    {steps && <NavigationFooter index={active} total={count} previous={msg("previousStep")}
+      onPrevious={() => move(active - 1)} disabled={!props.canNavigate}>
+      <button type="button" className="hob-btn hob-btn-primary" disabled={active === count - 1 || !props.canNavigate}
+        onClick={() => move(active + 1)}>{msg("nextStep")}</button>
+    </NavigationFooter>}
   </div>;
 }
 
@@ -2362,7 +2374,7 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
         </button>
       </div>
       {!back && current.hint && hint && <div className="hc-study-hint" id={hintId}>{cardText(current.hint)}</div>}
-      {back && <div {...part("actions","hc-actions")}>{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hob-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
+      {back && <div {...part("actions","hc-actions")}>{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className={k ? "hob-btn hob-btn-primary" : "hob-btn"} onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
     </> : <div className="hc-study-summary" role="status">
       <strong>{msg("summary")}</strong>
       <p>{msg("known")} {total - review.length} · {msg("learning")} {review.length}</p>
@@ -2478,7 +2490,6 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
 }
 
 function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
-  const part=usePart();
   const { msg } = useCardCtx();
   const [page, go, direction] = useDirectionalIndex(0);
   const [attempted, attempt] = useState(false);
@@ -2512,16 +2523,14 @@ function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
       if (ev.key !== "Enter" || ev.defaultPrevented || ev.nativeEvent.isComposing || !(ev.target instanceof HTMLInputElement) || ["checkbox", "range"].includes(ev.target.type)) return;
       ev.preventDefault(); advance();
     }}>
-    <span aria-live="polite" className="hc-hint">{msg("pageOf", { page: page + 1, total })}</span>
     <div ref={question} key={page} data-direction={direction}>
       <CardElementView element={current} {...props} formElements={fields} errors={issue ? { [current.name]: issue } : props.errors} />
     </div>
     {last && firstError >= 0 && firstError < page && <button type="button" className="hc-local" onClick={() => { go(firstError); attempt(true); }}>{msg("fixPage", { page: firstError + 1 })}</button>}
-    <div {...part("footer","hc-between")}>
-      <button type="button" className="hc-local" disabled={props.disabled || !page} onClick={() => move(page - 1)}>{msg("previous")}</button>
+    <NavigationFooter index={page} total={total} previous={msg("previous")} onPrevious={() => move(page - 1)} disabled={props.disabled}>
       {last ? <CardElementView element={fields.at(-1)} {...props} submit={advance} formElements={fields} formIncomplete={props.disableIncompleteSubmit && firstError >= 0} /> :
         <button type="button" className="hob-btn hob-btn-primary" disabled={props.disabled} onClick={advance}>{msg("next")}</button>}
-    </div>
+    </NavigationFooter>
   </form>;
 }
 

@@ -63,3 +63,11 @@ it("starts static tab and study views without motion or a hidden answer", () => 
   expect(html).toContain('class="hc-deck"');
   expect(html).toContain('aria-selected="true"');
 });
+
+it.each([
+  '<card paged><input name="a" label="One"/><input name="b" label="Two"/><button submit>Save</button></card>',
+  '<card><steps><step title="A">One</step><step title="B">Two</step></steps></card>',
+])("uses one symmetric navigation footer in %s", source => {
+  const html = renderToStaticMarkup(<InlineCardMessage text={source} messages={{ pageOf: "Page {page} of {total}" }} />);
+  expect(html).toMatch(/class="hc-step-footer"[^>]*><button[^>]*class="hob-btn"[^>]*disabled=""[^>]*>[^<]+<\/button><span aria-live="polite">Page 1 of 2<\/span><button[^>]*class="hob-btn hob-btn-primary"/);
+});

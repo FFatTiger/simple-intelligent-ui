@@ -4,6 +4,29 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-14
+
+### Added
+
+- **Progressive streaming preview across v0.2 containers**:
+  - Stream completed direct children progressively inside `<carousel>`, `<tabs>`, `<steps>`, `<checklist>`, `<stats>`, `<bars mode="range">`, `<collage>`, `<flashcards>`, and `<card paged>` / `<form paged>` with stable streaming card keys and zero formula evaluation, curve sampling, or action activation before stream completion.
+  - Added a subtle ambient card sheen during streaming along with quiet, `prefers-reduced-motion`-aware micro-animations across tabs, steps, pagination, flashcards, checklists, toggles, ratings, sliders, chips, and chart tooltips.
+- **Redesigned interactive demo homepage**:
+  - Grouped scene sidebar with a responsive mobile scene picker, natural full-height chat cards that grow with the page, and adaptive LLM-paced streaming playback.
+
+### Changed
+
+- Unified button visual hierarchy and card footer actions (full-width single primary CTA, 50/50 dual footer CTAs, symmetric `<card paged>` / `<steps>` `NavigationFooter`, and compact inline `<item>` buttons).
+- Replaced `<carousel>` step buttons with floating circular arrows and hidden native scrollbars, refined dark-mode `<details>` accordions with cleaner transparent hairline borders, and placed multi-select helper hints inline.
+
+### Fixed
+
+- Separated `<label htmlFor>` from compound number and password field wrappers so hovering `+` no longer triggers `−` hover and clicking the label focuses the input instead of decrementing it.
+- Aligned desktop select dropdown menus to the left edge and full width of their trigger button while preserving viewport bounds and host theme inheritance.
+- Preserved continuous focus outlines on number, date, and text wrappers during stepper hover, hid native `<input type="number">` spin buttons, tightened pill/chip/button text vertical centering, and balanced `<share>` ring optical alignment.
+- Rejected chained comparisons in formulas (`chained_comparison`, synced in bilingual guides and `skills/simple-intelligent-ui`), clamped same-sign `trendDomain` padding at zero so all-positive or all-negative static curves never cross zero, and improved unfilled slider track contrast with a new `--siu-track` fallback token overridden by `--siu-slider-track` (Thanks @CodFrm, #1, #2).
+- Reopened and recorded PR #1 (`bc380bd..61e279f`) and PR #2 (`983c963..7255679`) directly in `main`'s merge history.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

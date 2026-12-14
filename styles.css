@@ -1437,3 +1437,7 @@
   max-width: min(320px, 100% - 16px - var(--safe-left) - var(--safe-right));
   max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bottom));
 }
+.hc .hc-trend-current-line { stroke: var(--_siu-text2); stroke-dasharray: 4 3; opacity: .6; }
+.hc .hc-trend-current-dot { stroke: var(--hc-surface); stroke-width: 2; }
+.hc .hc-trend-current-label { position:absolute; top:0; transform:translateX(-50%); font-size:11px; font-variant-numeric:tabular-nums; max-width:72px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.hc .hc-trend-gridline { stroke:var(--_siu-text); opacity:.13; stroke-dasharray:3 4; }

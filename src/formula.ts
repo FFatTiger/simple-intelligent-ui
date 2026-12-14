@@ -1,3 +1,4 @@
+import { sample } from './sampling.js'
 import { cardElementChildren, flattenCard, isCardField, type CardField } from './card-tree.js'
 import { checkNumericFieldValue } from './numeric-fields.js'
 import { charge, evaluateAst, formatFormulaValue, isValidFormulaIdentifier, LIMIT, parseFormula, toTruthy,
@@ -218,8 +219,15 @@ function project(plan:Plan,fields?:Readonly<Record<string,unknown>>,initial=plan
     if(result.ok) return result
     if(diagnostics.length<10) diagnostics.push({code:result.kind==='empty'?'empty':result.code,path:String(slot)})
   }
-  function calculate(env:Map<string,FormulaScopeEntry>) {
+  function calculate(env:Map<string,FormulaScopeEntry>,series?:number[]) {
+    const needed=new Set<string>()
+    if(series) {
+      const include=(slot:number)=>plan.slots[slot]?.refs.forEach(n=>needed.add(n))
+      series.forEach(include)
+      for(let i=plan.order.length-1;i>=0;i--) if(needed.has(plan.order[i].name)) include(plan.order[i].slot)
+    }
     for(const {name,slot,cycle} of plan.order) {
+      if(series && !needed.has(name))continue
       const value=!cycle && !plan.hidden.includes(name) && run(slot,env)
       env.set(name,value?{status:'value',...value}:{status:'empty'})
     }
@@ -232,6 +240,7 @@ function project(plan:Plan,fields?:Readonly<Record<string,unknown>>,initial=plan
     return {kind:'value',text:charge(budget,[...text].length)?text:'—',source:t.source}
   }
   function plain(t:FragmentToken) {return t.kind==='badge'?`[${t.text}]`:t.kind==='value'?t.text:t.source}
+  const charts=new Map<number,number[]>()
   for(const {path,tokens,slot} of plan.properties) {
     const key=String(path.at(-1)), target=path.slice(0,-1).reduce<any>((v,k)=>v[k],nodes)
     if(tokens) {
@@ -241,7 +250,10 @@ function project(plan:Plan,fields?:Readonly<Record<string,unknown>>,initial=plan
       }
       continue
     }
-    if(path[1]==='formula_series') continue
+    if(path[1]==='formula_series') {
+      const key=Number(path[0]); if(!charts.has(key))charts.set(key,[])
+      charts.get(key)!.push(slot??-1);continue
+    }
     const value=run(slot)?.value
     if(key==='test') target[visible]=value!==undefined && toTruthy(value)
     else if(key==='tone_formula') target.tone=typeof value==='string' && (target.tag==='stat'?['good','bad']:['active','success','warning','danger']).includes(value)?value:'neutral'
@@ -250,13 +262,14 @@ function project(plan:Plan,fields?:Readonly<Record<string,unknown>>,initial=plan
       delete target.raw_value
     }
   }
+  if(scope)sample(nodes,charts,scope,calculate,run)
   for(const n of nodes) {
     if(n.tag==='progress' && (n.current_formula!==undefined || n.total_formula!==undefined)) {
       if(n.steps && Number.isInteger(n.current) && n.current>=1 && n.current<=n.steps.length) n.steps.forEach((s:any,i:number)=>s.status=i+1===n.current?'current':i<n.current?'done':'todo')
       else if(n.steps || n.current==null || n.total==null || n.current<0 || n.current>n.total || n.total<=0) n[unavailable]=true
     }
     if((n.tag==='bars'||n.tag==='share') && (n.items.some((v:any)=>v.value==null) || (n.tag==='share' && (n.items.some((v:any)=>v.value<0)||!n.items.some((v:any)=>v.value>0))))) n[unavailable]=true
-    if(n.tag==='trend' && n.x_field) n[unavailable]=true
+    if(n.tag==='trend' && n.x_field && !n.series.length) n[unavailable]=true
   }
   return freeze({card,enabled:!!scope,diagnostics})
 }

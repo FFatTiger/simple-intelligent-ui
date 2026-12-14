@@ -1,3 +1,4 @@
+import { rows, niceTrendTicks, type Sample } from '../sampling.js';
 import { compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
 import { type FragmentToken } from '../fragments.js';
 import { badgeToneName } from '../inline-cards.js';
@@ -1045,19 +1046,30 @@ function CardTrendView({ element }: { element: any }) {
   const { msg } = useCardCtx();
   const rawSeries: any[] = Array.isArray(element.series) ? element.series : [];
   const series = rawSeries.filter((item) => Array.isArray(item?.points) && item.points.length);
-  if (!series.length) return null;
+  if (!series.length || !series.some(s=>s.points.some((p:any)=>p.value!==null))) return <div className="hc-empty">—</div>;
+  return <TrendPlot element={element} series={series} key={JSON.stringify(series)}/>;
+}
+function TrendPlot({element,series}:{element:any;series:any[]}) {
+  const {msg}=useCardCtx();
+  const samples:Sample[]|undefined=element[rows];
+  const current=samples?.findIndex(r=>r.current)??-1;
   const title = element.title ? cardText(element.title) : "";
   const unit = element.unit ? cardText(element.unit) : undefined;
   const style = element.style === "bar" ? "bar" : "line";
   const prepared = prepareTrendSeries(series, unit);
   const domain = tidyTrendDomain(trendDomain(prepared, style));
+  const ys=prepared.flatMap(s=>s.points.map(p=>p.value).filter((v):v is number=>v!==null));
+  if(samples){
+    if(Math.min(...ys)>=0) domain.min=Math.max(0,domain.min);
+    else if(Math.max(...ys)<=0) domain.max=Math.min(0,domain.max);
+  }
   const span = domain.max - domain.min || 1;
   const maxPoints = Math.max(...prepared.map((item) => item.points.length));
   const allZero = prepared.every((item) => item.points.every((point) => point.value === null || point.value === 0));
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const chartWidth = width || 340;
   const narrow = chartWidth < 420;
-  const ticks = [domain.max, (domain.max + domain.min) / 2, domain.min];
+  const ticks = samples?niceTrendTicks(domain.max,domain.min,5):[domain.max, (domain.max + domain.min) / 2, domain.min];
   const tickTexts = ticks.map((tick, index) => `${formatShareNumber(tick)}${index === 0 && unit ? ` ${unit}` : ""}`);
   // 纵轴标签靠左边留白放：先量出最长那一格（带单位的那格）有多宽，再定留白，手机上不会顶到卡片边框
   const probeRef = useRef<HTMLSpanElement | null>(null);
@@ -1071,15 +1083,38 @@ function CardTrendView({ element }: { element: any }) {
   const rightPad = 4;
   const plotWidth = Math.max(40, chartWidth - gutter - rightPad);
   const height = 168;
-  const padTop = 12;
+  const padTop = samples ? 26 : 12;
   const padBottom = 10;
   const plotHeight = height - padTop - padBottom;
-  const xAt = (index: number) => gutter + (maxPoints > 1 ? (index / (maxPoints - 1)) * plotWidth : plotWidth / 2);
+  const xAt = (index:number)=>gutter+xPositions[index];
   const yAt = (value: number) => padTop + (1 - (value - domain.min) / span) * plotHeight;
   const zeroY = domain.min < 0 && domain.max > 0 ? yAt(0) : undefined;
   const labelIdx = new Set(trendLabelIndices(maxPoints, narrow ? 4 : 6));
   const xLabels = prepared.reduce((longest, item) => (item.points.length > longest.points.length ? item : longest), prepared[0]!).points;
-  const xPositions = trendXPositions(maxPoints, plotWidth, style);
+  const xPositions = samples && style==='line'?samples.map(r=>(r.x-samples[0].x)/(samples.at(-1)!.x-samples[0].x)*plotWidth):trendXPositions(maxPoints, plotWidth, style);
+  const [measure,setMeasure]=useState<number[]>([]);
+  useEffect(()=>{
+    const root=ref.current;
+    if(!samples || !root)return;
+    const measureLabels=()=>{
+      const canvas=document.createElement('canvas').getContext('2d');
+      if(!canvas)return;
+      const label=root.querySelector('.hc-trend-xlabel');
+      canvas.font=getComputedStyle(label??root).font;
+      setMeasure(samples.map(r=>canvas.measureText(r.label).width+2));
+    };
+    measureLabels();document.fonts?.addEventListener('loadingdone',measureLabels);
+    return ()=>document.fonts?.removeEventListener('loadingdone',measureLabels);
+  },[samples,chartWidth]);
+  if(samples){
+    const candidates=[0,maxPoints-1,...labelIdx];labelIdx.clear();
+    const intervals:number[][]=[];
+    for(const i of candidates){
+      const w=measure[i]??samples[i].label.length*7;
+      const x=xPositions[i]-(i===0?0:i===maxPoints-1?w:w/2);
+      if(intervals.every(([a,b])=>a>=x+w+8||x>=b+8)){labelIdx.add(i);intervals.push([x,x+w])}
+    }
+  }
   const zeroPct = ((0 - domain.min) / span) * 100;
   const showDots = maxPoints <= 12;
   const probe = useChartTooltip(maxPoints, i => <><strong>{xLabels[i].label}</strong>{prepared.map((s, k) => <div key={k}><TipDot index={k} />{s.label} {s.points[i]?.valueText ?? "—"}</div>)}</>);
@@ -1112,6 +1147,7 @@ function CardTrendView({ element }: { element: any }) {
     </div>)}
   </div> : <svg className="hc-trend-svg" width={chartWidth} height={height} viewBox={`0 0 ${chartWidth} ${height}`} aria-hidden="true">
     {ticks.map((tick, index) => <line key={index} className="hc-trend-gridline" x1={gutter} x2={gutter + plotWidth} y1={yAt(tick)} y2={yAt(tick)} />)}
+    {samples && current>=0 && <line className="hc-trend-current-line" x1={xAt(current)} x2={xAt(current)} y1={padTop} y2={height-padBottom}/>}
     {zeroY !== undefined ? <line className="hc-trend-zeroline" x1={gutter} x2={gutter + plotWidth} y1={zeroY} y2={zeroY} /> : null}
     {prepared.map((item, seriesIndex) => {
       const color = prepared.length === 1 ? SHARE_COLORS[0] : SHARE_COLORS[seriesIndex % SHARE_COLORS.length];
@@ -1141,6 +1177,7 @@ function CardTrendView({ element }: { element: any }) {
         )) : [])}
       </g>;
     })}
+    {samples && current>=0 && samples[current].values.map((y,i)=>y===null?null:<circle className="hc-trend-current-dot" key={i} cx={xAt(current)} cy={yAt(y)} r="4" fill={SHARE_COLORS[i]} />)}
   </svg>;
 
   const trendLabel = title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("trendChart")} (${unit})` : msg("trendChart"));
@@ -1148,7 +1185,8 @@ function CardTrendView({ element }: { element: any }) {
     {title ? <div className="hc-trend-title">{title}</div> : null}
     {probe.tip}
     <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ height }}>
-      {probe.active >= 0 && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
+      {samples && current>=0 && <span className="hc-trend-current-label" style={{left:`clamp(36px, ${xAt(current)}px, 100% - 36px)`}}>{samples[current].label}</span>}
+      {probe.active >= 0 && (probe.active!==current || style==='bar') && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
       {plot}
       <div className="hc-trend-yaxis" style={{ width: gutter }}>
         <span ref={probeRef} className="hc-trend-probe" style={{ top: 0 }}>{widestTick}</span>
@@ -1168,9 +1206,9 @@ function CardTrendView({ element }: { element: any }) {
         <span>{item.label ?? `${index + 1}`}</span>
       </span>)}
     </div> : null}
-    {prepared.length === 1 ? <ul className="sr-only">
+    <div className="sr-only">{prepared.length === 1 ? <ul>
       {prepared[0]!.points.map((point, index) => <li key={index}>{point.label}：{point.valueText}</li>)}
-    </ul> : <table className="sr-only">
+    </ul> : <table>
       <caption>{trendLabel}</caption>
       <thead>
         <tr>
@@ -1184,7 +1222,7 @@ function CardTrendView({ element }: { element: any }) {
           {prepared.map((item, sIdx) => <td key={sIdx}>{item.points[rowIdx]?.valueText ?? "—"}</td>)}
         </tr>)}
       </tbody>
-    </table>}
+    </table>}</div>
   </div>;
 }
 

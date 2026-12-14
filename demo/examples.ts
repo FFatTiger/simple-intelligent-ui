@@ -8,6 +8,30 @@ export interface DemoExample {
 
 export const DEMO_EXAMPLES: DemoExample[] = [
   {
+    id: "calculator",
+    label: "Live calc",
+    prompt: "Compare cloud object storage tiers as our monthly data grows.",
+    reply: `Drag the sliders below to recalculate monthly cost, tier advice, and the break-even curve live inside the card.
+
+<card title="Storage Cost Estimator" subtitle="Standard vs Archive · live formula model" badge="{standard <= archive ? 'Standard wins' : 'Archive wins'}" tone="{standard <= archive ? 'success' : 'info'}">
+<calc name="standard" value="{gb * 0.023 + reads * 0.004}" />
+<calc name="archive" value="{gb * 0.008 + reads * 0.03}" />
+<calc name="savings" value="{abs(standard - archive)}" />
+<slider name="gb" label="Stored Data" min="100" max="5000" step="100" default="1500" unit="GB" />
+<slider name="reads" label="Monthly Reads" min="10" max="1000" step="10" default="300" unit="10k" />
+<stat label="Standard" value="{standard}" unit="USD/mo" tone="{standard <= archive ? 'good' : 'neutral'}" />
+<stat label="Archive" value="{archive}" unit="USD/mo" tone="{archive < standard ? 'good' : 'neutral'}" />
+<stat label="Monthly Diff" value="{savings}" unit="USD" note="Annual: {savings * 12} USD" />
+<when test="{archive < standard}">
+<callout tone="info" title="Archive tier saves {savings} USD/mo">With {gb} GB stored and {reads}0k reads, Archive beats Standard.</callout>
+</when>
+<trend title="Monthly Cost vs Storage" unit="USD" x="gb" from="100" to="5000" points="40">
+  <series label="Standard" value="{standard}" />
+  <series label="Archive" value="{archive}" />
+</trend>
+</card>`,
+  },
+  {
     id: "stats",
     label: "Weekly report",
     prompt: "How did the roastery do this week?",
@@ -141,6 +165,30 @@ Unknown attributes are ignored, invalid link protocols become non-clickable text
 ];
 
 export const DEMO_EXAMPLES_ZH: DemoExample[] = [
+  {
+    id: "calculator",
+    label: "实时测算",
+    prompt: "帮我算算对象存储在不同容量和读取量下，标准存储和归档存储哪个划算。",
+    reply: `拖动下面的滑块，月费、方案建议和费用曲线会当场重算，不需要发消息。
+
+<card title="对象存储费用测算" subtitle="标准 vs 归档 · 实时算式" badge="{standard <= archive ? '标准更省' : '归档更省'}" tone="{standard <= archive ? 'success' : 'info'}">
+<calc name="standard" value="{gb * 0.12 + reads * 0.02}" />
+<calc name="archive" value="{gb * 0.04 + reads * 0.18}" />
+<calc name="savings" value="{abs(standard - archive)}" />
+<slider name="gb" label="存储容量" min="100" max="5000" step="100" default="1500" unit="GB" />
+<slider name="reads" label="每月读取" min="10" max="1000" step="10" default="300" unit="万次" />
+<stat label="标准存储" value="{standard}" unit="元/月" tone="{standard <= archive ? 'good' : 'neutral'}" />
+<stat label="归档存储" value="{archive}" unit="元/月" tone="{archive < standard ? 'good' : 'neutral'}" />
+<stat label="每月差额" value="{savings}" unit="元" note="全年约 {savings * 12} 元" />
+<when test="{archive < standard}">
+<callout tone="info" title="归档每月可省 {savings} 元">当前 {gb} GB 存储、{reads} 万次读取下，归档存储更划算。</callout>
+</when>
+<trend title="不同容量下的月费用曲线" unit="元" x="gb" from="100" to="5000" points="40">
+  <series label="标准存储" value="{standard}" />
+  <series label="归档存储" value="{archive}" />
+</trend>
+</card>`,
+  },
   {
     id: "stats",
     label: "周报",

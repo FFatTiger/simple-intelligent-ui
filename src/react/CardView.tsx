@@ -1,11 +1,14 @@
 import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, Fragment, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { Card, CardActionRequest, CardElement, CardState } from "../types.js";
-import { cardButtonAction, cardIsQuickChoice, CUSTOM_OPTION_VALUE, formatShareNumber, prepareBarItems, prepareShareItems, prepareTrendSeries, tidyTrendDomain, trendDomain, trendLabelIndices, trendXPositions } from "../inline-cards.js";
+import { badgeToneName, cardButtonAction, cardIsQuickChoice, CUSTOM_OPTION_VALUE, formatShareNumber, isSafeImageUrl, niceTrendTicks, parseAttrs, prepareBarItems, prepareShareItems, prepareTrendSeries, sampleTrendXValues, stripStepOrdinal, tidyTrendDomain, trendDomain, trendLabelIndices, trendXPositions } from "../inline-cards.js";
+import { evaluateCardFormulas, type CardFormulaContext } from "../formula.js";
 import { CardDisclosure } from "./Disclosure.js";
 import { useMenu } from "./use-menu.js";
 import { CardIcon, isCardIconName, type CardIconName } from "./icons.js";
 import { createMessageLookup, type CardMessageKey, type CardMessages, type CardTranslator } from "./messages.js";
+
+export type CardImagePolicy = "click" | "auto";
 
 export interface CardMarkdownProps {
   text: string;
@@ -34,6 +37,12 @@ interface CardRenderCtx {
   msg: MsgFn;
   renderMarkdown: (props: CardMarkdownProps) => ReactNode;
   renderIcon?: (name: string, props: { size: number; w?: number; className?: string }) => ReactNode;
+  formulaCtx: CardFormulaContext;
+  evalText: (value: unknown, respectMarkdownCode?: boolean) => string;
+  imagePolicy: CardImagePolicy;
+  canLoadImages: boolean;
+  actionDisabled: boolean;
+  disabledReason?: string;
 }
 
 function defaultRenderMarkdown({ text, className, inline }: CardMarkdownProps): ReactNode {
@@ -41,18 +50,208 @@ function defaultRenderMarkdown({ text, className, inline }: CardMarkdownProps): 
   return <div className={className} style={{ whiteSpace: "pre-wrap" }}>{text}</div>;
 }
 
+/** 与 styles.css 里滑块圆点的宽度一致：圆点中心不会走到轨道两端，气泡要按它修正位置。 */
+const SLIDER_THUMB_PX = 22;
+const DEFAULT_FORMULA_CTX = evaluateCardFormulas({ body: { elements: [] } }, {});
+
 const CardRenderContext = createContext<CardRenderCtx>({
   msg: createMessageLookup(),
   renderMarkdown: defaultRenderMarkdown,
+  formulaCtx: DEFAULT_FORMULA_CTX,
+  evalText: (value) => cardText(value),
+  imagePolicy: "auto",
+  canLoadImages: true,
+  actionDisabled: false,
 });
 
 function useCardCtx(): CardRenderCtx {
   return useContext(CardRenderContext);
 }
 
+type InlineBadgePart =
+  | { type: "text"; text: string }
+  | { type: "badge"; text: string; tone: string };
+
+const INLINE_BADGE_HINT = /<badge(?=[\s/>])/i;
+
+/** 拆出单行文本里的行内 `<badge>` 标签，跳过反引号行内代码内的内容。 */
+function splitInlineBadgesInLine(line: string): { parts: InlineBadgePart[]; hasBadge: boolean } {
+  if (!INLINE_BADGE_HINT.test(line)) return { parts: [{ type: "text", text: line }], hasBadge: false };
+  const parts: InlineBadgePart[] = [];
+  let hasBadge = false;
+  let textBuf = "";
+  let i = 0;
+  let ticks = 0;
+  const len = line.length;
+
+  const flushText = () => {
+    if (!textBuf) return;
+    parts.push({ type: "text", text: textBuf });
+    textBuf = "";
+  };
+
+  while (i < len) {
+    const ch = line[i]!;
+    if (ch === "`") {
+      let n = 0;
+      while (i + n < len && line[i + n] === "`") n += 1;
+      if (ticks === 0) ticks = n;
+      else if (ticks === n) ticks = 0;
+      textBuf += line.slice(i, i + n);
+      i += n;
+      continue;
+    }
+    if (ticks === 0 && ch === "<" && /^<badge(?=[\s/>])/i.test(line.slice(i))) {
+      // 扫描开标签直到 `>`，忽略引号内部的 `>`
+      let j = i + 6;
+      let quote: string | null = null;
+      let tagEnd = -1;
+      while (j < len) {
+        const c = line[j]!;
+        if (quote) {
+          const closeQ = quote === "“" ? "”" : quote;
+          if (c === "\\" && j + 1 < len && line[j + 1] === closeQ) { j += 2; continue; }
+          if (c === closeQ) quote = null;
+          j += 1;
+          continue;
+        }
+        if (c === '"' || c === "'" || c === "“") { quote = c; j += 1; continue; }
+        if (c === ">") { tagEnd = j; break; }
+        j += 1;
+      }
+      if (tagEnd !== -1) {
+        const rawInner = line.slice(i + 6, tagEnd);
+        const selfClosing = /\/\s*$/.test(rawInner);
+        const attrs = parseAttrs(selfClosing ? rawInner.replace(/\/\s*$/, "") : rawInner);
+        const attrText = typeof attrs.text === "string" ? attrs.text.trim() : "";
+        const rawTone = typeof attrs.tone === "string" ? attrs.tone : undefined;
+        if (selfClosing) {
+          if (attrText) {
+            flushText();
+            parts.push({ type: "badge", text: attrText, tone: badgeToneName(rawTone) });
+            hasBadge = true;
+          }
+          i = tagEnd + 1;
+          continue;
+        }
+        const closeMatch = line.slice(tagEnd + 1).match(/<\/badge\s*>/i);
+        if (closeMatch && closeMatch.index !== undefined) {
+          const bodyText = line.slice(tagEnd + 1, tagEnd + 1 + closeMatch.index).trim();
+          const label = bodyText || attrText;
+          if (label) {
+            flushText();
+            parts.push({ type: "badge", text: label, tone: badgeToneName(rawTone) });
+            hasBadge = true;
+          }
+          i = tagEnd + 1 + closeMatch.index + closeMatch[0].length;
+          continue;
+        }
+      }
+    }
+    textBuf += ch;
+    i += 1;
+  }
+  flushText();
+  return { parts, hasBadge };
+}
+
+function renderInlineBadgeParts(
+  parts: InlineBadgePart[],
+  renderMarkdown: (props: CardMarkdownProps) => ReactNode,
+): ReactNode {
+  return parts.map((part, idx) =>
+    part.type === "badge"
+      ? <CardBadgeView key={idx} badge={{ text: part.text, tone: part.tone }} />
+      : <Fragment key={idx}>{renderMarkdown({ text: part.text, inline: true })}</Fragment>,
+  );
+}
+
 function CardMd(props: CardMarkdownProps) {
   const { renderMarkdown } = useCardCtx();
-  return <>{renderMarkdown(props)}</>;
+  const { text, className, inline } = props;
+  if (!INLINE_BADGE_HINT.test(text)) {
+    return <>{renderMarkdown(props)}</>;
+  }
+  if (inline) {
+    const { parts, hasBadge } = splitInlineBadgesInLine(text);
+    if (!hasBadge) return <>{renderMarkdown(props)}</>;
+    return <span className={className}>{renderInlineBadgeParts(parts, renderMarkdown)}</span>;
+  }
+
+  // 块级 Markdown：跳过围栏代码块，把含行内 <badge> 的行拆出来用 CardBadgeView 渲染，其余块原样交给 renderMarkdown
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  type AnalyzedLine = { raw: string; inFence: boolean; parts: InlineBadgePart[]; hasBadge: boolean };
+  const analyzed: AnalyzedLine[] = [];
+  let fenceChar: string | null = null;
+  let fenceLen = 0;
+  let anyBadge = false;
+
+  for (const line of lines) {
+    const fm = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (fm) {
+      const ch = fm[1]![0]!;
+      const count = fm[1]!.length;
+      if (!fenceChar) {
+        fenceChar = ch;
+        fenceLen = count;
+        analyzed.push({ raw: line, inFence: true, parts: [{ type: "text", text: line }], hasBadge: false });
+        continue;
+      }
+      if (ch === fenceChar && count >= fenceLen && fm[2]!.trim() === "") {
+        fenceChar = null;
+        fenceLen = 0;
+        analyzed.push({ raw: line, inFence: true, parts: [{ type: "text", text: line }], hasBadge: false });
+        continue;
+      }
+    }
+    if (fenceChar) {
+      analyzed.push({ raw: line, inFence: true, parts: [{ type: "text", text: line }], hasBadge: false });
+      continue;
+    }
+    const split = splitInlineBadgesInLine(line);
+    if (split.hasBadge) anyBadge = true;
+    analyzed.push({ raw: line, inFence: false, parts: split.parts, hasBadge: split.hasBadge });
+  }
+
+  if (!anyBadge) return <>{renderMarkdown(props)}</>;
+
+  const blocks: ReactNode[] = [];
+  let plainBuf: string[] = [];
+  let key = 0;
+  const flushPlain = () => {
+    const chunk = plainBuf.join("\n");
+    plainBuf = [];
+    if (chunk.trim()) {
+      blocks.push(<Fragment key={key++}>{renderMarkdown({ text: chunk, inline: false })}</Fragment>);
+    }
+  };
+
+  let idx = 0;
+  while (idx < analyzed.length) {
+    const item = analyzed[idx]!;
+    if (!item.hasBadge) {
+      plainBuf.push(item.raw);
+      idx += 1;
+      continue;
+    }
+    flushPlain();
+    // 连续的无序列表项合并成一个 <ul>
+    if (/^\s*[-*+]\s+/.test(item.raw)) {
+      const listItems: ReactNode[] = [];
+      while (idx < analyzed.length && !analyzed[idx]!.inFence && /^\s*[-*+]\s+/.test(analyzed[idx]!.raw)) {
+        const stripped = analyzed[idx]!.raw.replace(/^\s*[-*+]\s+/, "");
+        const lineSplit = splitInlineBadgesInLine(stripped);
+        listItems.push(<li key={listItems.length}>{renderInlineBadgeParts(lineSplit.parts, renderMarkdown)}</li>);
+        idx += 1;
+      }
+      blocks.push(<ul key={key++}>{listItems}</ul>);
+      continue;
+    }
+    blocks.push(<p key={key++} className="hc-md-line">{renderInlineBadgeParts(item.parts, renderMarkdown)}</p>);
+    idx += 1;
+  }
+  flushPlain();
+  return <div className={className}>{blocks}</div>;
 }
 
 function Icon({ name, size = 16, w = 1.7, className }: { name: CardIconName; size?: number; w?: number; className?: string }) {
@@ -103,11 +302,15 @@ function cardText(value: unknown): string {
 }
 
 function cardElementChildren(element: any): CardElement[] {
-  if (element.tag === "form" || element.tag === "collapsible_panel" || element.tag === "interactive_container") return element.elements ?? [];
+  if (element.tag === "form" || element.tag === "collapsible_panel" || element.tag === "interactive_container" || element.tag === "when") return element.elements ?? [];
   if (element.tag === "column_set") return (element.columns ?? []).flatMap((column: any) => column.elements ?? []);
+  if (element.tag === "steps") return (element.steps ?? []).flatMap((step: any) => step.elements ?? []);
   if (element.tag === "item" && element.button) return [element.button];
   return [];
 }
+
+const IS_FIELD_TAG = (tag: unknown): boolean =>
+  typeof tag === "string" && ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow", "slider"].includes(tag);
 
 function cardLabel(element: any): string {
   return cardText(element.label) || cardText(element.text) || element.name || "";
@@ -125,8 +328,12 @@ function initialValues(card: Card): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   const visit = (elements: any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string") {
+      if (IS_FIELD_TAG(element.tag) && typeof element.name === "string") {
         if (element.tag === "input" && element.default_value !== undefined) values[element.name] = element.default_value;
+        if (element.tag === "slider") {
+          if (element.default_value !== undefined) values[element.name] = element.default_value;
+          else if (!element.required && typeof element.min === "number") values[element.name] = element.min;
+        }
         if (element.tag === "select_static" && element.initial_option !== undefined) values[element.name] = element.initial_option;
         if (element.tag === "multi_select_static" && Array.isArray(element.initial_options)) values[element.name] = [...element.initial_options];
         if (["date_picker", "picker_time", "picker_datetime"].includes(element.tag)) values[element.name] = element.initial_date ?? element.initial_time ?? element.initial_datetime ?? "";
@@ -139,16 +346,18 @@ function initialValues(card: Card): Record<string, unknown> {
   return values;
 }
 
-/** 采集用户屏幕上完整的字段快照，所有空值显式写出来（不留缺键让服务端补旧值）。 */
+/** 采集用户屏幕上完整的字段快照，所有空值显式写出来（不留缺键让服务端补旧值）；不包含 <calc> 中间量。 */
 function collectCardSnapshot(card: Card, values: Record<string, unknown>): Record<string, unknown> {
   const snapshot: Record<string, unknown> = {};
   const visit = (elements: any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string" && element.name) {
+      if (IS_FIELD_TAG(element.tag) && typeof element.name === "string" && element.name) {
         const name = element.name;
         const val = values[name];
         if (element.tag === "checker") {
           snapshot[name] = Boolean(val);
+        } else if (element.tag === "slider") {
+          snapshot[name] = val === undefined || val === null ? "" : val;
         } else if (element.tag === "multi_select_static") {
           snapshot[name] = Array.isArray(val) ? [...val] : [];
         } else if (element.tag === "select_static") {
@@ -276,7 +485,7 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
 
   const visit = (elements: any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string") {
+      if (IS_FIELD_TAG(element.tag) && typeof element.name === "string") {
         const name = element.name;
         const label = cardLabel(element);
         if (label) labelByName.set(name, label);
@@ -371,7 +580,7 @@ function fieldDefinitions(card: Card): Map<string, { signature: string; initial:
   const result = new Map<string, { signature: string; initial: unknown }>();
   const visit = (elements: any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string") {
+      if (IS_FIELD_TAG(element.tag) && typeof element.name === "string") {
         const initial = initialValues({ body: { elements: [element] } } as Card)[element.name];
         result.set(element.name, { signature: JSON.stringify(element), initial });
       }
@@ -393,35 +602,37 @@ function isFieldEmpty(element: any, values: Record<string, unknown>): boolean {
   return false;
 }
 
-function isFormComplete(elements: any[], values: Record<string, unknown>): boolean {
+function isFormComplete(elements: any[], values: Record<string, unknown>, formulaCtx?: CardFormulaContext): boolean {
   for (const element of elements) {
-    if (typeof element.name === "string" && element.required) {
+    if (element.tag === "when" && formulaCtx && !formulaCtx.evalBoolean(element.test)) continue;
+    if (IS_FIELD_TAG(element.tag) && typeof element.name === "string" && element.required) {
       if (isFieldEmpty(element, values)) return false;
       const value = values[element.name];
-      if (element.input_type === "number") {
+      if (element.input_type === "number" || element.tag === "slider") {
         const num = typeof value === "number" ? value : Number(String(value).trim());
         if (!Number.isFinite(num)) return false;
       }
       if (element.tag === "date_picker" && !/^\d{4}-\d{2}-\d{2}$/.test(String(value).trim())) return false;
       if (element.tag === "picker_time" && !/^\d{2}:\d{2}$/.test(String(value).trim())) return false;
     }
-    if (!isFormComplete(cardElementChildren(element), values)) return false;
+    if (!isFormComplete(cardElementChildren(element), values, formulaCtx)) return false;
   }
   return true;
 }
 
-function validateElements(elements: any[], values: Record<string, unknown>, msg: MsgFn): Record<string, string> {
+function validateElements(elements: any[], values: Record<string, unknown>, msg: MsgFn, formulaCtx?: CardFormulaContext): Record<string, string> {
   const errors: Record<string, string> = {};
   const visit = (children: any[]) => {
     for (const element of children) {
-      if (typeof element.name === "string") {
+      if (element.tag === "when" && formulaCtx && !formulaCtx.evalBoolean(element.test)) continue;
+      if (IS_FIELD_TAG(element.tag) && typeof element.name === "string") {
         const value = values[element.name];
         const empty = isFieldEmpty(element, values);
         if (element.required && empty) errors[element.name] = msg("required");
         const length = typeof value === "string" ? [...value].length : 0;
         if (!empty && element.min_length !== undefined && length < element.min_length) errors[element.name] = msg("minLength", { count: element.min_length });
         if (!empty && element.max_length !== undefined && length > element.max_length) errors[element.name] = msg("maxLength", { count: element.max_length });
-        if (!empty && element.input_type === "number" && typeof value === "number") {
+        if (!empty && (element.input_type === "number" || element.tag === "slider") && typeof value === "number") {
           if (element.min !== undefined && value < element.min) errors[element.name] = msg("minValue", { value: element.min });
           if (element.max !== undefined && value > element.max) errors[element.name] = msg("maxValue", { value: element.max });
         }
@@ -743,11 +954,75 @@ function CardDateControl({ element, value, onChange, disabled }: { element: any;
   return <span className="hc-date">{formatted ? <span>{formatted}</span> : <span className="hc-empty">{cardText(element.placeholder) || msg("selectDate")}</span>}<Icon name="cal" size={15} /><input aria-label={cardLabel(element)} className="hc-date-native" type="date" disabled={disabled} value={text} onClick={(event) => { if (disabled) return; try { event.currentTarget.showPicker(); } catch { /* 不支持或不在用户操作里：退回浏览器默认 */ } }} onChange={(event) => onChange(event.target.value)} /></span>;
 }
 
-function CardBadgeView({ badge }: { badge: { text: unknown; tone?: string } }) {
-  const tone = badge.tone === "success" || badge.tone === "active" || badge.tone === "warning" || badge.tone === "danger" || badge.tone === "neutral"
+function CardBadgeView({ badge }: { badge: { text: unknown; tone?: string; tone_formula?: string } }) {
+  const { evalText, formulaCtx } = useCardCtx();
+  let tone = badge.tone === "success" || badge.tone === "active" || badge.tone === "warning" || badge.tone === "danger" || badge.tone === "neutral"
     ? badge.tone
     : "neutral";
-  return <span className={`hc-badge hc-badge-${tone}`}>{cardText(badge.text)}</span>;
+  if (badge.tone_formula) {
+    const res = formulaCtx.evalFormula(badge.tone_formula);
+    if (res.ok) tone = badgeToneName(String(res.value));
+    else tone = "neutral";
+  }
+  return <span className={`hc-badge hc-badge-${tone}`}>{evalText(badge.text)}</span>;
+}
+
+function externalHostOf(src: string): string {
+  try {
+    return new URL(src).host;
+  } catch {
+    return src;
+  }
+}
+
+function isDataImage(src: string): boolean {
+  return /^data:image\//i.test(src.trim());
+}
+
+function CardImageView({ src, alt }: { src: string; alt: string }) {
+  const { msg, imagePolicy, canLoadImages } = useCardCtx();
+  const [loaded, setLoaded] = useState(false);
+  const trimmed = src.trim();
+  if (!isSafeImageUrl(trimmed)) return <div className="hc-div">{alt || trimmed}</div>;
+  if (isDataImage(trimmed) || imagePolicy === "auto" || loaded) {
+    return <img className="hc-img" src={trimmed} alt={alt} />;
+  }
+  const host = externalHostOf(trimmed);
+  return (
+    <div className="hc-img-gate" title={trimmed}>
+      <span className="hc-img-gate-ic" aria-hidden="true"><Icon name="image" size={18} /></span>
+      <div className="hc-img-gate-info">
+        {alt ? <div className="hc-img-gate-alt">{alt}</div> : null}
+        <div className="hc-img-gate-host">{host}</div>
+      </div>
+      <button type="button" className="hob-btn hc-img-load-btn" disabled={!canLoadImages} onClick={() => setLoaded(true)}>
+        {msg("loadImage")}
+      </button>
+    </div>
+  );
+}
+
+function CardThumbView({ src }: { src: string }) {
+  const { msg, imagePolicy, canLoadImages } = useCardCtx();
+  const [loaded, setLoaded] = useState(false);
+  const trimmed = src.trim();
+  if (!isSafeImageUrl(trimmed)) return null;
+  if (isDataImage(trimmed) || imagePolicy === "auto" || loaded) {
+    return <img className="hc-item-thumb" src={trimmed} alt="" />;
+  }
+  const host = externalHostOf(trimmed);
+  return (
+    <button
+      type="button"
+      className="hc-thumb-gate"
+      disabled={!canLoadImages}
+      title={`${msg("loadImage")} (${host})`}
+      aria-label={`${msg("loadImage")} (${host})`}
+      onClick={(event) => { event.stopPropagation(); setLoaded(true); }}
+    >
+      <Icon name="image" size={15} />
+    </button>
+  );
 }
 
 function useElementWidth<T extends HTMLElement>() {
@@ -787,15 +1062,27 @@ function Sparkline({ values, tone }: { values: number[]; tone: string }) {
   </svg>;
 }
 
+function resolveStatTone(raw: string): "good" | "bad" | "neutral" {
+  const k = raw.trim().toLowerCase();
+  if (["good", "ok", "positive", "success", "up", "green", "好"].includes(k)) return "good";
+  if (["bad", "negative", "danger", "error", "fail", "down", "red", "坏"].includes(k)) return "bad";
+  return "neutral";
+}
+
 function CardStatView({ element }: { element: any }) {
-  const tone = element.tone === "good" || element.tone === "bad" ? element.tone : "neutral";
-  const unit = element.unit ? cardText(element.unit) : "";
-  const note = element.note ? cardText(element.note) : "";
+  const { evalText, formulaCtx } = useCardCtx();
+  let tone = element.tone === "good" || element.tone === "bad" ? element.tone : "neutral";
+  if (element.tone_formula) {
+    const res = formulaCtx.evalFormula(element.tone_formula);
+    tone = res.ok ? resolveStatTone(String(res.value)) : "neutral";
+  }
+  const unit = element.unit ? evalText(element.unit) : "";
+  const note = element.note ? evalText(element.note) : "";
   const trend = Array.isArray(element.trend) ? element.trend.filter((value: unknown) => typeof value === "number") as number[] : [];
   return <div className="hc-stat">
-    <div className="hc-stat-label">{cardText(element.label)}</div>
+    <div className="hc-stat-label">{evalText(element.label)}</div>
     <div className="hc-stat-main">
-      <span className={`hc-stat-value hc-stat-${tone}`}>{cardText(element.value)}</span>
+      <span className={`hc-stat-value hc-stat-${tone}`}>{evalText(element.value)}</span>
       {unit ? <span className="hc-stat-unit">{unit}</span> : null}
     </div>
     {trend.length >= 3 ? <div className="hc-stat-spark"><Sparkline values={trend} tone={tone} /></div> : null}
@@ -804,9 +1091,19 @@ function CardStatView({ element }: { element: any }) {
 }
 
 function CardProgressView({ element }: { element: any }) {
-  const label = element.label ? cardText(element.label) : "";
+  const { evalText, formulaCtx } = useCardCtx();
+  const label = element.label ? evalText(element.label) : "";
   if (Array.isArray(element.steps) && element.steps.length) {
-    const steps: { label: unknown; status: string }[] = element.steps;
+    const rawSteps: { label: unknown; status: string }[] = element.steps;
+    let steps = rawSteps;
+    if (element.current_formula) {
+      const curNum = formulaCtx.evalNumeric(element.current_formula).value;
+      const cur = curNum !== null ? Math.min(Math.max(1, Math.round(curNum)), rawSteps.length) : 0;
+      steps = rawSteps.map((step, idx) => ({
+        label: step.label,
+        status: cur > 0 ? (idx + 1 < cur ? "done" : idx + 1 === cur ? "current" : "todo") : "todo",
+      }));
+    }
     const doneCount = steps.filter((step) => step.status === "done").length;
     const vertical = steps.length > 4;
     return <div className={`hc-progress hc-progress-steps${vertical ? " vertical" : ""}`}>
@@ -816,29 +1113,33 @@ function CardProgressView({ element }: { element: any }) {
           const status = step.status === "done" || step.status === "current" ? step.status : "todo";
           return <div className={`hc-step hc-step-${status}`} role="listitem" key={index}>
             <span className="hc-step-dot" aria-hidden="true">{status === "done" ? <Icon name="check" size={11} w={2.4} /> : null}</span>
-            <span className="hc-step-label">{cardText(step.label)}</span>
+            <span className="hc-step-label">{evalText(step.label)}</span>
           </div>;
         })}
       </div>
     </div>;
   }
-  const current = typeof element.current === "number" ? element.current : 0;
-  const total = typeof element.total === "number" && element.total > 0 ? element.total : 1;
-  const clamped = Math.max(0, Math.min(current, total));
-  const unit = element.unit ? cardText(element.unit) : "";
-  const segmented = total <= 12;
+  const rawCurrent = element.current_formula ? formulaCtx.evalNumeric(element.current_formula).value : (typeof element.current === "number" ? element.current : 0);
+  const rawTotal = element.total_formula ? formulaCtx.evalNumeric(element.total_formula).value : (typeof element.total === "number" && element.total > 0 ? element.total : 1);
+  const unit = element.unit ? evalText(element.unit) : "";
+  const valid = rawCurrent !== null && rawTotal !== null && rawTotal > 0;
+  const current = valid ? Math.max(0, Math.min(rawCurrent, rawTotal)) : 0;
+  const total = valid ? rawTotal : 1;
+  const segmented = valid && Number.isInteger(total) && total <= 12;
+  const curText = rawCurrent === null ? "—" : (element.current_formula ? formatShareNumber(current) : String(current));
+  const totText = rawTotal === null ? "—" : (element.total_formula ? formatShareNumber(rawTotal) : String(rawTotal));
   return <div className="hc-progress hc-progress-count-mode">
     <div className="hc-progress-head">
       {label ? <span className="hc-progress-label">{label}</span> : <span />}
-      <span className="hc-progress-count"><b>{clamped}</b> / {total}{unit ? <span className="hc-progress-unit">{unit}</span> : null}</span>
+      <span className="hc-progress-count"><b>{curText}</b> / {totText}{unit ? <span className="hc-progress-unit">{unit}</span> : null}</span>
     </div>
     {segmented ? (
       <div className="hc-progress-segs" aria-hidden="true">
-        {Array.from({ length: total }, (_, index) => <span key={index} className={index < clamped ? "on" : ""} />)}
+        {Array.from({ length: total }, (_, index) => <span key={index} className={index < current ? "on" : ""} />)}
       </div>
     ) : (
       <div className="hc-progress-track" aria-hidden="true">
-        <span style={{ width: `${(clamped / total) * 100}%` }} />
+        <span style={{ width: `${valid ? (current / total) * 100 : 0}%` }} />
       </div>
     )}
   </div>;
@@ -856,14 +1157,45 @@ export const SHARE_COLORS = [
 ] as const;
 
 function CardShareView({ element }: { element: any }) {
-  const { msg } = useCardCtx();
-  const rawItems = Array.isArray(element.items) ? element.items : [];
+  const { msg, evalText, formulaCtx } = useCardCtx();
+  const rawItems: any[] = Array.isArray(element.items) ? element.items : [];
   if (!rawItems.length) return null;
-  const title = element.title ? cardText(element.title) : "";
-  const unit = element.unit ? cardText(element.unit) : undefined;
-  const totalLabel = element.total_label ? cardText(element.total_label) : msg("total");
+  const title = element.title ? evalText(element.title) : "";
+  const unit = element.unit ? evalText(element.unit) : undefined;
+  const totalLabel = element.total_label ? evalText(element.total_label) : msg("total");
   const style: "ring" | "bar" = element.style === "bar" ? "bar" : "ring";
-  const { display, total, totalText } = prepareShareItems(rawItems, unit, msg("other"));
+  const resolved = rawItems.map((item) => {
+    const val = item.value_formula ? formulaCtx.evalNumeric(item.value_formula).value : item.value;
+    return {
+      label: evalText(item.label),
+      note: item.note ? evalText(item.note) : undefined,
+      raw_value: item.value_formula ? undefined : item.raw_value,
+      value: val,
+    };
+  });
+  const canChart = resolved.every((item) => typeof item.value === "number" && Number.isFinite(item.value) && item.value >= 0)
+    && resolved.reduce((sum, item) => sum + (item.value ?? 0), 0) > 0;
+  if (!canChart) {
+    return <div className="hc-share">
+      {title ? <div className="hc-share-title">{title}</div> : null}
+      <div className="hc-items">
+        {resolved.map((item, idx) => <div className="hc-item" key={idx}>
+          <div className="hc-item-main">
+            <div className="hc-item-title">{item.label}</div>
+            {item.note ? <div className="hc-item-desc">{item.note}</div> : null}
+          </div>
+          <div className="hc-item-aside"><span className="hc-item-value">{item.value === null ? "—" : `${formatShareNumber(item.value)}${unit ? ` ${unit}` : ""}`}</span></div>
+        </div>)}
+      </div>
+    </div>;
+  }
+  const concrete = resolved.map((item) => ({
+    label: item.label,
+    value: item.value as number,
+    ...(item.raw_value ? { raw_value: item.raw_value } : {}),
+    ...(item.note ? { note: item.note } : {}),
+  }));
+  const { display, total, totalText } = prepareShareItems(concrete, unit, msg("other"));
   if (total <= 0) return null;
 
   if (style === "bar") {
@@ -956,13 +1288,44 @@ function CardShareView({ element }: { element: any }) {
 }
 
 function CardBarsView({ element }: { element: any }) {
-  const { msg } = useCardCtx();
-  const items = Array.isArray(element.items) ? element.items : [];
-  if (!items.length) return null;
-  const title = element.title ? cardText(element.title) : "";
-  const unit = element.unit ? cardText(element.unit) : undefined;
+  const { msg, evalText, formulaCtx } = useCardCtx();
+  const rawItems: any[] = Array.isArray(element.items) ? element.items : [];
+  if (!rawItems.length) return null;
+  const title = element.title ? evalText(element.title) : "";
+  const unit = element.unit ? evalText(element.unit) : undefined;
   const sort = element.sort === "asc" || element.sort === "desc" ? element.sort : undefined;
-  const { display, span, zeroAt } = prepareBarItems(items, unit, sort);
+  const resolved = rawItems.map((item) => {
+    const val = item.value_formula ? formulaCtx.evalNumeric(item.value_formula).value : item.value;
+    return {
+      label: evalText(item.label),
+      note: item.note ? evalText(item.note) : undefined,
+      raw_value: item.value_formula ? undefined : item.raw_value,
+      value: val,
+    };
+  });
+  const canChart = resolved.every((item) => typeof item.value === "number" && Number.isFinite(item.value))
+    && resolved.reduce((sum, item) => sum + Math.abs(item.value ?? 0), 0) > 0;
+  if (!canChart) {
+    return <div className="hc-bars">
+      {title ? <div className="hc-bars-title">{title}</div> : null}
+      <div className="hc-items">
+        {resolved.map((item, idx) => <div className="hc-item" key={idx}>
+          <div className="hc-item-main">
+            <div className="hc-item-title">{item.label}</div>
+            {item.note ? <div className="hc-item-desc">{item.note}</div> : null}
+          </div>
+          <div className="hc-item-aside"><span className="hc-item-value">{item.value === null ? "—" : `${formatShareNumber(item.value)}${unit ? ` ${unit}` : ""}`}</span></div>
+        </div>)}
+      </div>
+    </div>;
+  }
+  const concrete = resolved.map((item) => ({
+    label: item.label,
+    value: item.value as number,
+    ...(item.raw_value ? { raw_value: item.raw_value } : {}),
+    ...(item.note ? { note: item.note } : {}),
+  }));
+  const { display, span, zeroAt } = prepareBarItems(concrete, unit, sort);
   if (span <= 0) return null;
   const hasNegative = display.some((item) => item.value < 0);
   return <div className="hc-bars" role="group" aria-label={title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("barChart")} (${unit})` : msg("barChart"))}>
@@ -987,20 +1350,21 @@ function CardBarsView({ element }: { element: any }) {
 }
 
 function CardTimelineView({ element }: { element: any }) {
+  const { evalText } = useCardCtx();
   const events = Array.isArray(element.events) ? element.events : [];
   if (!events.length) return null;
-  const title = element.title ? cardText(element.title) : "";
+  const title = element.title ? evalText(element.title) : "";
   return <div className="hc-timeline">
     {title ? <div className="hc-timeline-title">{title}</div> : null}
     <div className="hc-timeline-list" role="list">
       {events.map((event: any, index: number) => {
         const tone = ["success", "active", "warning", "danger"].includes(event.tone) ? event.tone : "neutral";
         return <div className={`hc-tl-event hc-tl-${tone}`} role="listitem" key={index}>
-          <div className="hc-tl-time">{cardText(event.time)}</div>
+          <div className="hc-tl-time">{evalText(event.time)}</div>
           <div className="hc-tl-rail" aria-hidden="true"><span className="hc-tl-dot" /></div>
           <div className="hc-tl-body">
-            <div className="hc-tl-title">{cardText(event.title)}</div>
-            {event.note ? <div className="hc-tl-note">{cardText(event.note)}</div> : null}
+            <div className="hc-tl-title">{evalText(event.title)}</div>
+            {event.note ? <div className="hc-tl-note">{evalText(event.note)}</div> : null}
           </div>
         </div>;
       })}
@@ -1009,13 +1373,60 @@ function CardTimelineView({ element }: { element: any }) {
 }
 
 function CardTrendView({ element }: { element: any }) {
-  const { msg } = useCardCtx();
-  const rawSeries: any[] = Array.isArray(element.series) ? element.series : [];
-  const series = rawSeries.filter((item) => Array.isArray(item?.points) && item.points.length);
-  if (!series.length) return null;
-  const title = element.title ? cardText(element.title) : "";
-  const unit = element.unit ? cardText(element.unit) : undefined;
+  const { msg, evalText, formulaCtx } = useCardCtx();
+  const title = element.title ? evalText(element.title) : "";
+  const unit = element.unit ? evalText(element.unit) : undefined;
   const style = element.style === "bar" ? "bar" : "line";
+
+  // 可计算曲线模式：在 [from, to] 采样点并标出当前 x 位置；若 x 字段有步长则按步长采样
+  let currentMarker: { frac: number; xVal: number; yVals: Array<number | null> } | null = null;
+  let computedX: { from: number; to: number; xs: number[] } | null = null;
+  const series: any[] = [];
+  if (element.x_field && Array.isArray(element.formula_series) && element.formula_series.length) {
+    const fromVal = typeof element.x_from === "string" ? formulaCtx.evalNumeric(element.x_from).value : (typeof element.x_from === "number" ? element.x_from : null);
+    const toVal = typeof element.x_to === "string" ? formulaCtx.evalNumeric(element.x_to).value : (typeof element.x_to === "number" ? element.x_to : null);
+    const count = Math.min(100, Math.max(2, typeof element.x_points === "number" ? Math.round(element.x_points) : 40));
+    if (fromVal !== null && toVal !== null && Number.isFinite(fromVal) && Number.isFinite(toVal)) {
+      const xStep = formulaCtx.fieldStep(element.x_field);
+      const xs = sampleTrendXValues(fromVal, toVal, count, xStep);
+      computedX = { from: fromVal, to: toVal, xs };
+      for (const fs of element.formula_series) {
+        const pts = xs.map((xv) => {
+          const res = formulaCtx.sampleAt(element.x_field, xv, fs.value);
+          const y = res.ok && typeof res.value === "number" && Number.isFinite(res.value) ? res.value : null;
+          return { label: formatShareNumber(xv), value: y };
+        });
+        series.push({ ...(fs.label ? { label: evalText(fs.label) } : {}), points: pts });
+      }
+      const curX = formulaCtx.currentNumber(element.x_field);
+      const minX = Math.min(fromVal, toVal);
+      const maxX = Math.max(fromVal, toVal);
+      if (curX !== null && fromVal !== toVal && curX >= minX && curX <= maxX) {
+        const frac = (curX - fromVal) / (toVal - fromVal);
+        const yVals = element.formula_series.map((fs: any) => {
+          const res = formulaCtx.sampleAt(element.x_field, curX, fs.value);
+          return res.ok && typeof res.value === "number" && Number.isFinite(res.value) ? res.value : null;
+        });
+        currentMarker = { frac, xVal: curX, yVals };
+      }
+    }
+  } else {
+    const rawSeries: any[] = Array.isArray(element.series) ? element.series : [];
+    for (const item of rawSeries) {
+      if (!Array.isArray(item?.points) || !item.points.length) continue;
+      series.push({
+        ...(item.label ? { label: evalText(item.label) } : {}),
+        points: item.points.map((pt: any) => {
+          if (pt.value_formula) {
+            const v = formulaCtx.evalNumeric(pt.value_formula).value;
+            return { label: evalText(pt.label), value: v };
+          }
+          return { ...pt, label: evalText(pt.label) };
+        }),
+      });
+    }
+  }
+  if (!series.length) return null;
   const prepared = prepareTrendSeries(series, unit);
   const domain = tidyTrendDomain(trendDomain(prepared, style));
   const span = domain.max - domain.min || 1;
@@ -1024,7 +1435,8 @@ function CardTrendView({ element }: { element: any }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const chartWidth = width || 340;
   const narrow = chartWidth < 420;
-  const ticks = [domain.max, (domain.max + domain.min) / 2, domain.min];
+  const midTick = Number(((domain.max + domain.min) / 2).toPrecision(12)) || 0;
+  const ticks = [domain.max, midTick, domain.min];
   const tickTexts = ticks.map((tick, index) => `${formatShareNumber(tick)}${index === 0 && unit ? ` ${unit}` : ""}`);
   // 纵轴标签靠左边留白放：先量出最长那一格（带单位的那格）有多宽，再定留白，手机上不会顶到卡片边框
   const probeRef = useRef<HTMLSpanElement | null>(null);
@@ -1041,12 +1453,24 @@ function CardTrendView({ element }: { element: any }) {
   const padTop = 12;
   const padBottom = 10;
   const plotHeight = height - padTop - padBottom;
-  const xAt = (index: number) => gutter + (maxPoints > 1 ? (index / (maxPoints - 1)) * plotWidth : plotWidth / 2);
+  const computedSpan = computedX ? computedX.to - computedX.from : 0;
+  const xAt = (index: number) => {
+    if (computedX && computedSpan !== 0 && computedX.xs[index] !== undefined) {
+      return gutter + ((computedX.xs[index]! - computedX.from) / computedSpan) * plotWidth;
+    }
+    return gutter + (maxPoints > 1 ? (index / (maxPoints - 1)) * plotWidth : plotWidth / 2);
+  };
   const yAt = (value: number) => padTop + (1 - (value - domain.min) / span) * plotHeight;
   const zeroY = domain.min < 0 && domain.max > 0 ? yAt(0) : undefined;
   const labelIdx = new Set(trendLabelIndices(maxPoints, narrow ? 4 : 6));
   const xLabels = prepared.reduce((longest, item) => (item.points.length > longest.points.length ? item : longest), prepared[0]!).points;
   const xPositions = trendXPositions(maxPoints, plotWidth, style);
+  const computedXTicks = computedX && computedSpan !== 0 && style === "line"
+    ? niceTrendTicks(computedX.from, computedX.to, narrow ? 4 : 6).map((val) => {
+        const frac = (val - computedX!.from) / computedSpan;
+        return { label: formatShareNumber(val), frac, left: frac * plotWidth };
+      })
+    : null;
   const zeroPct = ((0 - domain.min) / span) * 100;
   const showDots = maxPoints <= 12;
 
@@ -1106,6 +1530,22 @@ function CardTrendView({ element }: { element: any }) {
         )) : [])}
       </g>;
     })}
+    {currentMarker ? (() => {
+      const markerX = gutter + currentMarker.frac * plotWidth;
+      return <g className="hc-trend-current">
+        <line className="hc-trend-current-line" x1={markerX.toFixed(1)} x2={markerX.toFixed(1)} y1={padTop} y2={height - padBottom} strokeDasharray="3 3" />
+        {currentMarker.yVals.map((yv, idx) => yv !== null ? (
+          <circle
+            key={idx}
+            className="hc-trend-current-dot"
+            cx={markerX.toFixed(1)}
+            cy={yAt(yv).toFixed(1)}
+            r="4"
+            fill={prepared.length === 1 ? SHARE_COLORS[0] : SHARE_COLORS[idx % SHARE_COLORS.length]}
+          />
+        ) : null)}
+      </g>;
+    })() : null}
   </svg>;
 
   const trendLabel = title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("trendChart")} (${unit})` : msg("trendChart"));
@@ -1119,11 +1559,21 @@ function CardTrendView({ element }: { element: any }) {
       </div>
     </div>
     <div className="hc-trend-xaxis" aria-hidden="true" style={{ marginLeft: gutter }}>
-      {xLabels.map((point, index) => labelIdx.has(index) ? <span
-        key={index}
-        className={`hc-trend-xlabel${style === "line" && index === 0 ? " first" : style === "line" && index === xLabels.length - 1 ? " last" : ""}`}
-        style={{ left: `${xPositions[index] ?? 0}px` }}
-      >{point.label}</span> : null)}
+      {computedXTicks
+        ? computedXTicks.map((tick, index) => (
+            <span
+              key={index}
+              className={`hc-trend-xlabel${tick.frac <= 0.02 ? " first" : tick.frac >= 0.98 ? " last" : ""}`}
+              style={{ left: `${tick.left}px` }}
+            >
+              {tick.label}
+            </span>
+          ))
+        : xLabels.map((point, index) => labelIdx.has(index) ? <span
+            key={index}
+            className={`hc-trend-xlabel${style === "line" && index === 0 ? " first" : style === "line" && index === xLabels.length - 1 ? " last" : ""}`}
+            style={{ left: `${xPositions[index] ?? 0}px` }}
+          >{point.label}</span> : null)}
     </div>
     {prepared.length > 1 ? <div className="hc-trend-legend" aria-hidden="true">
       {prepared.map((item, index) => <span className="hc-trend-legend-item" key={index}>
@@ -1152,30 +1602,34 @@ function CardTrendView({ element }: { element: any }) {
 }
 
 function CardCalloutView({ element }: { element: any }) {
+  const { evalText } = useCardCtx();
   const tone = element.tone === "warning" || element.tone === "danger" ? element.tone : "info";
   const icon: CardIconName = tone === "info" ? "info" : "alert";
-  const title = element.title ? cardText(element.title) : "";
+  const title = element.title ? evalText(element.title) : "";
+  const bodyText = evalText(element.content, true);
   return <div className={`hc-callout hc-callout-${tone}`}>
     <span className="hc-callout-ic"><Icon name={icon} size={16} /></span>
     <div className="hc-callout-body">
       {title ? <div className="hc-callout-title">{title}</div> : null}
-      <CardMd className="hc-callout-text" text={cardText(element.content)} inline={!cardText(element.content).includes("\n")} />
+      <CardMd className="hc-callout-text" text={bodyText} inline={!bodyText.includes("\n")} />
     </div>
   </div>;
 }
 
 function CardTableValue({ value, disabled }: { value: unknown; disabled?: boolean }) {
+  const { evalText } = useCardCtx();
   const [checked, setChecked] = useState(typeof value === "boolean" ? value : false);
   if (typeof value === "boolean") return <button type="button" className={`hc-table-switch${checked ? " on" : ""}`} role="switch" aria-checked={checked} disabled={disabled} onClick={() => setChecked((current) => !current)}><span /></button>;
   if (isBadgeValue(value)) return <CardBadgeView badge={value} />;
   // 文字和徽标混写：文字照旧，徽标画成胶囊，和前面的字同一行
-  if (isTextWithBadges(value)) return <>{value.parts.map((part, index) => <Fragment key={index}>{index ? " " : null}{typeof part === "string" ? part : <CardBadgeView badge={part} />}</Fragment>)}</>;
+  if (isTextWithBadges(value)) return <>{value.parts.map((part, index) => <Fragment key={index}>{index ? " " : null}{typeof part === "string" ? evalText(part, true) : <CardBadgeView badge={part} />}</Fragment>)}</>;
   if (value === undefined || value === null || value === "") return <span className="hc-empty">—</span>;
-  return <span>{String(value)}</span>;
+  return <span>{evalText(String(value), true)}</span>;
 }
 
 /** 表格：宽了就在框里左右滑，右边还有内容时压一层渐隐，看得出可以往右滑。 */
 function CardTableView({ columns, rows, disabled }: { columns: any[]; rows: any[]; disabled?: boolean }) {
+  const { evalText } = useCardCtx();
   const ref = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   useEffect(() => {
@@ -1189,11 +1643,19 @@ function CardTableView({ columns, rows, disabled }: { columns: any[]; rows: any[
     observer.observe(el);
     return () => { el.removeEventListener("scroll", apply); observer.disconnect(); };
   }, []);
-  const numericCols = new Set(columns.filter((column) => columnIsNumeric(rows, column.name)).map((column) => column.name));
+  const evaluatedRows = rows.map((row: any) => {
+    const out: Record<string, unknown> = {};
+    for (const column of columns) {
+      const cell = row?.[column.name];
+      out[column.name] = typeof cell === "string" ? evalText(cell, true) : cell;
+    }
+    return out;
+  });
+  const numericCols = new Set(columns.filter((column) => columnIsNumeric(evaluatedRows, column.name)).map((column) => column.name));
   return <div className={`hc-table-shell${edges.left ? " more-left" : ""}${edges.right ? " more-right" : ""}`}>
     <div className={`hc-table-wrap${columns.length >= 4 ? " hc-table-sticky" : ""}`} ref={ref}>
       <table className="hc-table">
-        <thead><tr>{columns.map((column: any) => <th key={column.name} className={numericCols.has(column.name) ? "num" : undefined}>{cardText(column.display_name)}</th>)}</tr></thead>
+        <thead><tr>{columns.map((column: any) => <th key={column.name} className={numericCols.has(column.name) ? "num" : undefined}><CardMd text={evalText(column.display_name, true)} inline /></th>)}</tr></thead>
         <tbody>{rows.map((row: any, index: number) => <tr key={index}>{columns.map((column: any) => <td key={column.name} className={numericCols.has(column.name) ? "num" : undefined}><CardTableValue value={row[column.name]} disabled={disabled} /></td>)}</tr>)}</tbody>
       </table>
     </div>
@@ -1236,7 +1698,7 @@ function CardInputControl({
   onCustomSubmit?: () => void;
   labelId?: string;
 }) {
-  const { msg } = useCardCtx();
+  const { msg, evalText } = useCardCtx();
   const [show, setShow] = useState(false);
   const text = value === undefined ? "" : String(value);
   const fallbackDisplay = unmatchedValue !== undefined && unmatchedValue !== null && unmatchedValue !== ""
@@ -1360,6 +1822,63 @@ function CardInputControl({
     if (disabled && text === MASKED_VALUE) return <input className="hc-input" type="text" disabled value={MASKED_VALUE} />;
     return element.tag === "date_picker" ? <CardDateControl element={element} value={value} onChange={onChange} disabled={disabled} /> : <input className="hc-input" type={element.tag === "picker_time" ? "time" : "datetime-local"} disabled={disabled} value={text} onChange={(event) => onChange(event.target.value)} />;
   }
+  if (element.tag === "slider") {
+    const min = typeof element.min === "number" ? element.min : 0;
+    const max = typeof element.max === "number" && element.max > min ? element.max : min + 100;
+    const step = typeof element.step === "number" && element.step > 0 ? element.step : (max - min >= 1 ? 1 : (max - min) / 100);
+    const unit = element.unit ? evalText(element.unit) : "";
+    const parsedNum = typeof value === "number" ? value : (text.trim() !== "" && Number.isFinite(Number(text)) ? Number(text) : undefined);
+    const sliderNum = parsedNum !== undefined ? Math.min(max, Math.max(min, parsedNum)) : min;
+    const pct = max > min ? ((sliderNum - min) / (max - min)) * 100 : 0;
+    const ariaLabel = cardLabel(element) || element.name || "slider";
+    return (
+      <div className="hc-slider">
+        <div className="hc-slider-track-row">
+          <div className="hc-slider-range-wrap">
+            <span className="hc-slider-bubble" style={{ left: `calc(${pct}% + ${(0.5 - pct / 100) * SLIDER_THUMB_PX}px)` }} aria-hidden="true">
+              {parsedNum !== undefined ? `${formatShareNumber(parsedNum)}${unit ? ` ${unit}` : ""}` : "—"}
+            </span>
+            <input
+              type="range"
+              className="hc-slider-range"
+              aria-labelledby={labelId}
+              aria-label={labelId ? undefined : ariaLabel}
+              disabled={disabled}
+              min={min}
+              max={max}
+              step={step}
+              value={sliderNum}
+              onChange={(event) => onChange(Number(event.target.value))}
+            />
+          </div>
+          <span className="hc-slider-num-wrap">
+            <input
+              type="number"
+              className="hc-input hc-slider-num"
+              aria-label={ariaLabel}
+              disabled={disabled}
+              min={min}
+              max={max}
+              step={step}
+              value={parsedNum === undefined ? "" : String(parsedNum)}
+              onChange={(event) => {
+                const raw = event.target.value;
+                if (raw === "") { onChange(""); return; }
+                const n = Number(raw);
+                if (Number.isFinite(n)) onChange(n);
+              }}
+            />
+            {unit ? <span className="hc-slider-unit">{unit}</span> : null}
+          </span>
+        </div>
+        <div className="hc-slider-bounds" aria-hidden="true">
+          <span>{formatShareNumber(min)}{unit ? ` ${unit}` : ""}</span>
+          <span>{formatShareNumber(max)}{unit ? ` ${unit}` : ""}</span>
+        </div>
+        {fallbackDisplay}
+      </div>
+    );
+  }
   if (element.input_type === "number") {
     if (disabled && text !== "" && !Number.isFinite(Number(text))) return <input className="hc-input" type="text" disabled value={text} />;
     return <span className="hc-number"><button type="button" disabled={disabled || (element.min !== undefined && Number(value || 0) <= element.min)} onClick={() => onChange(Math.max(element.min ?? -Infinity, Number(value || 0) - 1))}>−</button><input className="hc-input" disabled={disabled} type="number" step="any" placeholder={cardText(element.placeholder)} value={text} min={element.min} max={element.max} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} /><button type="button" disabled={disabled || (element.max !== undefined && Number(value || 0) >= element.max)} onClick={() => onChange(Math.min(element.max ?? Infinity, Number(value || 0) + 1))}>＋</button></span>;
@@ -1379,40 +1898,92 @@ const isRow = (element: any) => element?.tag === "interactive_container" || (ele
 type Submit = (element?: any, formElements?: any[], directValue?: unknown, actionId?: string) => void;
 
 function CardElementList({ elements, values, unmatchedValues, setValue, errors, disabled, canNavigate, isDone, keepSubmitOnDone, quickChoice, chosenButton, chosenActionId, submit, openUrl, formElements, formIncomplete, disableIncompleteSubmit }: { elements: any[]; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean }) {
+  const { evalText } = useCardCtx();
+  const visibleElements = elements.filter((el) => el?.tag !== "calc");
   const result: ReactNode[] = [];
-  for (let index = 0; index < elements.length;) {
-    if (elements[index]?.tag === "stat") {
+  for (let index = 0; index < visibleElements.length;) {
+    if (visibleElements[index]?.tag === "stat") {
       const stats: any[] = [];
-      while (elements[index]?.tag === "stat") stats.push(elements[index++]);
+      while (visibleElements[index]?.tag === "stat") stats.push(visibleElements[index++]);
       result.push(<div className="hc-stats" data-count={stats.length} key={`stats-${index}`}>{stats.map((element, statIndex) => <CardStatView key={element.element_id ?? statIndex} element={element} />)}</div>);
       continue;
     }
-    if (elements[index]?.tag === "item") {
+    if (visibleElements[index]?.tag === "item") {
       const items: any[] = [];
-      while (elements[index]?.tag === "item") items.push(elements[index++]);
+      while (visibleElements[index]?.tag === "item") items.push(visibleElements[index++]);
       result.push(<div className="hc-items" key={`items-${index}`}>{items.map((element, itemIndex) => <CardElementView key={element.element_id ?? itemIndex} element={element} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} />)}</div>);
       continue;
     }
-    if (elements[index]?.tag === "button") {
+    if (visibleElements[index]?.tag === "button") {
       const buttons: any[] = [];
       // 结束后提交按钮不再显示：答案已经填在各项里，留着只会像还能点；助手问题卡和密钥卡保留提交按钮用于展示按下的按钮
-      while (elements[index]?.tag === "button") { const button = elements[index++]; if (!(isDone && !keepSubmitOnDone && button.form_action_type === "submit")) buttons.push(button); }
+      while (visibleElements[index]?.tag === "button") { const button = visibleElements[index++]; if (!(isDone && !keepSubmitOnDone && button.form_action_type === "submit")) buttons.push(button); }
       if (!buttons.length) continue;
       // 三个以上、或字多到一行放不下的按钮：竖着排成一列，不让它们折成参差的两行
-      const textLength = buttons.reduce((sum, element) => sum + String(typeof element.text === "string" ? element.text : element.text?.content ?? "").length, 0);
+      const textLength = buttons.reduce((sum, element) => sum + evalText(element.text).length, 0);
       result.push(<div className={`hc-actions${buttons.length >= 3 || textLength > 20 ? " stack" : ""}`} key={`actions-${index}`}>{buttons.map((element, buttonIndex) => <CardElementView key={element.action_id ?? element.element_id ?? buttonIndex} element={element} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} />)}</div>);
       continue;
     }
-    if (isRow(elements[index])) {
+    if (isRow(visibleElements[index])) {
       const rows: any[] = [];
-      while (isRow(elements[index]) || elements[index]?.tag === "collapsible_panel") rows.push(elements[index++]);
+      while (isRow(visibleElements[index]) || visibleElements[index]?.tag === "collapsible_panel") rows.push(visibleElements[index++]);
       result.push(<div className="hc-group" key={`group-${index}`}>{rows.map((element, rowIndex) => <CardElementView key={element.element_id ?? rowIndex} element={element} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} />)}</div>);
       continue;
     }
-    const element = elements[index++];
+    const element = visibleElements[index++];
     result.push(<CardElementView key={element.element_id ?? index} element={element} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} />);
   }
   return <>{result}</>;
+}
+
+function CardStepsView({ element, listProps }: { element: any; listProps: Omit<Parameters<typeof CardElementList>[0], "elements"> }) {
+  const { msg, evalText } = useCardCtx();
+  const steps: Array<{ title: unknown; elements: CardElement[] }> = Array.isArray(element.steps) ? element.steps : [];
+  const initialIdx = typeof element.initial_step === "number" && element.initial_step >= 1
+    ? Math.min(steps.length - 1, element.initial_step - 1)
+    : 0;
+  const [activeIndex, setActiveIndex] = useState(initialIdx);
+  // 流式阶段新增步骤时保持当前位置不变，只在步骤数变少时收回到末尾
+  const safeIndex = steps.length ? Math.min(Math.max(0, activeIndex), steps.length - 1) : 0;
+  if (!steps.length) return null;
+  const current = steps[safeIndex]!;
+  const title = element.title ? evalText(element.title) : "";
+  return (
+    <div className="hc-steps hc-stepper">
+      {title ? <div className="hc-stepper-title">{title}</div> : null}
+      <div className="hc-stepper-nav" role="tablist" aria-label={title || undefined}>
+        {steps.map((step, idx) => {
+          const active = idx === safeIndex;
+          return (
+            <button
+              key={idx}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-current={active ? "step" : undefined}
+              className={`hc-stepper-tab${active ? " active" : ""}${idx < safeIndex ? " done" : ""}`}
+              onClick={() => setActiveIndex(idx)}
+            >
+              <span className="hc-stepper-num">{idx + 1}</span>
+              <span className="hc-stepper-label">{stripStepOrdinal(evalText(step.title), idx + 1)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="hc-stepper-panel" role="tabpanel">
+        <CardElementList {...listProps} elements={current.elements ?? []} />
+      </div>
+      <div className="hc-stepper-foot">
+        <button type="button" className="hob-btn hc-stepper-btn" disabled={safeIndex <= 0} onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}>
+          {msg("prevStep")}
+        </button>
+        <span className="hc-stepper-count">{msg("stepOf", { current: safeIndex + 1, total: steps.length })}</span>
+        <button type="button" className="hob-btn hc-stepper-btn" disabled={safeIndex >= steps.length - 1} onClick={() => setActiveIndex((i) => Math.min(steps.length - 1, i + 1))}>
+          {msg("nextStep")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function CardCollapse({ title, expanded, children }: { title: string; expanded: boolean; children: ReactNode }) {
@@ -1433,23 +2004,29 @@ function actionFor(element: any, value?: unknown): Record<string, unknown> {
 }
 
 function CardElementView({ element, values, unmatchedValues, setValue, errors, disabled, canNavigate, isDone, keepSubmitOnDone, quickChoice, chosenButton, chosenActionId, submit, openUrl, formElements, formIncomplete, disableIncompleteSubmit }: { element: any; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean }) {
-  const { msg } = useCardCtx();
+  const { msg, evalText, formulaCtx, actionDisabled, disabledReason } = useCardCtx();
   const labelId = useId();
   const field = typeof element.name === "string" ? element.name : undefined;
-  const interactive = ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"].includes(element.tag);
+  const interactive = ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow", "slider"].includes(element.tag);
   const inForm = Boolean(formElements);
-  if (element.tag === "markdown") return <CardMd className="hc-md" text={cardText(element.content)} />;
+  if (element.tag === "calc") return null;
+  if (element.tag === "when") {
+    if (!formulaCtx.evalBoolean(element.test)) return null;
+    return <CardElementList elements={element.elements ?? []} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} />;
+  }
+  if (element.tag === "steps") {
+    return <CardStepsView element={element} listProps={{ values, unmatchedValues, setValue, errors, disabled, canNavigate, isDone, keepSubmitOnDone, quickChoice, chosenButton, chosenActionId, submit, openUrl, formElements, formIncomplete, disableIncompleteSubmit }} />;
+  }
+  if (element.tag === "markdown") return <CardMd className="hc-md" text={evalText(element.content, true)} />;
   if (element.tag === "div") {
-    // icon 是 Hob 的扩展：check 画成结果行（勾 + 灰字），file / doc 画成文件行
-    if (element.icon === "check") return <div className="hc-result"><Icon name="check" size={15} /><span>{cardText(element.text)}</span></div>;
-    if (element.icon) return <div className="hc-file-row"><Icon name={element.icon === "file" ? "file" : "doc"} size={15} /><span>{cardText(element.text)}</span></div>;
-    return <div className="hc-div">{cardText(element.text)}</div>;
+    if (element.icon === "check") return <div className="hc-result"><Icon name="check" size={15} /><span>{evalText(element.text, true)}</span></div>;
+    if (element.icon) return <div className="hc-file-row"><Icon name={element.icon === "file" ? "file" : "doc"} size={15} /><span>{evalText(element.text, true)}</span></div>;
+    return <div className="hc-div">{evalText(element.text, true)}</div>;
   }
   if (element.tag === "hr") return <hr className="hc-hr" />;
   if (element.tag === "img") {
     const src = typeof element.src === "string" ? element.src.trim() : "";
-    if (!/^https:\/\/\S+$/i.test(src)) return <div className="hc-div">{cardText(element.alt) || src}</div>;
-    return <img className="hc-img" src={src} alt={cardText(element.alt)} />;
+    return <CardImageView src={src} alt={evalText(element.alt)} />;
   }
   if (element.tag === "badge") return <div className="hc-badge-line"><CardBadgeView badge={element} /></div>;
   if (element.tag === "stat") return <div className="hc-stats" data-count={1}><CardStatView element={element} /></div>;
@@ -1460,9 +2037,9 @@ function CardElementView({ element, values, unmatchedValues, setValue, errors, d
   if (element.tag === "timeline") return <CardTimelineView element={element} />;
   if (element.tag === "callout") return <CardCalloutView element={element} />;
   if (element.tag === "item") {
-    const desc = element.description ? cardText(element.description) : "";
+    const desc = element.description ? evalText(element.description, true) : "";
     const urlBehavior = element.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
-    const hasClick = urlBehavior ? canNavigate : !disabled && Boolean(element.behaviors?.length);
+    const hasClick = urlBehavior ? canNavigate : !actionDisabled && Boolean(element.behaviors?.length);
     const onItemClick = () => {
       if (!hasClick) return;
       if (urlBehavior) openUrl(urlBehavior);
@@ -1470,12 +2047,12 @@ function CardElementView({ element, values, unmatchedValues, setValue, errors, d
     };
     const iconName: CardIconName | undefined = typeof element.icon === "string" && isCardIconName(element.icon) ? element.icon : undefined;
     return <div className={`hc-item${hasClick ? " hc-clickable" : ""}`} onClick={hasClick ? onItemClick : undefined}>
-      {element.thumb ? <img className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
+      {element.thumb ? <CardThumbView src={element.thumb} /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
       <div className="hc-item-main">
-        <div className="hc-item-title">{cardText(element.title)}</div>
-        {desc ? <div className="hc-item-desc">{desc}</div> : null}
+        <div className="hc-item-title">{evalText(element.title)}</div>
+        {desc ? <div className="hc-item-desc"><CardMd text={desc} inline /></div> : null}
       </div>
-      {element.badge ? <div className="hc-item-aside"><CardBadgeView badge={element.badge} /></div> : element.value !== undefined ? <div className="hc-item-aside"><span className="hc-item-value">{cardText(element.value)}</span></div> : element.button ? <div className="hc-item-aside" onClick={(event) => event.stopPropagation()}><CardElementView element={element.button.tag === "button" ? element.button : { ...element.button, tag: "button" }} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} /></div> : null}
+      {element.badge ? <div className="hc-item-aside"><CardBadgeView badge={element.badge} /></div> : element.value !== undefined ? <div className="hc-item-aside"><span className="hc-item-value">{evalText(element.value)}</span></div> : element.button ? <div className="hc-item-aside" onClick={(event) => event.stopPropagation()}><CardElementView element={element.button.tag === "button" ? element.button : { ...element.button, tag: "button" }} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} /></div> : null}
     </div>;
   }
   if (element.tag === "table") return <CardTableView columns={element.columns ?? []} rows={element.rows ?? []} disabled={disabled} />;
@@ -1484,12 +2061,12 @@ function CardElementView({ element, values, unmatchedValues, setValue, errors, d
     const submitButton = findFormSubmitButton(children);
     const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
-      if (disabled || !submitButton) return;
+      if (actionDisabled || !submitButton) return;
       const url = submitButton.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
       if (url) openUrl(url);
       else submit(submitButton, children);
     };
-    const incomplete = Boolean(disableIncompleteSubmit && !isFormComplete(children, values));
+    const incomplete = Boolean(disableIncompleteSubmit && !isFormComplete(children, values, formulaCtx));
     const inlineForm = children.length === 2
       && children[0]?.tag === "input"
       && !children[0]?.label
@@ -1511,20 +2088,21 @@ function CardElementView({ element, values, unmatchedValues, setValue, errors, d
     return <form className="hc-form" onSubmit={handleFormSubmit}><CardElementList elements={children} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={children} formIncomplete={incomplete} disableIncompleteSubmit={disableIncompleteSubmit} /></form>;
   }
   if (element.tag === "column_set") return <div className="hc-columns">{(element.columns ?? []).map((column: any, index: number) => <div className="hc-column" key={index} style={typeof column.weight === "number" && column.weight > 0 ? { flex: column.weight } : undefined}><CardElementList elements={column.elements ?? []} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} /></div>)}</div>;
-  if (element.tag === "collapsible_panel") return <CardCollapse title={cardText(element.header?.title)} expanded={Boolean(element.expanded)}><CardElementList elements={element.elements ?? []} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} /></CardCollapse>;
+  if (element.tag === "collapsible_panel") return <CardCollapse title={evalText(element.header?.title)} expanded={Boolean(element.expanded)}><CardElementList elements={element.elements ?? []} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} /></CardCollapse>;
   // 整块可点的容器才有手型光标；只是拿它拼一行的（两行字 + 右侧小字）没有 behaviors，不像能点
   if (element.tag === "interactive_container") {
     const urlBehavior = element.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
-    const clickable = urlBehavior ? canNavigate : !disabled && Boolean(element.behaviors?.length);
+    const clickable = urlBehavior ? canNavigate : !actionDisabled && Boolean(element.behaviors?.length);
     return <div className={`hc-interactive${clickable ? " hc-clickable" : ""}`} onClick={() => { if (!clickable) return; if (urlBehavior) openUrl(urlBehavior); }}>{(element.elements ?? []).map((child: any, index: number) => <CardElementView key={child.element_id ?? index} element={child} values={values} unmatchedValues={unmatchedValues} setValue={setValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={quickChoice} chosenButton={chosenButton} chosenActionId={chosenActionId} submit={submit} openUrl={openUrl} formElements={formElements} formIncomplete={formIncomplete} disableIncompleteSubmit={disableIncompleteSubmit} />)}</div>;
   }
   if (element.tag === "button") {
     const btnAction = cardButtonAction(element);
+    const btnText = evalText(element.text);
     if (btnAction.kind === "invalid_link") {
       const reason = msg("invalidLink");
       return (
         <span className="hc-invalid-link" aria-disabled="true" title={btnAction.rawUrl ? msg("invalidLinkTitle", { url: btnAction.rawUrl }) : reason}>
-          <span>{cardText(element.text)}</span>
+          <span>{btnText}</span>
           <span className="hc-invalid-link-note">{reason}</span>
         </span>
       );
@@ -1537,32 +2115,34 @@ function CardElementView({ element, values, unmatchedValues, setValue, errors, d
           ? " hob-btn-ghost"
           : "";
     if (btnAction.kind === "link") {
-      return <button type="button" className={`hob-btn${buttonTypeClass}`} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{cardText(element.text)}</button>;
+      return <button type="button" className={`hob-btn${buttonTypeClass}`} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{btnText}</button>;
     }
     if (isDone && !keepSubmitOnDone && element.form_action_type === "submit") return null;
-    const buttonDisabled = disabled || Boolean(element.form_action_type === "submit" && formIncomplete);
+    const buttonDisabled = actionDisabled || Boolean(element.form_action_type === "submit" && formIncomplete);
     const chosen = isDone && (chosenActionId ? element.action_id === chosenActionId : chosenButton === element);
-    return <button type={element.form_action_type === "submit" ? "submit" : "button"} className={`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>;
+    return <button type={element.form_action_type === "submit" ? "submit" : "button"} className={`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`} disabled={buttonDisabled} title={!disabled && disabledReason ? disabledReason : undefined} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (actionDisabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{btnText}</button>;
   }
   if (interactive && field) {
     const isQuickSelect = Boolean(quickChoice && element.tag === "select_static");
+    const controlDisabled = isQuickSelect ? actionDisabled : disabled;
     const change = (value: unknown) => {
       setValue(field, value);
       if (isQuickSelect) {
+        if (actionDisabled) return;
         if (value !== CUSTOM_OPTION_VALUE) {
           const optActionId = Array.isArray(element.options) ? element.options.find((opt: any) => opt.value === value)?.action_id : undefined;
           submit({ ...element, value: undefined }, undefined, value, typeof optActionId === "string" ? optActionId : undefined);
         }
         return;
       }
-      if (!inForm && element.tag !== "input" && !(element.tag === "select_static" && value === CUSTOM_OPTION_VALUE)) submit({ ...element, value: undefined }, undefined, value);
+      if (!inForm && element.tag !== "input" && element.tag !== "slider" && !(element.tag === "select_static" && value === CUSTOM_OPTION_VALUE)) submit({ ...element, value: undefined }, undefined, value);
     };
     const commit = inForm || isQuickSelect ? undefined : () => { if (element.tag === "input") submit({ ...element, value: undefined }, undefined, values[field]); };
-    const isChoiceGroup = element.tag === "select_static" || element.tag === "multi_select_static" || element.tag === "overflow" || element.tag === "checker";
+    const isChoiceGroup = element.tag === "select_static" || element.tag === "multi_select_static" || element.tag === "overflow" || element.tag === "checker" || element.tag === "slider";
     const Wrapper = isChoiceGroup ? "div" : "label";
-    const hint = element.hint ? cardText(element.hint) : "";
-    const fieldLabel = element.tag === "checker" ? cardText(element.label) : cardLabel(element);
-    const checkerRowText = element.tag === "checker" ? (cardText(element.text) || fieldLabel || element.name || "") : "";
+    const hint = element.hint ? evalText(element.hint) : "";
+    const fieldLabel = element.tag === "checker" ? evalText(element.label) : evalText(element.label) || evalText(element.text) || element.name || "";
+    const checkerRowText = element.tag === "checker" ? (evalText(element.text) || fieldLabel || element.name || "") : "";
     const showLabel = element.tag === "checker" ? Boolean(fieldLabel && fieldLabel !== checkerRowText) : true;
     return <Wrapper className={`hc-field${errors[field] ? " has-error" : ""}`}>
       {showLabel ? <span className="hc-label" id={labelId}>
@@ -1575,14 +2155,14 @@ function CardElementView({ element, values, unmatchedValues, setValue, errors, d
         value={values[field]}
         unmatchedValue={unmatchedValues[field]}
         onChange={change}
-        disabled={disabled}
+        disabled={controlDisabled}
         isDone={isDone}
         quickChoice={isQuickSelect}
         chosenActionId={isQuickSelect ? chosenActionId : undefined}
         onCommit={commit}
         customValue={values[`${field}__custom`]}
         onCustomChange={(value) => setValue(`${field}__custom`, value)}
-        onCustomSubmit={isQuickSelect ? () => submit({ ...element, value: undefined }, undefined, CUSTOM_OPTION_VALUE, typeof element.custom_action_id === "string" ? element.custom_action_id : undefined) : undefined}
+        onCustomSubmit={isQuickSelect ? () => { if (!actionDisabled) submit({ ...element, value: undefined }, undefined, CUSTOM_OPTION_VALUE, typeof element.custom_action_id === "string" ? element.custom_action_id : undefined); } : undefined}
         labelId={showLabel ? labelId : undefined}
       />
       {errors[field] ? <span className="hc-error" role="alert"><Icon name="alert" size={13} /><span>{errors[field]}</span></span> : null}
@@ -1629,6 +2209,14 @@ export interface CardViewProps {
   t?: CardTranslator;
   /** Optional custom link handler (defaults to window.open). */
   onOpenUrl?: (url: string) => void;
+  /** External image loading policy: "auto" (default) loads immediately; "click" gates external https images behind a load button. */
+  imagePolicy?: CardImagePolicy;
+  /** Disables action buttons and shows this reason while keeping fields and live formulas usable. */
+  disabledReason?: string;
+  /** Optional initial draft values merged over card defaults on mount. */
+  initialValues?: Record<string, unknown>;
+  /** Optional externally synced draft values. */
+  values?: Record<string, unknown>;
 }
 
 export function CardView({
@@ -1650,17 +2238,22 @@ export function CardView({
   messages,
   t: translate,
   onOpenUrl,
+  imagePolicy = "auto",
+  disabledReason,
+  initialValues: initialValuesProp,
+  values: externalValuesProp,
 }: CardViewProps) {
   const record: CardState = providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
-  const ctxValue = useMemo<CardRenderCtx>(
-    () => ({ msg, renderMarkdown: renderMarkdown ?? defaultRenderMarkdown, renderIcon }),
-    [msg, renderMarkdown, renderIcon],
-  );
   const isAssistantMode = mode === "assistant";
   const isQuickChoice = isAssistantMode && cardIsQuickChoice(record.card);
   const persistValues = isAssistantMode && Boolean(onValuesChange) && !readOnly && !isQuickChoice;
-  const [values, setValues] = useState<Record<string, unknown>>(() => ({ ...initialValues(record.card), ...(record.values ?? {}) }));
+  const [values, setValues] = useState<Record<string, unknown>>(() => ({
+    ...initialValues(record.card),
+    ...(initialValuesProp ?? {}),
+    ...(record.values ?? {}),
+    ...(externalValuesProp ?? {}),
+  }));
   const [errors, setErrors] = useState<Record<string, string>>(record.feedback?.errors ?? {});
   const [busy, setBusy] = useState(false);
   const [saveFailure, setSaveFailure] = useState<CardFailure | null>(null);
@@ -1890,14 +2483,62 @@ export function CardView({
     setSubmitFailure(null);
   }, [record.status]);
 
-  const title = cardText(record.card.header?.title) || msg("untitled");
-  const subtitle = cardText(record.card.header?.subtitle);
+  // Sync externally passed `values` prop (e.g. async draft restoration) without overwriting in-flight local edits.
+  useEffect(() => {
+    if (!externalValuesProp) return;
+    setValues((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const [k, v] of Object.entries(externalValuesProp)) {
+        if (
+          !Object.prototype.hasOwnProperty.call(fieldEditSeqRef.current, k) &&
+          !Object.prototype.hasOwnProperty.call(pendingDirtyRef.current, k) &&
+          !Object.prototype.hasOwnProperty.call(unsavedRef.current, k) &&
+          next[k] !== v
+        ) {
+          next[k] = v;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [externalValuesProp]);
+
   const isDone = record.status === "done";
   const disabled = readOnly || busy || isDone || Boolean(record.processing);
+  const actionDisabled = disabled || Boolean(disabledReason);
   const canNavigate = !skeleton;
   const doneState = isDone && !readOnly ? resolveCardDoneState(record.card, record.result) : undefined;
   const displayValues = doneState ? doneState.values : values;
   const unmatchedValues = doneState ? doneState.unmatchedValues : {};
+  const formulaCtx = useMemo(
+    () => evaluateCardFormulas(record.card, displayValues, { streaming: skeleton }),
+    [record.card, displayValues, skeleton],
+  );
+  const evalText = useMemo(
+    () => (value: unknown, respectMarkdownCode = false) => {
+      const raw = cardText(value);
+      if (!raw || !raw.includes("{")) return raw;
+      return formulaCtx.evalTemplate(raw, { respectMarkdownCode }).text;
+    },
+    [formulaCtx],
+  );
+  const ctxValue = useMemo<CardRenderCtx>(
+    () => ({
+      msg,
+      renderMarkdown: renderMarkdown ?? defaultRenderMarkdown,
+      renderIcon,
+      formulaCtx,
+      evalText,
+      imagePolicy,
+      canLoadImages: !skeleton,
+      actionDisabled,
+      disabledReason,
+    }),
+    [msg, renderMarkdown, renderIcon, formulaCtx, evalText, imagePolicy, skeleton, actionDisabled, disabledReason],
+  );
+  const title = evalText(record.card.header?.title) || msg("untitled");
+  const subtitle = evalText(record.card.header?.subtitle);
   const openUrl = (url: string) => {
     if (!/^https?:\/\//i.test(url)) return;
     if (onOpenUrl) onOpenUrl(url);
@@ -1938,10 +2579,10 @@ export function CardView({
     }
   };
   const submit: Submit = async (element, formElements, directValue, explicitActionId) => {
-    if (disabled) return;
-    if (disableIncompleteSubmit && formElements && !isFormComplete(formElements, values)) return;
+    if (actionDisabled) return;
+    if (disableIncompleteSubmit && formElements && !isFormComplete(formElements, values, formulaCtx)) return;
     const shouldValidate = !element || element.tag === "form" || element.form_action_type === "submit";
-    const validation = shouldValidate ? validateElements(formElements ?? (element ? [element] : []), values, msg) : {};
+    const validation = shouldValidate ? validateElements(formElements ?? (element ? [element] : []), values, msg, formulaCtx) : {};
     if (Object.keys(validation).length) {
       setErrors((current) => ({ ...current, ...validation }));
       window.requestAnimationFrame?.(() => {
@@ -2003,7 +2644,8 @@ export function CardView({
         </div>
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div className="hc-elements"><CardElementList elements={elements} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
+        <div className="hc-elements"><CardElementList elements={elements} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values, formulaCtx))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
+        {!isDone && !readOnly && disabledReason ? <div className="hc-disabled-reason" role="note"><Icon name="info" size={14} /><span>{disabledReason}</span></div> : null}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}

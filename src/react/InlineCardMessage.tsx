@@ -30,6 +30,14 @@ export interface InlineCardMessageProps {
   t?: CardTranslator;
   /** Optional custom link handler. */
   onOpenUrl?: (url: string) => void;
+  /** External image loading policy: "auto" (default) loads immediately; "click" gates external https images behind a load button. */
+  imagePolicy?: "click" | "auto";
+  /** Disables action buttons and displays this reason while keeping fields and formulas usable. */
+  disabledReason?: string;
+  /** Optional initial draft values aligned with card segments (index 0, 1, ...). */
+  initialValues?: ReadonlyArray<Record<string, unknown> | undefined>;
+  /** Optional externally synced draft values aligned with card segments (index 0, 1, ...). */
+  values?: ReadonlyArray<Record<string, unknown> | undefined>;
   /** Extra CSS class applied to each rendered CardView. */
   cardClassName?: string;
 }
@@ -50,6 +58,10 @@ export function InlineCardMessage({
   messages,
   t,
   onOpenUrl,
+  imagePolicy,
+  disabledReason,
+  initialValues,
+  values,
   cardClassName,
 }: InlineCardMessageProps) {
   const { segments } = parseReply(text, { streaming });
@@ -80,6 +92,10 @@ export function InlineCardMessage({
             messages={messages}
             t={t}
             onOpenUrl={onOpenUrl}
+            imagePolicy={imagePolicy}
+            disabledReason={disabledReason}
+            initialValues={initialValues?.[idx]}
+            values={values?.[idx]}
             onAction={onAction ? (req) => onAction(req, { cardIndex: idx, card: record?.card ?? segment.card }) : undefined}
             onValuesChange={onValuesChange ? (delta, opts) => onValuesChange(delta, { ...opts, cardIndex: idx, card: record?.card ?? segment.card }) : undefined}
           />

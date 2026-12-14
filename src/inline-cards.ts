@@ -6,7 +6,8 @@
  * 宽松原则：写错了不吃亏——能用的部分照常显示，问题记进 issues；不认识的属性忽略，漏了结束标签到结尾补上，
  * 解析不了的部分当普通文字。只有 T 写法；另外代码块里只有一张 `<card>…</card>`、没有别的内容时也当卡片（模型常这么包）。
  */
-import type { Card, CardActionResult, CardBadge, CardBadgeTone, CardBarItem, CardBars, CardButton, CardCalloutTone, CardElement, CardInlineSource, CardItem, CardShare, CardShareItem, CardShareStyle, CardStat, CardStatTone, CardState, CardTable, CardText, CardTextWithBadges, CardTimeline, CardTimelineEvent, CardTrend, CardTrendPoint, CardTrendSeries, CardTrendStyle } from "./types.js";
+import type { Card, CardActionResult, CardBadge, CardBadgeTone, CardBarItem, CardBars, CardButton, CardCalloutTone, CardElement, CardInlineSource, CardItem, CardShare, CardShareItem, CardShareStyle, CardSlider, CardStat, CardStatTone, CardState, CardStepItem, CardTable, CardText, CardTextWithBadges, CardTimeline, CardTimelineEvent, CardTrend, CardTrendFormulaSeries, CardTrendPoint, CardTrendSeries, CardTrendStyle } from "./types.js";
+import { auditCardFormulas, evaluateCardFormulas, formatFormulaValue, isValidFormulaIdentifier, unwrapFormulaBraces } from "./formula.js";
 
 /** 内部选项值：选择题开启 allow-custom 且用户选择「自己写」时使用。 */
 export const CUSTOM_OPTION_VALUE = "__custom__";
@@ -70,7 +71,18 @@ const ICON_ALIASES: Record<string, string> = {
 };
 
 const HTTP_URL = /^https?:\/\//i;
-const IMAGE_URL = /^(?:https:\/\/|data:image\/)/i;
+const IMAGE_URL = /^(?:https:\/\/\S+|data:image\/(?:png|jpeg|gif|webp|svg\+xml)(?:;charset=[^;,]+)?(?:;base64)?,\S*)$/i;
+
+/** 校验图片地址是否允许：仅 https:// 或 png/jpeg/gif/webp/svg+xml 的 data:image。 */
+export function isSafeImageUrl(url: string): boolean {
+  return IMAGE_URL.test(url.trim());
+}
+
+function hasFormulaBrace(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const open = raw.indexOf("{");
+  return open !== -1 && raw.indexOf("}", open + 1) !== -1;
+}
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const IMAGE_LINE = /^\s*!\[([^\]]*)\]\((\S+?)\)\s*$/;
@@ -156,8 +168,8 @@ const KNOWN_ATTRS: Record<string, Set<string>> = {
   progress: new Set(["label", "steps", "current", "value", "total", "unit"]),
   share: new Set(["title", "unit", "total-label", "style"]),
   part: new Set(["label", "value", "sub", "note", "description"]),
-  trend: new Set(["title", "unit", "style", "type", "labels", "values", "label"]),
-  series: new Set(["label", "name", "title", "values", "unit", "labels"]),
+  trend: new Set(["title", "unit", "style", "type", "labels", "values", "label", "x", "from", "to", "points", "value"]),
+  series: new Set(["label", "name", "title", "values", "value", "unit", "labels"]),
   point: new Set(["label", "name", "value", "series", "unit"]),
   bars: new Set(["title", "unit", "sort", "order", "labels"]),
   timeline: new Set(["title"]),
@@ -167,6 +179,11 @@ const KNOWN_ATTRS: Record<string, Set<string>> = {
   col: new Set(),
   details: new Set(["open"]),
   summary: new Set(),
+  steps: new Set(["title", "current", "initial"]),
+  step: new Set(["title", "label"]),
+  when: new Set(["test"]),
+  calc: new Set(["name", "value"]),
+  slider: new Set(["name", "label", "hint", "min", "max", "step", "default", "unit", "required"]),
   button: new Set(["primary", "danger", "ghost", "text", "submit", "url", "action"]),
   input: new Set(["name", "label", "type", "placeholder", "default", "min", "max", "required"]),
   choice: new Set(["name", "label", "options", "default", "multiple", "display", "allow-custom", "required", "placeholder"]),
@@ -383,6 +400,7 @@ const CHILD_TAGS_OF: Record<string, string[]> = {
   ranking: ["part", "item", "bar"],
   timeline: ["event", "item", "step"],
   events: ["event", "item", "step"],
+  steps: ["step"],
 };
 
 function findMatchingClose(src: string, from: number, name: string, streaming = false): { body: string; end: number; closed: boolean } {
@@ -648,7 +666,7 @@ function icon(ctx: Ctx, raw: string | undefined): string | undefined {
   if (!name) return undefined;
   const resolved = ICON_ALIASES[name] ?? name;
   if (!CARD_ICON_SET.has(resolved)) {
-    issue(ctx, "unknown_icon", `<item> 的 icon="${name}" 不在 Hob 的图标集里，已忽略。常用的有：${CARD_ICONS.slice(0, 8).join("、")}`);
+    issue(ctx, "unknown_icon", `<item> 的 icon="${name}" 不在内置图标集里，已忽略。常用的有：${CARD_ICONS.slice(0, 8).join("、")}`);
     return undefined;
   }
   return resolved;
@@ -687,7 +705,12 @@ function tableCell(raw: string, ctx: Ctx): string | CardBadge | CardTextWithBadg
         }
         if (label) {
           flushText();
-          parts.push({ tag: "badge", text: label, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "badge") });
+          const rawTone = trim(attrStr(open.attrs, "tone"));
+          if (hasFormulaBrace(rawTone)) {
+            parts.push({ tag: "badge", text: label, tone: "neutral", tone_formula: rawTone });
+          } else {
+            parts.push({ tag: "badge", text: label, tone: badgeTone(ctx, rawTone, "badge") });
+          }
         } else {
           // 空的徽标当没写
           out += "";
@@ -765,16 +788,17 @@ function parseProse(md: string, ctx: Ctx): CardElement[] {
 }
 
 function childrenOf(el: CardElement): CardElement[] {
-  if (el.tag === "form" || el.tag === "collapsible_panel" || el.tag === "interactive_container") return el.elements;
+  if (el.tag === "form" || el.tag === "collapsible_panel" || el.tag === "interactive_container" || el.tag === "when") return el.elements;
   if (el.tag === "column_set") return el.columns.flatMap((c) => c.elements);
+  if (el.tag === "steps") return el.steps.flatMap((s) => s.elements);
   return [];
 }
 
-type Field = Extract<CardElement, { tag: "input" | "select_static" | "multi_select_static" | "date_picker" | "picker_time" | "picker_datetime" | "checker" | "overflow" }>;
+type Field = Extract<CardElement, { tag: "input" | "select_static" | "multi_select_static" | "date_picker" | "picker_time" | "picker_datetime" | "checker" | "overflow" | "slider" }>;
 type Button = Extract<CardElement, { tag: "button" }>;
 
 const isField = (el: CardElement): el is Field =>
-  ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"].includes(el.tag);
+  ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow", "slider"].includes(el.tag);
 
 export type CardButtonAction =
   | { kind: "link"; url: string }
@@ -1032,6 +1056,12 @@ export function trendDomain(
   return { min: min - pad, max: max + pad };
 }
 
+function cleanFloat(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  const clean = Number(n.toPrecision(12));
+  return Object.is(clean, -0) ? 0 : clean;
+}
+
 /** 把刻度取成 1、2、5 乘 10 的幂这样的整数步长，上下各扩到这个步长的整数倍。 */
 export function tidyTrendDomain(domain: { min: number; max: number }): { min: number; max: number } {
   const span = domain.max - domain.min;
@@ -1040,7 +1070,133 @@ export function tidyTrendDomain(domain: { min: number; max: number }): { min: nu
   const exp = Math.floor(Math.log10(rough));
   const base = rough / 10 ** exp;
   const step = (base <= 1 ? 1 : base <= 2 ? 2 : base <= 5 ? 5 : 10) * 10 ** exp;
-  return { min: Math.floor(domain.min / step) * step || 0, max: Math.ceil(domain.max / step) * step || 0 };
+  return {
+    min: cleanFloat(Math.floor(domain.min / step + 1e-12) * step),
+    max: cleanFloat(Math.ceil(domain.max / step - 1e-12) * step),
+  };
+}
+
+/** 在 [from, to] 内选出 1/2/5·10^n 步长的整齐刻度，两端放得下时一并包含。 */
+export function niceTrendTicks(from: number, to: number, maxTicks = 6): number[] {
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
+  if (from === to) return [cleanFloat(from)];
+  const ascending = to > from;
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  const span = hi - lo;
+  const target = Math.max(2, Math.floor(maxTicks));
+  const rough = span / Math.max(1, target - 1);
+  const exp = Math.floor(Math.log10(rough));
+  const candidates = [1, 2, 5, 10, 20, 50].map((m) => m * 10 ** exp);
+
+  let step = candidates[candidates.length - 1]!;
+  let ticks: number[] = [];
+  for (const cand of candidates) {
+    const eps = cand * 1e-9;
+    const startIdx = Math.ceil((lo - eps) / cand);
+    const endIdx = Math.floor((hi + eps) / cand);
+    const count = Math.max(0, endIdx - startIdx + 1);
+    if (count <= target) {
+      step = cand;
+      ticks = [];
+      for (let k = startIdx; k <= endIdx; k += 1) {
+        const val = cleanFloat(k * cand);
+        if (val >= lo - eps && val <= hi + eps) ticks.push(val);
+      }
+      break;
+    }
+  }
+
+  const eps = step * 1e-9;
+  const minGap = Math.max(step * 0.35, span * 0.1);
+  const cleanLo = cleanFloat(lo);
+  const cleanHi = cleanFloat(hi);
+  if (!ticks.length || ticks[0]! - cleanLo >= minGap) {
+    if (!ticks.length || Math.abs(ticks[0]! - cleanLo) > eps) ticks.unshift(cleanLo);
+  }
+  if (!ticks.length || cleanHi - ticks[ticks.length - 1]! >= minGap) {
+    if (!ticks.length || Math.abs(ticks[ticks.length - 1]! - cleanHi) > eps) ticks.push(cleanHi);
+  }
+  return ascending ? ticks : ticks.reverse();
+}
+
+/** 可计算曲线的横轴采样：若 x 字段带步长（如滑块 step），优先落在用户可选的步长刻度上。 */
+export function sampleTrendXValues(from: number, to: number, maxPoints: number, step?: number): number[] {
+  const count = Math.min(100, Math.max(2, Math.round(maxPoints)));
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return [];
+  if (from === to) return [cleanFloat(from)];
+  if (typeof step === "number" && Number.isFinite(step) && step > 0) {
+    const dir = to > from ? 1 : -1;
+    const span = Math.abs(to - from);
+    const totalSteps = span / step;
+    if (totalSteps >= 1) {
+      const stride = Math.max(1, Math.ceil(totalSteps / (count - 1)));
+      const effStep = stride * step;
+      const eps = effStep * 1e-9;
+      const xs: number[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const val = cleanFloat(from + dir * i * effStep);
+        if ((dir > 0 && val > to + eps) || (dir < 0 && val < to - eps)) break;
+        xs.push(val);
+      }
+      const last = xs[xs.length - 1];
+      if (last === undefined || Math.abs(last - to) > eps) {
+        xs.push(cleanFloat(to));
+      }
+      if (xs.length >= 2) return xs;
+    }
+  }
+  return Array.from({ length: count }, (_, idx) => cleanFloat(from + ((to - from) * idx) / (count - 1)));
+}
+
+const CN_DIGITS: Record<string, number> = {
+  零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9,
+};
+
+function parseChineseNumeral(raw: string): number | null {
+  if (/^\d+$/.test(raw)) return Number(raw);
+  if (raw === "十") return 10;
+  if (raw.length === 1) return CN_DIGITS[raw] ?? null;
+  if (raw.startsWith("十") && raw.length === 2) {
+    const ones = CN_DIGITS[raw[1]!];
+    return ones !== undefined ? 10 + ones : null;
+  }
+  if (raw.endsWith("十") && raw.length === 2) {
+    const tens = CN_DIGITS[raw[0]!];
+    return tens !== undefined ? tens * 10 : null;
+  }
+  if (raw.length === 3 && raw[1] === "十") {
+    const tens = CN_DIGITS[raw[0]!];
+    const ones = CN_DIGITS[raw[2]!];
+    return tens !== undefined && ones !== undefined ? tens * 10 + ones : null;
+  }
+  return null;
+}
+
+/** 步骤标题自带与当前位置一致的前导序号（如 "1. …"、"第一步：…"、"Step 1: …"）时去掉，避免与步骤徽章重复。 */
+export function stripStepOrdinal(title: string, position: number): string {
+  const trimmed = title.trim();
+  if (!trimmed || position < 1) return trimmed;
+  const patterns: Array<{ re: RegExp; numGroup: number; restGroup: number }> = [
+    // Step 1: ... / Step #1 - ... / Step 1 ...
+    { re: /^step\s*#?(\d+)\s*(?:[:：.、\-—–]\s*|\s+)(.+)$/i, numGroup: 1, restGroup: 2 },
+    // 第一步：... / 第 1 步 ... / 步骤一：... / 步骤 1: ...
+    { re: /^(?:第\s*([一二三四五六七八九十两\d]+)\s*步|步骤\s*([一二三四五六七八九十两\d]+))\s*(?:[:：.、\-—–]\s*|\s+)(.+)$/, numGroup: 1, restGroup: 3 },
+    // (1) ... / （1）... / [1] ... / 【1】... / （一）...
+    { re: /^[(\[（【]\s*([一二三四五六七八九十两\d]+)\s*[)\]）】]\s*(?:[:：.、\-—–]\s*)?(.+)$/, numGroup: 1, restGroup: 2 },
+    // 1. ... / 1、... / 1) ... / 1）... / 1: ... / 1：... / #1. ... / 一、...
+    { re: /^#?(\d+|[一二三四五六七八九十两]+)\s*(?:[.、)）:：]|-\s+)\s*(.+)$/, numGroup: 1, restGroup: 2 },
+  ];
+  for (const { re, numGroup, restGroup } of patterns) {
+    const m = trimmed.match(re);
+    if (!m) continue;
+    const rawNum = m[numGroup] ?? m[numGroup + 1];
+    const rest = m[restGroup]?.trim();
+    if (!rawNum || !rest) continue;
+    const parsed = parseChineseNumeral(rawNum);
+    if (parsed === position) return rest;
+  }
+  return trimmed;
 }
 
 /** 横轴标签最多显示几个：点太多时隔几个显示一个，第一个和最后一个总是显示。 */
@@ -1244,13 +1400,95 @@ function trendFallback(title: string | undefined, labels: string[], series: RawT
   return els;
 }
 
-/** 解析趋势组件：`values`+`labels` 一条线，或 `<series label values>` 几条线，或 `<point label value>` 列表。 */
+/** 解析趋势组件：`values`+`labels` 一条线，`<series label values>` 几条线，`<point label value>` 列表，或可计算曲线 `<trend x="field" from to [points]>`. */
 function trendElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | undefined): CardElement[] {
   if (alias) issue(ctx, "tag_alias", `用 <${alias}> 写了趋势，规范写法是 <trend>，已兼容`);
   unknownAttrs(ctx, "trend", attrs);
   const title = trim(attrStr(attrs, "title", "label"));
   const unit = trim(attrStr(attrs, "unit"));
   const style = trendStyle(ctx, trim(attrStr(attrs, "style", "type")));
+
+  // 可计算曲线模式：<trend x="field" from="0" to="100" points="40"><series label="..." value="{...}" /></trend>
+  const xField = trim(attrStr(attrs, "x"));
+  if (xField) {
+    const fromRaw = trim(attrStr(attrs, "from"));
+    const toRaw = trim(attrStr(attrs, "to"));
+    const parseBound = (raw: string | undefined): number | string | undefined => {
+      if (!raw) return undefined;
+      if (hasFormulaBrace(raw)) return raw;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const xFrom = parseBound(fromRaw);
+    const xTo = parseBound(toRaw);
+    if (xFrom === undefined || xTo === undefined) {
+      issue(ctx, "trend_missing_bounds", '<trend x="…"> 需要写 from 和 to 区间，例如 <trend x="gb" from="0" to="1000">');
+      return [];
+    }
+    let xPoints = 40;
+    const rawPoints = attrNum(attrs, "points");
+    if (rawPoints !== undefined) {
+      const rounded = Math.round(rawPoints);
+      if (rounded < 2 || rounded > 100) {
+        issue(ctx, "trend_points_range", `<trend> 的 points=${rawPoints} 超出 2..100，已调整`);
+        xPoints = Math.min(100, Math.max(2, rounded));
+      } else {
+        xPoints = rounded;
+      }
+    }
+    const formulaSeries: CardTrendFormulaSeries[] = [];
+    let k = 0;
+    while (k < inner.length) {
+      if (inner[k] === "<") {
+        const child = scanTagAt(inner, k);
+        if (child && TREND_SERIES_TAGS.has(child.name)) {
+          let cInner = "";
+          let next = child.end;
+          if (!child.selfClosing) {
+            const found = findMatchingClose(inner, child.end, child.name, ctx.streaming);
+            cInner = found.closed ? found.body : "";
+            next = found.end;
+          }
+          unknownAttrs(ctx, "series", child.attrs);
+          const sLabel = trim(attrStr(child.attrs, "label", "name", "title"));
+          const sVal = trim(attrStr(child.attrs, "value")) ?? trim(cInner);
+          if (sVal) {
+            formulaSeries.push({ ...(sLabel ? { label: sLabel } : {}), value: sVal });
+          } else {
+            issue(ctx, "trend_series_missing_value", '<series> 缺少 value="{算式}"，已忽略');
+          }
+          k = next;
+          continue;
+        }
+      }
+      k += 1;
+    }
+    if (!formulaSeries.length) {
+      const singleVal = trim(attrStr(attrs, "value"));
+      if (singleVal) formulaSeries.push({ value: singleVal });
+    }
+    if (!formulaSeries.length) {
+      if (!ctx.streaming) issue(ctx, "trend_empty", '<trend x="…"> 里没有写 <series label="…" value="{算式}" />');
+      return [];
+    }
+    if (formulaSeries.length > 3) {
+      issue(ctx, "trend_too_many_series", `<trend> 画了 ${formulaSeries.length} 条线，超过三条会挤在一起看不清；留一到三条主线的数据`);
+    }
+    const el: CardTrend = {
+      tag: "trend",
+      ...(title ? { title } : {}),
+      ...(unit ? { unit } : {}),
+      style,
+      series: [],
+      x_field: xField,
+      x_from: xFrom,
+      x_to: xTo,
+      x_points: xPoints,
+      formula_series: formulaSeries,
+    };
+    return [el];
+  }
+
   const labels = splitTrendList(attrStr(attrs, "labels"));
   const series: RawTrendSeries[] = [];
   const loosePoints: Array<{ label?: string; token: string; series?: string }> = [];
@@ -1341,6 +1579,10 @@ function trendElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | 
         built.push({ label, value: null });
         return;
       }
+      if (hasFormulaBrace(entry.token)) {
+        built.push({ label, value: null, value_formula: entry.token });
+        return;
+      }
       const parsed = parseNumericToken(entry.token);
       if (!parsed) bad.push(`${label}=${entry.token}`);
       else built.push({ label, value: parsed.num, ...(parsed.raw ? { raw_value: parsed.raw } : {}) });
@@ -1424,15 +1666,21 @@ function barsElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | u
   }
   const bad: string[] = [];
   const items: CardBarItem[] = [];
+  let hasFormula = false;
   for (const part of parts) {
     const label = part.label || "—";
+    if (hasFormulaBrace(part.rawVal)) {
+      hasFormula = true;
+      items.push({ label, value: 0, value_formula: part.rawVal!, ...(part.note ? { note: part.note } : {}) });
+      continue;
+    }
     const parsed = parseNumericToken(part.rawVal);
     if (!parsed) bad.push(`${label}=${part.rawVal ?? "（空）"}`);
     else items.push({ label, value: parsed.num, ...(parsed.raw ? { raw_value: parsed.raw } : {}), ...(part.note ? { note: part.note } : {}) });
   }
   const span = items.reduce((sum, item) => sum + Math.abs(item.value), 0);
   const tooFew = !ctx.streaming && items.length < 2;
-  if (bad.length || span === 0 || tooFew) {
+  if (bad.length || (!hasFormula && span === 0) || tooFew) {
     if (bad.length) issue(ctx, "bars_invalid_values", `<bars> 里有不是数字的值（${bad.join("、")}），没法画条形图，已按条目列出；value 请填数字`);
     else if (span === 0) issue(ctx, "bars_invalid_values", `<bars> 各项都是 0，没法比大小，已按条目列出；请填有差别的数值`);
     const els: CardElement[] = [];
@@ -1628,7 +1876,11 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             prose += [label, value, note].filter(Boolean).join("：") + "\n";
           } else {
             const trend = statTrend(ctx, attrStr(open.attrs, "trend"));
-            push({ tag: "stat", label, value, ...(unit ? { unit } : {}), ...(note ? { note } : {}), tone: statTone(ctx, attrStr(open.attrs, "tone")), ...(trend ? { trend } : {}) });
+            const rawTone = trim(attrStr(open.attrs, "tone"));
+            const toneProps = hasFormulaBrace(rawTone)
+              ? { tone: "neutral" as CardStatTone, tone_formula: rawTone }
+              : { tone: statTone(ctx, rawTone) };
+            push({ tag: "stat", label, value, ...(unit ? { unit } : {}), ...(note ? { note } : {}), ...toneProps, ...(trend ? { trend } : {}) });
           }
           i = next;
           continue;
@@ -1639,7 +1891,13 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           unknownAttrs(ctx, "badge", open.attrs);
           const label = trim(inner) ?? trim(attrStr(open.attrs, "text"));
           if (!label) issue(ctx, "empty_badge", "<badge> 没写文字，已忽略");
-          else push({ tag: "badge", text: label, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "badge") });
+          else {
+            const rawTone = trim(attrStr(open.attrs, "tone"));
+            const toneProps = hasFormulaBrace(rawTone)
+              ? { tone: "neutral" as CardBadgeTone, tone_formula: rawTone }
+              : { tone: badgeTone(ctx, rawTone, "badge") };
+            push({ tag: "badge", text: label, ...toneProps });
+          }
           i = next;
           continue;
         }
@@ -1662,7 +1920,12 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
                   label = c.body.trim() || label;
                   cNext = c.end;
                 }
-                if (label) childBadge = { text: label, tone: badgeTone(ctx, attrStr(child.attrs, "tone"), "badge") };
+                if (label) {
+                  const rawChildTone = trim(attrStr(child.attrs, "tone"));
+                  childBadge = hasFormulaBrace(rawChildTone)
+                    ? { text: label, tone: "neutral", tone_formula: rawChildTone }
+                    : { text: label, tone: badgeTone(ctx, rawChildTone, "badge") };
+                }
                 k = cNext;
                 continue;
               }
@@ -1686,7 +1949,12 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const title = trim(attrStr(open.attrs, "title")) ?? trim(clean);
           const badgeText = trim(attrStr(open.attrs, "badge"));
           const value = trim(attrStr(open.attrs, "value"));
-          const badge = childBadge ?? (badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "item") } : undefined);
+          const rawItemTone = trim(attrStr(open.attrs, "tone"));
+          const badge = childBadge ?? (badgeText
+            ? (hasFormulaBrace(rawItemTone)
+              ? { text: badgeText, tone: "neutral" as CardBadgeTone, tone_formula: rawItemTone }
+              : { text: badgeText, tone: badgeTone(ctx, rawItemTone, "item") })
+            : undefined);
           const aside = [badge, value, childButton].filter((x) => x !== undefined);
           if (aside.length > 1) {
             issue(ctx, "item_aside_conflict", `<item title="${title ?? ""}"> 右侧只能放一样：badge、value 或子 <button> 三选一，现在写了 ${aside.length} 样，只显示第一样`);
@@ -1716,29 +1984,53 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const { next } = readLeaf();
           unknownAttrs(ctx, "progress", open.attrs);
           const label = trim(attrStr(open.attrs, "label"));
+          const unit = trim(attrStr(open.attrs, "unit"));
           const steps = splitPipe(attrStr(open.attrs, "steps"));
+          const valueRaw = trim(attrStr(open.attrs, "value"));
+          const totalRaw = trim(attrStr(open.attrs, "total"));
           const value = attrNum(open.attrs, "value");
           const total = attrNum(open.attrs, "total");
           if (steps.length) {
             const rawCurrent = trim(attrStr(open.attrs, "current")) ?? "1";
-            let current = Number(rawCurrent);
-            if (!Number.isInteger(current)) {
-              const foundIdx = steps.findIndex((s) => s === rawCurrent);
-              if (foundIdx !== -1) current = foundIdx + 1;
-              else {
-                issue(ctx, "progress_current_unknown", `<progress> 的 current="${rawCurrent}" 在 steps 里找不到，按第 1 步显示`);
-                current = 1;
+            if (hasFormulaBrace(rawCurrent)) {
+              push({
+                tag: "progress",
+                ...(label ? { label } : {}),
+                steps: steps.map((s) => ({ label: s, status: "todo" as const })),
+                current_formula: rawCurrent,
+              });
+            } else {
+              let current = Number(rawCurrent);
+              if (!Number.isInteger(current)) {
+                const foundIdx = steps.findIndex((s) => s === rawCurrent);
+                if (foundIdx !== -1) current = foundIdx + 1;
+                else {
+                  issue(ctx, "progress_current_unknown", `<progress> 的 current="${rawCurrent}" 在 steps 里找不到，按第 1 步显示`);
+                  current = 1;
+                }
               }
+              if (current < 1 || current > steps.length) {
+                issue(ctx, "progress_current_range", `<progress> 的 current=${current} 超出步骤范围 1..${steps.length}，已调整`);
+                current = Math.min(Math.max(1, current), steps.length);
+              }
+              push({ tag: "progress", ...(label ? { label } : {}), steps: steps.map((s, idx) => ({ label: s, status: idx + 1 < current ? "done" : idx + 1 === current ? "current" : "todo" })) });
             }
-            if (current < 1 || current > steps.length) {
-              issue(ctx, "progress_current_range", `<progress> 的 current=${current} 超出步骤范围 1..${steps.length}，已调整`);
-              current = Math.min(Math.max(1, current), steps.length);
-            }
-            push({ tag: "progress", ...(label ? { label } : {}), steps: steps.map((s, idx) => ({ label: s, status: idx + 1 < current ? "done" : idx + 1 === current ? "current" : "todo" })) });
+          } else if (hasFormulaBrace(valueRaw) || hasFormulaBrace(totalRaw)) {
+            const currentVal = value !== undefined ? Math.max(0, value) : 0;
+            const totalVal = total !== undefined && total > 0 ? total : 1;
+            push({
+              tag: "progress",
+              ...(label ? { label } : {}),
+              ...(unit ? { unit } : {}),
+              current: currentVal,
+              total: totalVal,
+              ...(hasFormulaBrace(valueRaw) ? { current_formula: valueRaw } : {}),
+              ...(hasFormulaBrace(totalRaw) ? { total_formula: totalRaw } : {}),
+            });
           } else if (value !== undefined && total !== undefined && total > 0) {
             const clamped = Math.max(0, Math.min(value, total));
             if (clamped !== value) issue(ctx, "progress_value_range", `<progress> 的 value=${value} 超出 0..${total}，已调整为 ${clamped}`);
-            push({ tag: "progress", ...(label ? { label } : {}), current: clamped, total });
+            push({ tag: "progress", ...(label ? { label } : {}), ...(unit ? { unit } : {}), current: clamped, total });
           } else {
             issue(ctx, "progress_invalid", "<progress> 要么写 steps 和 current（走到第几步），要么写 value 和 total（几个里的几个），没有依据的百分比不画；按普通文字显示");
             if (label) prose += `${label}\n`;
@@ -1897,8 +2189,19 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const badNegative: string[] = [];
           const parsedItems: CardShareItem[] = [];
           let sum = 0;
+          let hasFormula = false;
           for (const part of parts) {
             const label = part.label || "—";
+            if (hasFormulaBrace(part.rawVal)) {
+              hasFormula = true;
+              parsedItems.push({
+                label,
+                value: 0,
+                value_formula: part.rawVal!,
+                ...(part.note ? { note: part.note } : {}),
+              });
+              continue;
+            }
             const parsedNum = parseShareNumber(part.rawVal);
             if (!parsedNum) {
               badNonNumeric.push(`${label}=${part.rawVal ?? "（空）"}`);
@@ -1914,7 +2217,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
               });
             }
           }
-          if (badNonNumeric.length || badNegative.length || sum <= 0) {
+          if (badNonNumeric.length || badNegative.length || (!hasFormula && sum <= 0)) {
             if (badNegative.length) {
               issue(ctx, "share_invalid_values", `<share> 里有负数（${badNegative.join("、")}），占比不能是负数，已按条目列出；请填非负数字`);
             } else if (badNonNumeric.length) {
@@ -2150,6 +2453,142 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           i = next;
           continue;
         }
+        case "slider": {
+          flushProse();
+          const { next } = readLeaf();
+          unknownAttrs(ctx, "slider", open.attrs);
+          const name = fieldName(ctx, open.attrs, "slider");
+          const label = trim(attrStr(open.attrs, "label"));
+          const hint = trim(attrStr(open.attrs, "hint"));
+          const unit = trim(attrStr(open.attrs, "unit"));
+          let min = attrNum(open.attrs, "min");
+          let max = attrNum(open.attrs, "max");
+          if (min === undefined) {
+            issue(ctx, "slider_missing_min", `<slider name="${name}"> 缺少 min，已默认按 0 处理`);
+            min = 0;
+          }
+          if (max === undefined) {
+            issue(ctx, "slider_missing_max", `<slider name="${name}"> 缺少 max，已默认按 ${min + 100} 处理`);
+            max = min + 100;
+          }
+          if (max <= min) {
+            issue(ctx, "slider_invalid_range", `<slider name="${name}"> 的 max(${max}) 必须大于 min(${min})，已自动调整`);
+            if (max < min) [min, max] = [max, min];
+            else max = min + 100;
+          }
+          let step = attrNum(open.attrs, "step");
+          if (step !== undefined && step <= 0) {
+            issue(ctx, "slider_invalid_step", `<slider name="${name}"> 的 step 必须大于 0，已忽略`);
+            step = undefined;
+          }
+          let defaultVal = attrNum(open.attrs, "default");
+          if (defaultVal !== undefined && (defaultVal < min || defaultVal > max)) {
+            defaultVal = Math.min(max, Math.max(min, defaultVal));
+          }
+          const sliderEl: CardSlider = {
+            tag: "slider",
+            name,
+            ...(label ? { label } : {}),
+            ...(hint ? { hint } : {}),
+            min,
+            max,
+            ...(step !== undefined ? { step } : {}),
+            ...(defaultVal !== undefined ? { default_value: defaultVal } : {}),
+            ...(unit ? { unit } : {}),
+            ...(attrFlag(open.attrs, "required") ? { required: true } : {}),
+          };
+          push(sliderEl);
+          i = next;
+          continue;
+        }
+        case "calc": {
+          flushProse();
+          const { inner, next } = readLeaf();
+          unknownAttrs(ctx, "calc", open.attrs);
+          const name = trim(attrStr(open.attrs, "name"));
+          const rawValue = trim(attrStr(open.attrs, "value")) ?? trim(inner);
+          if (!name || !isValidFormulaIdentifier(name)) {
+            issue(ctx, "calc_invalid_name", `<calc> 需要合法的 name（字母、汉字或下划线开头），已忽略`);
+          } else if (!rawValue) {
+            issue(ctx, "calc_missing_value", `<calc name="${name}"> 缺少 value 算式，已忽略`);
+          } else {
+            push({ tag: "calc", name, value: unwrapFormulaBraces(rawValue) });
+          }
+          i = next;
+          continue;
+        }
+        case "when": {
+          flushProse();
+          const { inner, next } = readInner();
+          unknownAttrs(ctx, "when", open.attrs);
+          const testRaw = trim(attrStr(open.attrs, "test"));
+          if (!testRaw) {
+            issue(ctx, "when_missing_test", '<when> 缺少 test="{条件}"，已按常显处理');
+            raw.push(...parseBody(inner, ctx));
+          } else {
+            push({ tag: "when", test: unwrapFormulaBraces(testRaw), elements: parseBody(inner, ctx) });
+          }
+          i = next;
+          continue;
+        }
+        case "steps": {
+          flushProse();
+          const { inner, next, closed } = readInner();
+          const trimmedInner = ctx.streaming && !closed ? trimPartialTag(inner) : inner;
+          unknownAttrs(ctx, "steps", open.attrs);
+          const stepsTitle = trim(attrStr(open.attrs, "title"));
+          const initialRaw = attrNum(open.attrs, "current", "initial");
+          const stepItems: CardStepItem[] = [];
+          let si = 0;
+          while (si < trimmedInner.length) {
+            if (trimmedInner[si] === "<") {
+              const child = scanTagAt(trimmedInner, si);
+              if (child?.name === "step") {
+                let cInner = "";
+                let cNext = child.end;
+                if (!child.selfClosing) {
+                  const found = findMatchingClose(trimmedInner, child.end, "step", ctx.streaming);
+                  if (!found.closed && !ctx.streaming) {
+                    issue(ctx, "missing_close_tag", "<step> 缺少结束标签 </step>，已自动补齐");
+                  }
+                  cInner = ctx.streaming && !found.closed ? trimPartialTag(found.body) : found.body;
+                  cNext = found.end;
+                }
+                unknownAttrs(ctx, "step", child.attrs);
+                const stepTitle = trim(attrStr(child.attrs, "title", "label")) ?? `步骤 ${stepItems.length + 1}`;
+                stepItems.push({ title: stepTitle, elements: parseBody(cInner, ctx) });
+                si = cNext;
+                continue;
+              }
+            }
+            si += 1;
+          }
+          if (!stepItems.length) {
+            if (!ctx.streaming) issue(ctx, "steps_empty", '<steps> 里没有写 <step title="…">…</step>，已忽略');
+          } else {
+            const initialStep = initialRaw !== undefined && Number.isInteger(initialRaw)
+              ? Math.min(Math.max(1, initialRaw), stepItems.length)
+              : undefined;
+            push({
+              tag: "steps",
+              ...(stepsTitle ? { title: stepsTitle } : {}),
+              ...(initialStep !== undefined ? { initial_step: initialStep } : {}),
+              steps: stepItems,
+            });
+          }
+          i = next;
+          continue;
+        }
+        case "step": {
+          // 落单的 <step>（不在 <steps> 里）：按内容照常解析
+          flushProse();
+          const { inner, next } = readInner();
+          const stepTitle = trim(attrStr(open.attrs, "title", "label"));
+          if (stepTitle) push({ tag: "div", text: stepTitle });
+          raw.push(...parseBody(inner, ctx));
+          i = next;
+          continue;
+        }
         case "form": {
           flushProse();
           const { inner, next } = readInner();
@@ -2344,7 +2783,12 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     }
   }
   const badgeText = trim(attrStr(block.attrs ?? {}, "badge"));
-  const badge = badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(block.attrs ?? {}, "tone", "badge-tone"), "card") } : undefined;
+  const rawCardTone = trim(attrStr(block.attrs ?? {}, "tone", "badge-tone"));
+  const badge = badgeText
+    ? (hasFormulaBrace(rawCardTone)
+      ? { text: badgeText, tone: "neutral" as CardBadgeTone, tone_formula: rawCardTone }
+      : { text: badgeText, tone: badgeTone(ctx, rawCardTone, "card") })
+    : undefined;
   const elements = parseBody(body, ctx);
   finalizeForm(ctx, elements, true);
   if (!elements.length && !title && !open) issue(ctx, "empty_card", "卡片是空的");
@@ -2353,6 +2797,8 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     ...(title ? { header: { title, ...(subtitle ? { subtitle } : {}), ...(badge ? { badge } : {}) } } : {}),
     body: { elements },
   };
+  const formulaIssues = auditCardFormulas(card, {}, { streaming: open });
+  for (const fi of formulaIssues) ctx.issues.push(fi);
   if (!open && cardNeedsRecord(card)) {
     if (!closed) {
       const unclosed = ctx.issues.find((entry) => entry.code === "unclosed_card");
@@ -2467,15 +2913,6 @@ export function formatCardIssues(issues: CardIssue[]): string {
 /** 卡片的文字版：复制、收藏、搜索历史和给模型看的摘要都用它。 */
 const t = (v: unknown): string => (typeof v === "string" ? v : v && typeof v === "object" && "content" in v ? t((v as { content?: unknown }).content) : "");
 
-/** 表格单元格的文字版：徽标写成 `[词]`，混写的按先后排。 */
-function tableCellText(value: unknown): string {
-  if (typeof value !== "object" || value === null) return String(value ?? "");
-  if ((value as { tag?: unknown }).tag === "text_with_badges") {
-    return ((value as { parts?: unknown[] }).parts ?? []).map((part) => (typeof part === "string" ? part : `[${t((part as { text?: unknown }).text)}]`)).join(" ");
-  }
-  return `[${t((value as { text?: unknown }).text)}]`;
-}
-
 export interface CardPlainTextOptions {
   /**
    * 明确指定使用哪一份内容：
@@ -2496,12 +2933,28 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
   const hasVal = (name?: string): boolean => Boolean(useState && name && values && Object.prototype.hasOwnProperty.call(values, name));
   const valOf = (name?: string): unknown => (name && values ? values[name] : undefined);
 
-  const title = card.header?.title ? t(card.header.title) : "";
-  const subtitle = card.header?.subtitle ? t(card.header.subtitle) : "";
+  const formulaCtx = evaluateCardFormulas(card, values ?? {});
+  const evalText = (v: unknown, respectMarkdownCode = false): string => {
+    const raw = t(v);
+    if (!raw || !raw.includes("{")) return raw;
+    return formulaCtx.evalTemplate(raw, { respectMarkdownCode }).text;
+  };
+  const evalCellText = (value: unknown): string => {
+    if (typeof value !== "object" || value === null) return evalText(String(value ?? ""), true);
+    if ((value as { tag?: unknown }).tag === "text_with_badges") {
+      return ((value as { parts?: unknown[] }).parts ?? [])
+        .map((part) => (typeof part === "string" ? evalText(part, true) : `[${evalText((part as { text?: unknown }).text)}]`))
+        .join(" ");
+    }
+    return `[${evalText((value as { text?: unknown }).text)}]`;
+  };
+
+  const title = card.header?.title ? evalText(card.header.title) : "";
+  const subtitle = card.header?.subtitle ? evalText(card.header.subtitle) : "";
   const ended = mode === "snapshot" && options.result?.action?.kind === "ended";
   const badgeText = mode === "snapshot" && options.status === "done"
     ? (ended ? "已结束" : "已提交")
-    : card.header?.badge ? t(card.header.badge.text) : "";
+    : card.header?.badge ? evalText(card.header.badge.text) : "";
   const headerLine = title && badgeText ? `${title} [${badgeText}]` : title || (badgeText ? `[${badgeText}]` : "");
   const lines: string[] = [];
   if (headerLine) lines.push(headerLine);
@@ -2510,51 +2963,150 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
   const visit = (elements: CardElement[]) => {
     for (const el of elements) {
       switch (el.tag) {
-        case "markdown": lines.push(t(el.content)); break;
-        case "div": lines.push(t(el.text)); break;
-        case "stat": lines.push(`${t(el.label)}：${t(el.value)}${el.unit ? ` ${t(el.unit)}` : ""}${el.note ? `（${t(el.note)}）` : ""}`); break;
-        case "badge": lines.push(`[${t(el.text)}]`); break;
-        case "item": lines.push(`- ${t(el.title)}${el.description ? `：${t(el.description)}` : ""}${el.badge ? ` [${t(el.badge.text)}]` : el.value ? ` ${t(el.value)}` : el.button ? ` ${t(el.button.text)}` : ""}`); break;
-        case "progress": lines.push(`${el.label ? `${t(el.label)}：` : ""}${el.steps ? el.steps.map((s) => `${t(s.label)}${s.status === "done" ? "✓" : s.status === "current" ? "●" : "○"}`).join(" → ") : `${el.current ?? 0} / ${el.total ?? 0}`}`); break;
-        case "share": {
-          if (el.title) lines.push(t(el.title));
-          const u = el.unit ? t(el.unit) : undefined;
-          const pcts = computeSharePercentages(el.items.map((item) => item.value));
-          el.items.forEach((item, idx) => {
-            const valText = formatShareValue(item, u);
-            const pctText = formatSharePercent(pcts[idx]!, item.value);
-            lines.push(`${t(item.label)} ${valText}（${pctText}）`);
+        case "calc": break;
+        case "when": {
+          if (formulaCtx.evalBoolean(el.test)) visit(el.elements);
+          break;
+        }
+        case "steps": {
+          if (el.title) lines.push(evalText(el.title));
+          el.steps.forEach((step, idx) => {
+            lines.push(`${idx + 1}. ${evalText(step.title)}`);
+            visit(step.elements);
           });
           break;
         }
-        case "callout": lines.push(`${el.title ? `${t(el.title)}：` : ""}${t(el.content)}`); break;
+        case "slider": {
+          const v = hasVal(el.name) ? valOf(el.name) : el.default_value;
+          const u = el.unit ? evalText(el.unit) : "";
+          const shown = v !== undefined && v !== null && String(v) !== "" ? `${String(v)}${u ? ` ${u}` : ""}` : "______";
+          lines.push(`${evalText(el.label) || el.name || ""}：${shown}`);
+          break;
+        }
+        case "markdown": lines.push(evalText(el.content, true)); break;
+        case "div": lines.push(evalText(el.text, true)); break;
+        case "stat": {
+          const unit = el.unit ? evalText(el.unit) : "";
+          const note = el.note ? evalText(el.note) : "";
+          lines.push(`${evalText(el.label)}：${evalText(el.value)}${unit ? ` ${unit}` : ""}${note ? `（${note}）` : ""}`);
+          break;
+        }
+        case "badge": lines.push(`[${evalText(el.text)}]`); break;
+        case "item": lines.push(`- ${evalText(el.title)}${el.description ? `：${evalText(el.description)}` : ""}${el.badge ? ` [${evalText(el.badge.text)}]` : el.value ? ` ${evalText(el.value)}` : el.button ? ` ${evalText(el.button.text)}` : ""}`); break;
+        case "progress": {
+          const lbl = el.label ? `${evalText(el.label)}：` : "";
+          if (el.steps) {
+            if (el.current_formula) {
+              const curRes = formulaCtx.evalNumeric(el.current_formula).value;
+              const cur = curRes !== null ? Math.min(Math.max(1, Math.round(curRes)), el.steps.length) : 0;
+              lines.push(`${lbl}${el.steps.map((s, idx) => `${evalText(s.label)}${cur > 0 ? (idx + 1 < cur ? "✓" : idx + 1 === cur ? "●" : "○") : "○"}`).join(" → ")}`);
+            } else {
+              lines.push(`${lbl}${el.steps.map((s) => `${evalText(s.label)}${s.status === "done" ? "✓" : s.status === "current" ? "●" : "○"}`).join(" → ")}`);
+            }
+          } else {
+            const cur = el.current_formula ? formulaCtx.evalNumeric(el.current_formula).value : (el.current ?? 0);
+            const tot = el.total_formula ? formulaCtx.evalNumeric(el.total_formula).value : (el.total ?? 0);
+            const curStr = cur === null ? "—" : formatShareNumber(cur);
+            const totStr = tot === null ? "—" : formatShareNumber(tot);
+            lines.push(`${lbl}${curStr} / ${totStr}`);
+          }
+          break;
+        }
+        case "share": {
+          if (el.title) lines.push(evalText(el.title));
+          const u = el.unit ? evalText(el.unit) : undefined;
+          const resolved = el.items.map((item) => {
+            const v = item.value_formula ? formulaCtx.evalNumeric(item.value_formula).value : item.value;
+            return { ...item, label: evalText(item.label), resolvedVal: v };
+          });
+          const valid = resolved.every((item) => item.resolvedVal !== null && item.resolvedVal >= 0);
+          const sum = valid ? resolved.reduce((s, item) => s + (item.resolvedVal ?? 0), 0) : 0;
+          if (valid && sum > 0) {
+            const pcts = computeSharePercentages(resolved.map((item) => item.resolvedVal!));
+            resolved.forEach((item, idx) => {
+              const valText = formatShareValue({ value: item.resolvedVal!, raw_value: item.value_formula ? undefined : item.raw_value }, u);
+              const pctText = formatSharePercent(pcts[idx]!, item.resolvedVal!);
+              lines.push(`${item.label} ${valText}（${pctText}）`);
+            });
+          } else {
+            for (const item of resolved) {
+              const valText = item.resolvedVal === null ? "—" : formatShareValue({ value: item.resolvedVal }, u);
+              lines.push(`${item.label} ${valText}`);
+            }
+          }
+          break;
+        }
+        case "callout": lines.push(`${el.title ? `${evalText(el.title)}：` : ""}${evalText(el.content, true)}`); break;
         case "trend": {
-          if (el.title) lines.push(t(el.title));
-          const u = el.unit ? t(el.unit) : undefined;
-          for (const item of el.series) {
-            const name = item.label ? `${t(item.label)}：` : "";
-            lines.push(`${name}${item.points.map((point) => `${t(point.label)} ${point.value === null ? "—" : formatShareValue({ value: point.value, raw_value: point.raw_value }, u)}`).join("、")}`);
+          if (el.title) lines.push(evalText(el.title));
+          const u = el.unit ? evalText(el.unit) : undefined;
+          if (el.x_field && el.formula_series?.length) {
+            const fromVal = typeof el.x_from === "string" ? formulaCtx.evalNumeric(el.x_from).value : (el.x_from ?? null);
+            const toVal = typeof el.x_to === "string" ? formulaCtx.evalNumeric(el.x_to).value : (el.x_to ?? null);
+            const curX = formulaCtx.currentNumber(el.x_field);
+            for (const fs of el.formula_series) {
+              const name = fs.label ? `${evalText(fs.label)}：` : "";
+              const parts: string[] = [];
+              if (curX !== null) {
+                const curRes = formulaCtx.sampleAt(el.x_field, curX, fs.value);
+                const curText = curRes.ok ? formatFormulaValue(curRes) : "—";
+                parts.push(`当前(${formatShareNumber(curX)}) ${curRes.ok && u ? `${curText} ${u}` : curText}`);
+              }
+              if (fromVal !== null && toVal !== null) {
+                const fRes = formulaCtx.sampleAt(el.x_field, fromVal, fs.value);
+                const tRes = formulaCtx.sampleAt(el.x_field, toVal, fs.value);
+                const fText = fRes.ok ? formatFormulaValue(fRes) : "—";
+                const tText = tRes.ok ? formatFormulaValue(tRes) : "—";
+                parts.push(`区间[${formatShareNumber(fromVal)}..${formatShareNumber(toVal)}] ${fText} → ${tText}${u ? ` ${u}` : ""}`);
+              }
+              lines.push(`${name}${parts.join("，") || "—"}`);
+            }
+          } else {
+            for (const item of el.series) {
+              const name = item.label ? `${evalText(item.label)}：` : "";
+              lines.push(`${name}${item.points.map((point) => {
+                const v = point.value_formula ? formulaCtx.evalNumeric(point.value_formula).value : point.value;
+                return `${evalText(point.label)} ${v === null ? "—" : formatShareValue({ value: v, raw_value: point.value_formula ? undefined : point.raw_value }, u)}`;
+              }).join("、")}`);
+            }
           }
           break;
         }
         case "bars": {
-          if (el.title) lines.push(t(el.title));
-          const u = el.unit ? t(el.unit) : undefined;
-          const { display } = prepareBarItems(el.items, u, el.sort);
-          for (const item of display) lines.push(`${item.label} ${item.valueText}${item.note ? `（${item.note}）` : ""}`);
+          if (el.title) lines.push(evalText(el.title));
+          const u = el.unit ? evalText(el.unit) : undefined;
+          const resolved = el.items.map((item) => {
+            const v = item.value_formula ? formulaCtx.evalNumeric(item.value_formula).value : item.value;
+            return { ...item, label: evalText(item.label), note: item.note ? evalText(item.note) : undefined, resolvedVal: v };
+          });
+          if (resolved.every((item) => item.resolvedVal !== null)) {
+            const concrete: CardBarItem[] = resolved.map((item) => ({
+              label: item.label,
+              value: item.resolvedVal!,
+              ...(item.value_formula ? {} : item.raw_value ? { raw_value: item.raw_value } : {}),
+              ...(item.note ? { note: item.note } : {}),
+            }));
+            const { display } = prepareBarItems(concrete, u, el.sort);
+            for (const item of display) lines.push(`${item.label} ${item.valueText}${item.note ? `（${item.note}）` : ""}`);
+          } else {
+            for (const item of resolved) {
+              const valText = item.resolvedVal === null ? "—" : formatShareValue({ value: item.resolvedVal }, u);
+              lines.push(`${item.label} ${valText}${item.note ? `（${item.note}）` : ""}`);
+            }
+          }
           break;
         }
         case "timeline": {
-          if (el.title) lines.push(t(el.title));
-          for (const event of el.events) lines.push(`${t(event.time)} ${t(event.title)}${event.note ? `：${t(event.note)}` : ""}`);
+          if (el.title) lines.push(evalText(el.title));
+          for (const event of el.events) lines.push(`${evalText(event.time)} ${evalText(event.title)}${event.note ? `：${evalText(event.note)}` : ""}`);
           break;
         }
-        case "table": lines.push(el.columns.map((c) => t(c.display_name)).join(" | ")); for (const row of el.rows) lines.push(el.columns.map((c) => tableCellText(row[c.name])).join(" | ")); break;
-        case "img": lines.push(t(el.alt)); break;
+        case "table": lines.push(el.columns.map((c) => evalText(c.display_name)).join(" | ")); for (const row of el.rows) lines.push(el.columns.map((c) => evalCellText(row[c.name])).join(" | ")); break;
+        case "img": lines.push(evalText(el.alt)); break;
         case "hr": break;
         case "form": visit(el.elements); break;
         case "column_set": for (const c of el.columns) visit(c.elements); break;
-        case "collapsible_panel": lines.push(typeof el.header.title === "string" ? el.header.title : t(el.header.title.content)); visit(el.elements); break;
+        case "collapsible_panel": lines.push(typeof el.header.title === "string" ? evalText(el.header.title) : evalText(el.header.title.content)); visit(el.elements); break;
         case "input": {
           const v = hasVal(el.name) ? valOf(el.name) : el.default_value;
           const empty = v === undefined || v === null || String(v) === "";
@@ -2615,7 +3167,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
           lines.push(`${checked ? "☑" : "☐"} ${t(el.text) || t(el.label) || ""}`);
           break;
         }
-        case "button": if (el.form_action_type !== "submit") lines.push(`［${t(el.text)}］`); break;
+        case "button": if (el.form_action_type !== "submit") lines.push(`［${evalText(el.text)}］`); break;
         case "interactive_container": visit(el.elements); break;
       }
     }

@@ -19,8 +19,9 @@ const CARD_TAGS = new Set([
   "markdown", "div", "hr", "img", "table", "form", "column_set", "collapsible_panel", "interactive_container",
   "button", "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow",
   "badge", "stat", "item", "progress", "callout", "share", "trend", "bars", "timeline",
+  "slider", "calc", "when", "steps",
 ]);
-const FIELD_TAGS = new Set(["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"]);
+const FIELD_TAGS = new Set(["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow", "slider"]);
 const INPUT_TYPES = new Set(["text", "multiline_text", "password", "number"]);
 const BUTTON_TYPES = new Set(["primary_filled", "default", "danger", "text"]);
 const ACTION_TYPES = new Set(["submit", "reset"]);
@@ -31,7 +32,7 @@ const STEP_STATUSES = new Set(["done", "current", "todo"]);
 const SHARE_STYLES = new Set(["ring", "bar"]);
 const ITEM_ICON = /^[a-z][A-Za-z0-9]{0,23}$/;
 const URL_PROTOCOL = /^(?:https?:\/\/)/i;
-const IMAGE_URL = /^(?:https:\/\/|data:image\/)/i;
+const IMAGE_URL = /^(?:https:\/\/\S+|data:image\/(?:png|jpeg|gif|webp|svg\+xml)(?:;charset=[^;,]+)?(?:;base64)?,\S*)$/i;
 
 type ObjectValue = Record<string, any>;
 type ValidationContext = {
@@ -318,8 +319,10 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       if (error) return error;
     }
     const hasSteps = value.steps !== undefined;
-    const hasCount = value.current !== undefined || value.total !== undefined;
-    if (hasSteps === hasCount) return failure(path, "要么写 steps（几个步骤各走到哪），要么写 current 和 total（8 / 12 这样的计数）");
+    const hasCount = value.current !== undefined || value.total !== undefined || value.current_formula !== undefined || value.total_formula !== undefined;
+    if (hasSteps === hasCount && value.current_formula === undefined) return failure(path, "要么写 steps（几个步骤各走到哪），要么写 current 和 total（8 / 12 这样的计数）");
+    if (value.current_formula !== undefined && typeof value.current_formula !== "string") return typeFailure(path, "current_formula");
+    if (value.total_formula !== undefined && typeof value.total_formula !== "string") return typeFailure(path, "total_formula");
     if (hasSteps) {
       if (!Array.isArray(value.steps) || !value.steps.length) return typeFailure(path, "steps");
       let current = 0;
@@ -332,7 +335,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
         if (step.status === "current") current += 1;
       }
       if (current > 1) return failure(path, "的 steps 里最多只能有一步是 current");
-    } else {
+    } else if (value.current_formula === undefined && value.total_formula === undefined) {
       for (const field of ["current", "total"] as const) {
         if (typeof value[field] !== "number" || !Number.isInteger(value[field]) || value[field] < 0) return typeFailure(path, field);
       }
@@ -363,20 +366,27 @@ function validateElement(value: unknown, path: string, context: ValidationContex
     if (value.style !== undefined && !SHARE_STYLES.has(value.style as string)) return failure(path, "的 style 只能是 ring 或 bar");
     if (!Array.isArray(value.items) || !value.items.length) return typeFailure(path, "items");
     let sum = 0;
+    let hasFormula = false;
     for (const [index, item] of value.items.entries()) {
       const itemPath = `${path}的第 ${index + 1} 项`;
       if (!isObject(item)) return failure(itemPath, "不是对象");
       const labelError = requireText(item, "label", itemPath);
       if (labelError) return labelError;
-      if (typeof item.value !== "number" || !Number.isFinite(item.value) || item.value < 0) return failure(itemPath, "的 value 必须是非负数字");
+      if (item.value_formula !== undefined) {
+        if (typeof item.value_formula !== "string" || !item.value_formula.trim()) return typeFailure(itemPath, "value_formula");
+        hasFormula = true;
+      } else if (typeof item.value !== "number" || !Number.isFinite(item.value) || item.value < 0) {
+        return failure(itemPath, "的 value 必须是非负数字");
+      } else {
+        sum += item.value;
+      }
       if (item.raw_value !== undefined && typeof item.raw_value !== "string") return typeFailure(itemPath, "raw_value");
       if (item.note !== undefined) {
         const noteError = requireText(item, "note", itemPath);
         if (noteError) return noteError;
       }
-      sum += item.value;
     }
-    if (sum <= 0) return failure(path, "各项的 value 之和必须大于 0");
+    if (!hasFormula && sum <= 0) return failure(path, "各项的 value 之和必须大于 0");
     return value as CardElement;
   }
   if (tag === "trend") {
@@ -385,6 +395,25 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       if (error) return error;
     }
     if (value.style !== undefined && value.style !== "line" && value.style !== "bar") return failure(path, "的 style 只能是 line 或 bar");
+    if (value.x_field !== undefined) {
+      if (typeof value.x_field !== "string" || !value.x_field.trim()) return typeFailure(path, "x_field");
+      if (typeof value.x_from !== "number" && typeof value.x_from !== "string") return typeFailure(path, "x_from");
+      if (typeof value.x_to !== "number" && typeof value.x_to !== "string") return typeFailure(path, "x_to");
+      if (value.x_points !== undefined && (typeof value.x_points !== "number" || !Number.isInteger(value.x_points) || value.x_points < 2 || value.x_points > 100)) {
+        return failure(path, "的 x_points 必须是 2 到 100 的整数");
+      }
+      if (!Array.isArray(value.formula_series) || !value.formula_series.length) return typeFailure(path, "formula_series");
+      for (const [index, s] of value.formula_series.entries()) {
+        const sPath = `${path}的第 ${index + 1} 条曲线`;
+        if (!isObject(s)) return failure(sPath, "不是对象");
+        if (s.label !== undefined) {
+          const labelError = requireText(s, "label", sPath);
+          if (labelError) return labelError;
+        }
+        if (typeof s.value !== "string" || !s.value.trim()) return typeFailure(sPath, "value");
+      }
+      return value as CardElement;
+    }
     if (!Array.isArray(value.series) || !value.series.length) return typeFailure(path, "series");
     let pointCount = 0;
     let validCount = 0;
@@ -401,10 +430,16 @@ function validateElement(value: unknown, path: string, context: ValidationContex
         if (!isObject(point)) return failure(pointPath, "不是对象");
         const labelError = requireText(point, "label", pointPath);
         if (labelError) return labelError;
-        if (point.value !== null && (typeof point.value !== "number" || !Number.isFinite(point.value))) return typeFailure(pointPath, "value");
+        if (point.value_formula !== undefined) {
+          if (typeof point.value_formula !== "string" || !point.value_formula.trim()) return typeFailure(pointPath, "value_formula");
+          pointCount += 1;
+          validCount += 1;
+        } else {
+          if (point.value !== null && (typeof point.value !== "number" || !Number.isFinite(point.value))) return typeFailure(pointPath, "value");
+          pointCount += 1;
+          if (point.value !== null) validCount += 1;
+        }
         if (point.raw_value !== undefined && typeof point.raw_value !== "string") return typeFailure(pointPath, "raw_value");
-        pointCount += 1;
-        if (point.value !== null) validCount += 1;
       }
     }
     if (pointCount < 3 || validCount < 1) return failure(path, "至少要 3 个数据点才画趋势图（一两个点用条目或一句话说清）");
@@ -418,20 +453,26 @@ function validateElement(value: unknown, path: string, context: ValidationContex
     if (value.sort !== undefined && value.sort !== "asc" && value.sort !== "desc") return failure(path, "的 sort 只能是 asc 或 desc");
     if (!Array.isArray(value.items) || value.items.length < 2) return failure(path, "的 items 至少要有两项才画条形图");
     let span = 0;
+    let hasFormula = false;
     for (const [index, item] of value.items.entries()) {
       const itemPath = `${path}的第 ${index + 1} 项`;
       if (!isObject(item)) return failure(itemPath, "不是对象");
       const labelError = requireText(item, "label", itemPath);
       if (labelError) return labelError;
-      if (typeof item.value !== "number" || !Number.isFinite(item.value)) return typeFailure(itemPath, "value");
+      if (item.value_formula !== undefined) {
+        if (typeof item.value_formula !== "string" || !item.value_formula.trim()) return typeFailure(itemPath, "value_formula");
+        hasFormula = true;
+      } else {
+        if (typeof item.value !== "number" || !Number.isFinite(item.value)) return typeFailure(itemPath, "value");
+        span += Math.abs(item.value);
+      }
       if (item.raw_value !== undefined && typeof item.raw_value !== "string") return typeFailure(itemPath, "raw_value");
       if (item.note !== undefined) {
         const noteError = requireText(item, "note", itemPath);
         if (noteError) return noteError;
       }
-      span += Math.abs(item.value);
     }
-    if (span === 0) return failure(path, "各项都是 0，没法比大小");
+    if (!hasFormula && span === 0) return failure(path, "各项都是 0，没法比大小");
     return value as CardElement;
   }
   if (tag === "timeline") {
@@ -455,9 +496,62 @@ function validateElement(value: unknown, path: string, context: ValidationContex
     }
     return value as CardElement;
   }
+  if (tag === "calc") {
+    if (typeof value.name !== "string" || !value.name.trim()) return typeFailure(path, "name");
+    if (typeof value.value !== "string" || !value.value.trim()) return typeFailure(path, "value");
+    return value as CardElement;
+  }
+  if (tag === "when") {
+    if (typeof value.test !== "string" || !value.test.trim()) return typeFailure(path, "test");
+    const children = validateChildren(value.elements, path, context, formName);
+    if (!children.ok) return children;
+    return { ...value, elements: children.elements } as CardElement;
+  }
+  if (tag === "steps") {
+    if (value.title !== undefined) {
+      const error = requireText(value, "title", path);
+      if (error) return error;
+    }
+    if (value.initial_step !== undefined && (typeof value.initial_step !== "number" || !Number.isInteger(value.initial_step) || value.initial_step < 1)) {
+      return typeFailure(path, "initial_step");
+    }
+    if (!Array.isArray(value.steps) || !value.steps.length) return typeFailure(path, "steps");
+    const validatedSteps = [];
+    for (const [index, step] of value.steps.entries()) {
+      const stepPath = `${path}的第 ${index + 1} 步`;
+      if (!isObject(step)) return failure(stepPath, "不是对象");
+      const titleError = requireText(step, "title", stepPath);
+      if (titleError) return titleError;
+      const children = validateChildren(step.elements, stepPath, context, formName);
+      if (!children.ok) return children;
+      validatedSteps.push({ ...step, elements: children.elements });
+    }
+    return { ...value, steps: validatedSteps } as CardElement;
+  }
   if (FIELD_TAGS.has(tag)) {
     const nameError = validateFieldName(value, path, formName, context);
     if (nameError) return nameError;
+    if (tag === "slider") {
+      if (value.label !== undefined) {
+        const error = requireText(value, "label", path);
+        if (error) return error;
+      }
+      if (value.hint !== undefined) {
+        const error = requireText(value, "hint", path);
+        if (error) return error;
+      }
+      if (value.unit !== undefined) {
+        const error = requireText(value, "unit", path);
+        if (error) return error;
+      }
+      if (typeof value.min !== "number" || !Number.isFinite(value.min)) return typeFailure(path, "min");
+      if (typeof value.max !== "number" || !Number.isFinite(value.max)) return typeFailure(path, "max");
+      if (value.max <= value.min) return failure(path, "的 max 必须大于 min");
+      if (value.step !== undefined && (typeof value.step !== "number" || !Number.isFinite(value.step) || value.step <= 0)) return typeFailure(path, "step");
+      if (value.default_value !== undefined && (typeof value.default_value !== "number" || !Number.isFinite(value.default_value))) return typeFailure(path, "default_value");
+      if (value.required !== undefined && typeof value.required !== "boolean") return typeFailure(path, "required");
+      return value as CardElement;
+    }
     if (tag === "input") {
       if (value.input_type !== undefined && (typeof value.input_type !== "string" || !INPUT_TYPES.has(value.input_type))) return typeFailure(path, "input_type");
       if (value.input_type === "password") context.assistantPassword = true;
@@ -542,9 +636,11 @@ function validateChildren(value: unknown, path: string, context: ValidationConte
 }
 
 function interactive(value: CardElement): boolean {
-  if (["button", "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"].includes(value.tag)) return true;
+  if (["button", "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow", "slider"].includes(value.tag)) return true;
   if (value.tag === "item") return value.button !== undefined || (value.behaviors?.length ?? 0) > 0;
   if (value.tag === "interactive_container") return (value.behaviors?.length ?? 0) > 0 || value.elements.some(interactive);
+  if (value.tag === "when") return value.elements.some(interactive);
+  if (value.tag === "steps") return value.steps.some((step) => step.elements.some(interactive));
   if (value.tag === "form" || value.tag === "column_set" || value.tag === "collapsible_panel") {
     const children = value.tag === "form" || value.tag === "collapsible_panel" ? value.elements : value.columns.flatMap((column) => column.elements);
     return children.some(interactive);
@@ -682,8 +778,11 @@ export function prepareCardActions(card: Card): { card: Card; actions: CardActio
     if (element.tag === "select_static" && quickChoice) {
       return assignQuickChoice(element);
     }
-    if (element.tag === "form" || element.tag === "collapsible_panel" || element.tag === "interactive_container") {
+    if (element.tag === "form" || element.tag === "collapsible_panel" || element.tag === "interactive_container" || element.tag === "when") {
       return { ...element, elements: walk(element.elements) };
+    }
+    if (element.tag === "steps") {
+      return { ...element, steps: element.steps.map((step) => ({ ...step, elements: walk(step.elements) })) };
     }
     if (element.tag === "column_set") {
       return { ...element, columns: element.columns.map((column) => ({ ...column, elements: walk(column.elements) })) };

@@ -10,6 +10,76 @@ export interface GalleryItem {
 
 export const GALLERY: GalleryItem[] = [
   {
+    id: "slider",
+    tag: "<slider> {formula} <when>",
+    name: { en: "Live calculation", zh: "当场计算" },
+    desc: { en: "Drag a slider: every {formula} recomputes, and <when> shows or hides its content.", zh: "拖动滑块，所有 {算式} 立即重算，<when> 按条件显示内容。" },
+    src: {
+      en: `<card title="Split the dinner bill">
+<slider name="people" label="People" min="1" max="12" default="4" />
+<slider name="tip" label="Tip" min="0" max="30" default="10" unit="%" />
+<calc name="total" value="{186 * (1 + tip / 100)}" />
+<stat label="Each pays" value="{round(total / people, 2)}" unit="USD" />
+<stat label="Total" value="{round(total, 2)}" unit="USD" note="Bill 186 USD" />
+<when test="{people >= 8}">
+<callout tone="info" title="Big table">With {people} people, ask whether service is already included.</callout>
+</when>
+</card>`,
+      zh: `<card title="聚餐怎么分摊">
+<slider name="people" label="人数" min="1" max="12" default="4" unit="人" />
+<slider name="off" label="折扣" min="0" max="30" default="10" unit="%" />
+<calc name="total" value="{486 * (1 - off / 100)}" />
+<stat label="每人" value="{round(total / people, 2)}" unit="元" />
+<stat label="合计" value="{round(total, 2)}" unit="元" note="原价 486 元" />
+<when test="{people >= 8}">
+<callout tone="info" title="人多">{people} 个人，记得提前订大桌。</callout>
+</when>
+</card>`,
+    },
+  },
+  {
+    id: "curve",
+    tag: '<trend x="field">',
+    name: { en: "Computed curve", zh: "可计算曲线" },
+    desc: { en: "Sweeps one field from low to high and marks where you are now.", zh: "让一个字段从小到大走一遍，并标出当前位置。" },
+    src: {
+      en: `<card title="Coffee cooling down">
+<slider name="t" label="Minutes" min="0" max="60" default="15" unit="min" />
+<calc name="temp" value="{22 + 68 * exp(-0.045 * t)}" />
+<stat label="Now" value="{round(temp)}" unit="°C" tone="{temp > 55 ? 'bad' : 'good'}" />
+<trend title="Temperature" unit="°C" x="t" from="0" to="60"><series label="Coffee" value="{temp}" /></trend>
+</card>`,
+      zh: `<card title="一杯咖啡放凉的过程">
+<slider name="t" label="时间" min="0" max="60" default="15" unit="分钟" />
+<calc name="temp" value="{22 + 68 * exp(-0.045 * t)}" />
+<stat label="现在" value="{round(temp)}" unit="°C" tone="{temp > 55 ? 'bad' : 'good'}" />
+<trend title="温度" unit="°C" x="t" from="0" to="60"><series label="咖啡" value="{temp}" /></trend>
+</card>`,
+    },
+  },
+  {
+    id: "steps",
+    tag: "<steps>",
+    name: { en: "Walkthrough", zh: "分步讲解" },
+    desc: { en: "One step at a time, with a clickable list and previous / next.", zh: "一次看一步，可以点步骤，也可以前后翻。" },
+    src: {
+      en: `<card title="TCP handshake">
+<steps>
+<step title="SYN">The client asks to open a connection. Client: <badge tone="info">SYN_SENT</badge></step>
+<step title="SYN + ACK">The server agrees and asks back. Server: <badge tone="info">SYN_RCVD</badge></step>
+<step title="ACK">The client confirms. Both: <badge tone="success">ESTABLISHED</badge></step>
+</steps>
+</card>`,
+      zh: `<card title="TCP 三次握手">
+<steps>
+<step title="SYN">客户端请求建立连接。客户端：<badge tone="info">SYN_SENT</badge></step>
+<step title="SYN + ACK">服务端同意，并反向请求。服务端：<badge tone="info">SYN_RCVD</badge></step>
+<step title="ACK">客户端确认。双方：<badge tone="success">ESTABLISHED</badge></step>
+</steps>
+</card>`,
+    },
+  },
+  {
     id: "stat",
     tag: "<stat>",
     name: { en: "Key numbers", zh: "关键数字" },

@@ -1,5 +1,5 @@
 /**
- * 卡片完整手册（中文原稿）：与 hob-cards 技能正文逐字一致。
+ * 卡片完整手册（中文）：面向模型的完整组件、算式与交互参考。
  */
 export const CARD_GUIDE_ZH = `# 写卡片
 
@@ -13,8 +13,9 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 - \`title\` 是标题；不写时卡片内第一行 \`# 标题\` 当标题，它后面一行普通文字当副标题。
 - \`badge\` 是标题旁的短状态词，\`tone\` 是它的语气：\`success\`、\`info\`、\`warning\`、\`danger\`、\`neutral\`。
-- 卡片内照常写普通 Markdown：段落、列表、加粗、链接、行内代码、代码块、GFM 表格、单独一行的 \`---\`、单独一行的 \`![说明](https://...)\` 图片。
-- 写法上的小错不吃亏：不认识的属性会忽略，漏了 \`</card>\` 会补到回复结尾，解析不了的部分当普通文字显示；单张卡片超过 200 个组件或 100 KB 等校验不通过时会按只读显示。Hob 会把写错的地方告诉你，下次改对就行。
+- 卡片内照常写普通 Markdown：段落、列表、加粗、链接、行内代码、代码块、GFM 表格、单独一行的 \`---\`、单独一行的 \`![说明](https://...)\` 图片（外部图片默认点击后加载）。
+- 写法上的小错不吃亏：不认识的属性会忽略，漏了 \`</card>\` 会补到回复结尾，解析不了的部分当普通文字显示；单张卡片超过 200 个组件或 100 KB 等校验不通过时会按只读显示。
+- **核心原则：结论由算式从原始数据算出，不手写推断出的数字。** 凡是依赖用户可调参数或可由原始数据推导出的数字，都写成 \`{算式}\` 或 \`<calc>\`，让卡片当场重算。
 
 ## 展示组件
 
@@ -83,7 +84,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 |---|---|---|
 | \`title\` | 是 | 条目主标题；也可写在标签正文里 |
 | \`sub\` | 否 | 标题下一行小字 |
-| \`icon\` | 否 | 左侧线性图标，用 Hob 图标集里的名字（见下） |
+| \`icon\` | 否 | 左侧线性图标，使用内置图标集里的名字（见下） |
 | \`thumb\` | 否 | 左侧缩略图，\`https://\` 地址；和 \`icon\` 二选一 |
 | \`badge\` + \`tone\` | 否 | 右侧徽标 |
 | \`value\` | 否 | 右侧数字或短值 |
@@ -91,7 +92,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 **右侧只能放一样：\`badge\`、\`value\`、子 \`<button>\` 三选一。** 两样都写时只显示第一样。
 
-可用 \`icon\`（对应 \`web/src/icons.tsx\`）：速查里的 8 个最常用：\`check\`、\`alert\`、\`clock\`、\`user\`、\`doc\`、\`file\`、\`star\`、\`info\`；其余：\`folder\`、\`table\`、\`code\`、\`globe\`、\`mail\`、\`cal\`、\`bell\`、\`lock\`、\`key\`、\`server\`、\`chart\`、\`tasks\`、\`image\`、\`dl\`、\`retry\`、\`book\`、\`term\`、\`bulb\`、\`layers\`、\`archive\`、\`storage\`、\`backup\`。不在表里的名字会被忽略。
+可用 \`icon\`：速查里的 8 个最常用：\`check\`、\`alert\`、\`clock\`、\`user\`、\`doc\`、\`file\`、\`star\`、\`info\`；其余：\`folder\`、\`table\`、\`code\`、\`globe\`、\`mail\`、\`cal\`、\`bell\`、\`lock\`、\`key\`、\`server\`、\`chart\`、\`tasks\`、\`image\`、\`dl\`、\`retry\`、\`book\`、\`term\`、\`bulb\`、\`layers\`、\`archive\`、\`storage\`、\`backup\`。不在表里的名字会被忽略。
 
 ### 阶段进度 \`<progress>\`
 
@@ -179,6 +180,22 @@ export const CARD_GUIDE_ZH = `# 写卡片
 | \`title\` | 否 | 这一块的小标题 |
 
 几条线一起比：每条线写一个子 \`<series label="名字" values="…" />\`，一到三条，多于一条时自动带图例。
+
+**可计算曲线**：当纵轴由某个字段按算式决定时，写 \`x="字段名" from="起点" to="终点"\`（可选 \`points="2..100"\`，默认 40）配合 \`<series label="名字" value="{算式}" />\`。卡片会在区间内自动采样画线，并在横轴上标出该字段当前值的位置，拖动滑块或改数值时实时重绘：
+
+\`\`\`xml
+<card title="方案费用曲线">
+<slider name="tb" label="月流量" min="1" max="50" step="1" default="12" unit="TB" />
+<calc name="plan_a" value="{tb * 20}" />
+<calc name="plan_b" value="{200 + tb * 10}" />
+<stat label="按量方案" value="{plan_a}" unit="元/月" />
+<stat label="包月方案" value="{plan_b}" unit="元/月" tone="{plan_b <= plan_a ? 'good' : 'neutral'}" />
+<trend title="不同流量下的月费用" unit="元" x="tb" from="1" to="50" points="40">
+  <series label="按量方案" value="{plan_a}" />
+  <series label="包月方案" value="{plan_b}" />
+</trend>
+</card>
+\`\`\`
 
 只有一两个点的、数值不是数的，不画图，照条目列出，卡片也会告诉你哪里可以改。
 
@@ -279,29 +296,72 @@ export const CARD_GUIDE_ZH = `# 写卡片
 </details>
 \`\`\`
 
+### 分步引导 \`<steps>\`
+
+有先后顺序的操作或讲解，支持点击步骤导航和「上一步 / 下一步」翻页，流式输出时保持用户当前查看的步骤位置。
+
+\`\`\`xml
+<card title="发布检查">
+<steps title="发版流程">
+<step title="构建产物">执行构建并核对版本号与产物完整性。</step>
+<step title="灰度验证">先切 5% 流量，观察错误率与延迟 15 分钟。</step>
+<step title="全量发布">指标正常后切至 100% 流量并归档记录。</step>
+</steps>
+</card>
+\`\`\`
+
+## 当场计算与条件显示
+
+在展示组件的属性（\`<stat>\`、\`<badge>\`、\`<item>\`、\`<progress>\`、\`<share>\` / \`<bars>\` 的 \`<part value>\`、\`<trend>\` 的 \`<series>\`、\`<callout title>\`、\`<button>\` 文字）以及卡片正文 Markdown、表格单元格里，可以写 \`{算式}\` 引用同一张卡片里的字段与中间量。
+
+- **语法**：支持数字（含科学计数法 \`1e3\`）、单/双引号文字、字段名、\`+ - * / % ^\`（右结合乘方，也接受 \`**\`、\`× ÷ － （ ） ，\`）、比较（\`== != < > <= >=\`）、逻辑（\`&& || !\` 及 \`and/or/not\`）、三目 \`条件 ? 值1 : 值2\`、括号，以及 14 个内置函数：\`min\`、\`max\`、\`round(x, digits=0)\`、\`floor\`、\`ceil\`、\`abs\`、\`sqrt\`、\`pow\`、\`exp\`、\`ln\`、\`log10\`、\`sum\`、\`avg\`、\`if\`。
+- **中间量 \`<calc>\`**：\`<calc name="变量名" value="{算式}" />\` 不显示在界面上，也不随按钮提交；按依赖关系自动排序求值，与书写顺序无关；循环引用仅让环内成员出错。
+- **条件显示 \`<when>\`**：\`<when test="{条件}">…</when>\` 条件为真时显示内部任意内容，为假时隐藏。
+- **类型与兜底**：数字框/滑块按数字参与运算，开关按 \`1 / 0\`，其他字段内容为纯数字时在算术中自动按数字算；字段未填、除以零或算式有误时该位置显示「—」，不影响卡片其余部分；行内代码、代码块以及不是算式的花括号（如 \`{foo: 1}\`）原样保留。
+- **数字排版**：算式结果默认最多保留 2 位小数，≥ 1000 自动加千分位，极小数保留有效数字；显式 \`round(x, digits)\` 优先。原始字面属性不做改写。
+
+\`\`\`xml
+<card title="对象存储成本测算">
+<calc name="monthly" value="{gb * 0.023 + req * 0.004}" />
+<calc name="yearly" value="{monthly * 12}" />
+<slider name="gb" label="存储容量" min="100" max="5000" step="100" default="1000" unit="GB" />
+<slider name="req" label="月请求量" min="10" max="1000" step="10" default="200" unit="万次" />
+<stat label="预估月费" value="{monthly}" unit="元" note="年费约 {yearly} 元" tone="{monthly > 80 ? 'bad' : 'good'}" />
+<when test="{gb >= 2000}">
+<callout tone="info" title="大容量建议">容量已达 {gb} GB，可考虑将冷数据转入归档存储降低单价。</callout>
+</when>
+</card>
+\`\`\`
+
 ## 交互组件
 
 输入控件直接写在 \`<card>\` 里，不用另包 \`<form>\`（写了 \`<form name="…">…</form>\` 也认）。每个控件写一个不重复、看得懂的 \`name\`。
 
 交互卡片分三种，按有没有回话按钮来分（\`url\` 链接按钮不算）：
 
-- **问题卡（带按钮）**：用户在卡片里改字段时，值会随时保存到服务端（刷新、换设备都在），但不会叫醒你；按下任何一个按钮（\`url\` 链接按钮除外）才算回话——整张卡片此刻所有字段的值会作为一条消息回到对话，卡片随之定格（标题旁标「已提交」，不能再改）。要用户答一个问题、确认方案或拿主意，就放按钮。
-- **活卡片（有字段、没按钮）**：永远不定格，用户可以随时勾选或修改，不会叫醒你；你下一次在这个对话里开口时，会收到一句事实说明上次以后用户改了哪些字段、现在是什么值。适合给用户一份自己边做边勾的清单或随时调整的记录。
+- **问题卡（带按钮）**：用户在卡片里改字段时，会立即重算并静默保存草稿，不会叫醒你；按下任何一个按钮（\`url\` 链接按钮除外）才算回话——整张卡片此刻所有字段的值（不含 \`<calc>\`）会作为一条消息回到对话，卡片随之定格（标题旁标「已提交」，不能再改）。要用户答一个问题、确认方案或拿主意，就放按钮。
+- **活卡片（有字段、没按钮）**：永远不定格，用户可以随时拖动滑块、勾选或修改，当场看到计算结果，不会叫醒你。适合给用户一份随时调参测算的卡片或清单。
 - **快捷提问（只有一道单选、没有别的字段、也没有按钮）**：选项会直接画成按钮，用户点一个就是回答并定格，适合只要在两三个选项里点一下的场景。
 
 \`\`\`xml
-<!-- 活卡片示例：不放按钮，用户随时勾选，下次对话时你会看到最新状态 -->
 <card title="阳台多肉换盆准备">
 <toggle name="soil" label="颗粒土与泥炭按 7:3 拌好" />
 <toggle name="pot" label="陶盆底孔垫好防漏网" />
 <input name="note" label="顺手记一句" placeholder="例如：哪盆根系需要修剪" />
 </card>
 
-<!-- 快捷提问示例：只有一道单选且没按钮，选项就是按钮 -->
 <card title="周末摄影外拍去哪">
 <choice name="spot" label="挑一个地方" options="植物园温室|老码头仓库|江边芦苇滩" />
 </card>
 \`\`\`
+
+### 滑块 \`<slider>\`
+
+\`\`\`xml
+<slider name="gb" label="每月存储" min="0" max="2000" step="50" default="500" unit="GB" />
+\`\`\`
+
+同时提供原生滑条与可编辑数字框，支持键盘微调，常与 \`{算式}\`、\`<calc>\`、\`<trend x="…">\` 搭配做交互测算。
 
 ### 输入框 \`<input>\`
 
@@ -311,7 +371,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 <input name="note" label="补充说明" type="multiline" placeholder="可选" />
 \`\`\`
 
-\`type\`：\`text\`（默认）、\`multiline\`、\`number\`。**不能写 \`type="password"\`**：密码和密钥这类值交给插件的卡片收（比如密码管理插件），不经过你。
+\`type\`：\`text\`（默认）、\`multiline\`、\`number\`。不要在模型卡片里收集敏感凭据或密钥。
 
 ### 选择 \`<choice>\`
 
@@ -363,16 +423,16 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 ## 什么时候写卡片
 
-- 先看信息形状：有能单独认出、看状态或接着操作的东西，或几样东西要按同样几个方面比，才做成卡片；一句话能说清的，就是一句话。
-- 选择和信息放在一起给的（先摆出几个方案或几组数据，再让用户选），写在回复的卡片里。卡片里有按钮（含快捷提问）时，写完卡片这一轮就停下，等用户按、结果回来再继续；不放按钮的活卡片不会让这一轮停下。
-- 做事做到一半、必须先问清才能往下做的，用 \`ask_user\`，那是工具调用，会先把这一轮停住。
-- 徽标和颜色只表达状态；一张卡保持聚焦。汇报结果里要一眼看清的数字、状态、对比放进卡片，和气泡写在同一条回复里；大段分析和长报告不往卡片里塞，用户要留存或细读的完整材料写成文件或页面，结果照样在回复里讲清。
-- 密码、密钥这类值不放进你写的卡片。
+- 先看信息形状：结果取决于用户可能想改的数字或条件、比较 3 个以上方案、数据要看趋势或异常、讲解有先后步骤的过程、或要用户选择与填写几项内容时，适合写成卡片；一两句话能说清的，直接用文字回答。
+- 结论由算式从原始数据算出，不手写推断出的数字。
+- 卡片里有按钮（含快捷提问）时，写完卡片等待用户点击确认；不放按钮的活卡片适合用户自行调参或勾选。
+- 徽标和颜色只表达状态；一张卡保持聚焦，大段长报告不往卡片里塞。
+- 不要在模型卡片里收集敏感凭据或密钥。
 `;
 
 /**
  * Full inline card authoring guide (English): complete component reference,
- * icon list, and interaction model for models.
+ * formula engine, icon list, and interaction model for models.
  */
 export const CARD_GUIDE_EN = `# Writing Inline Cards
 
@@ -386,8 +446,9 @@ Write cards directly inside your reply using \`<card>…</card>\`. Text before a
 
 - \`title\` sets the card title. If omitted, a leading \`# Title\` line becomes the title and a following plain line becomes the subtitle.
 - \`badge\` shows a short status label next to the title; \`tone\` is one of \`success\`, \`info\`, \`warning\`, \`danger\`, \`neutral\`.
-- Standard Markdown works inside cards: paragraphs, lists, bold, links, inline code, fenced code blocks, GFM tables, standalone \`---\` dividers, and standalone \`![alt](https://...)\` images.
+- Standard Markdown works inside cards: paragraphs, lists, bold, links, inline code, fenced code blocks, GFM tables, standalone \`---\` dividers, and standalone \`![alt](https://...)\` images (external images require a click to load by default).
 - Parsing is forgiving: unknown attributes are ignored, an unclosed \`</card>\` is auto-closed at the end of the reply, and unparseable parts fall back to text. Cards exceeding limits (200 elements or 100 KB) degrade to read-only.
+- **Core rule: conclusions come from formulas over the raw data — never hard-code derived numbers.** Whenever a number depends on user-adjustable inputs or raw figures, express it with \`{formula}\` or \`<calc>\` so the card recomputes live.
 
 ## Display Components
 
@@ -566,15 +627,63 @@ Secondary details or tables go here.
 
 Add \`open\` on \`<details open>\` to expand by default.
 
+### Multi-Step Walkthrough \`<steps>\`
+
+Break sequential processes into clickable steps with Previous/Next controls; step position is preserved while streaming.
+
+\`\`\`xml
+<card title="Release Runbook">
+<steps title="Deployment Steps">
+<step title="Build">Compile the release bundle and verify checksums.</step>
+<step title="Canary">Route 5% of traffic and watch error rates for 15 minutes.</step>
+<step title="Full Rollout">Shift 100% of traffic and record the release.</step>
+</steps>
+</card>
+\`\`\`
+
+## Live Formulas & Conditional Display
+
+Embed \`{formula}\` inside display attributes (\`<stat>\`, \`<badge>\`, \`<item>\`, \`<progress>\`, \`<share>\`/\`<bars>\` \`<part value>\`, \`<trend>\` \`<series>\`, \`<callout title>\`, \`<button>\` text), Markdown text, and table cells to compute values live from fields on the same card.
+
+- **Syntax**: numbers (including \`1e3\`), single/double-quoted strings, field/calc identifiers, \`+ - * / % ^\` (right-associative power; \`**\` and full-width variants accepted), comparisons (\`== != < > <= >=\`), logical (\`&& || !\`, \`and/or/not\`), ternary \`cond ? a : b\`, parentheses, and 14 built-in functions: \`min\`, \`max\`, \`round(x, digits=0)\`, \`floor\`, \`ceil\`, \`abs\`, \`sqrt\`, \`pow\`, \`exp\`, \`ln\`, \`log10\`, \`sum\`, \`avg\`, \`if\`.
+- **Hidden intermediates \`<calc>\`**: \`<calc name="var" value="{formula}" />\` is not rendered and excluded from submit payloads; evaluated by dependency order regardless of written order.
+- **Conditional blocks \`<when>\`**: \`<when test="{cond}">…</when>\` renders its body only when the condition is truthy.
+- **Computed curves**: \`<trend x="field" from="0" to="100" points="40"><series label="Cost" value="{formula}" /></trend>\` samples 2–100 points (default 40) across \`from..to\`, marks the current \`x\` field value, and recomputes live.
+- **Safety & fallback**: missing fields, division by zero, or errors render \`—\` without affecting the rest of the card. Non-formula braces (e.g. \`{foo: 1}\`) and code spans/fences stay literal text.
+
+\`\`\`xml
+<card title="Cloud Storage Estimator">
+<calc name="monthly" value="{gb * 0.023 + req * 0.004}" />
+<calc name="yearly" value="{monthly * 12}" />
+<slider name="gb" label="Storage" min="100" max="5000" step="100" default="1000" unit="GB" />
+<slider name="req" label="Monthly requests" min="10" max="1000" step="10" default="200" unit="10k" />
+<stat label="Monthly" value="{monthly}" unit="USD" note="Yearly: {yearly} USD" tone="{monthly > 80 ? 'bad' : 'good'}" />
+<when test="{gb >= 2000}">
+<callout tone="info" title="Archive tier">At {gb} GB, moving cold objects to archive storage cuts cost.</callout>
+</when>
+<trend title="Cost vs Storage" unit="USD" x="gb" from="100" to="5000" points="40">
+  <series label="Standard" value="{monthly}" />
+</trend>
+</card>
+\`\`\`
+
 ## Interactive Components
 
 Place fields directly inside \`<card>\` (wrapping in \`<form name="…">\` is optional). Give every field a unique, meaningful \`name\`.
 
 Interactive cards fall into three modes based on whether they contain action buttons (ignoring \`url\` link buttons):
 
-- **Question card (has action buttons)**: editing fields saves values silently without triggering a reply; clicking any action button submits all current field values and freezes the card ("Submitted").
-- **Live card (has fields, no action buttons)**: never freezes; the user can toggle or edit values anytime, and the latest edits are surfaced on the next turn.
+- **Question card (has action buttons)**: editing fields recomputes formulas and saves drafts silently without triggering a reply; clicking any action button submits all current field values (excluding \`<calc>\`) and freezes the card.
+- **Live card (has fields, no action buttons)**: never freezes; the user can adjust sliders, toggles, or inputs anytime with instant recomputation.
 - **Quick choice (single \`<choice>\`, no other fields, no buttons)**: renders options directly as buttons; clicking one submits and freezes immediately.
+
+### Slider \`<slider>\`
+
+\`\`\`xml
+<slider name="gb" label="Monthly storage" min="0" max="2000" step="50" default="500" unit="GB" />
+\`\`\`
+
+Renders a keyboard-accessible range slider paired with an editable numeric input and value bubble.
 
 ### Input \`<input>\`
 
@@ -584,7 +693,7 @@ Interactive cards fall into three modes based on whether they contain action but
 <input name="note" label="Notes" type="multiline" placeholder="Optional" />
 \`\`\`
 
-\`type\`: \`text\` (default), \`multiline\`, \`number\`. Do not author \`type="password"\` in model cards; handle secrets through dedicated host flows.
+\`type\`: \`text\` (default), \`multiline\`, \`number\`. Do not collect sensitive credentials or API secrets inside model-authored cards.
 
 ### Choice \`<choice>\`
 
@@ -631,7 +740,8 @@ Use at most one \`primary\` button per card and write explicit action labels ("C
 
 ## When to Use Cards
 
-- Use a card when the information has structure worth scanning (key numbers, status items, side-by-side comparison) or needs user input. Keep simple answers as plain chat text.
+- Use a card when results depend on numbers or parameters the user may adjust, when comparing 3+ options, when showing trends or anomalies, when walking through sequential steps, or when gathering structured choices/inputs. Keep simple answers as plain chat text.
+- Conclusions come from formulas over the raw data — never hard-code derived numbers.
 - Keep each card focused; put long-form prose or detailed reports in files/pages instead of stuffing a document into a card.
-- Never collect passwords or API secrets inside model-authored cards.
+- Never collect sensitive credentials or API secrets inside model-authored cards.
 `;

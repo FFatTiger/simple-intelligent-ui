@@ -36,7 +36,7 @@ describe("card JSON validation", () => {
   });
 
   it("rejects unsupported tags, unsafe URLs, bad ids, and assistant passwords", () => {
-    expect(validateCard({ body: { elements: [{ tag: "slider" }] } })).toMatchObject({ ok: false, error: { error: "卡片 body里的第 1 个组件的 tag「slider」不支持" } });
+    expect(validateCard({ body: { elements: [{ tag: "video" }] } })).toMatchObject({ ok: false, error: { error: "卡片 body里的第 1 个组件的 tag「video」不支持" } });
     expect(validateCard({ body: { elements: [{ tag: "img", src: "javascript:alert(1)", alt: "x" }] } })).toMatchObject({ ok: false, error: { error: "卡片 body里的第 1 个组件的 src 只支持 https:// 或 data:image/" } });
     expect(validateCard({ body: { elements: [{ tag: "button", element_id: "1bad", text: "点我" }] } })).toMatchObject({ ok: false, error: { error: expect.stringContaining("element_id 无效") } });
     expect(validateCard({ body: { elements: [{ tag: "input", input_type: "password" }] } })).toMatchObject({ ok: false, error: { error: "卡片不能有 input_type 为 password 的输入框：密码这类值要交给插件的卡片，不经过你。" } });

@@ -5,6 +5,7 @@ export {
 export type {
   CardActionOutcome,
   CardFailure,
+  CardImagePolicy,
   CardMarkdownProps,
   CardValuesOutcome,
   CardViewProps,

@@ -13,7 +13,7 @@ Lightweight inline semantic cards for AI chat streams.
 - **Two-stage chat interaction**: editing fields saves values silently (`onValuesChange`) without waking the model; pressing an action button (`onAction`) submits a snapshot of all field values and freezes the card. Cards with fields and no buttons act as live checklists; a single `<choice>` with no buttons renders directly as quick-reply buttons.
 - **Mobile-first styling**: 44 px touch targets, 16 px inputs (no iOS zoom), bottom sheets for long selects, sticky first columns on wide tables, and light/dark CSS variables scoped under `.hc`.
 
-**What it is not:** a sandbox for generating arbitrary web apps, 3D scenes, maps, or reactive calculators inside chat. Use plain chat bubbles for short answers, **simple-intelligent-ui** for scannable metrics/lists/forms inside the conversation, and dedicated pages/iframes/MCP Apps for full applications.
+**What it is not:** a sandbox for generating arbitrary web apps, 3D scenes, or maps inside chat. Use plain chat bubbles for short answers, **simple-intelligent-ui** for scannable metrics, live formula calculators, multi-step guides, and structured forms inside the conversation, and dedicated pages/iframes/MCP Apps for full applications.
 
 ## Installation
 
@@ -157,6 +157,9 @@ npm run demo:build
 | `<callout tone title>...</callout>` | Highlighted notice or warning box (`info`, `warning`, `danger`) |
 | `<columns weights><col>...</col></columns>` | Compact multi-column layout (stacks automatically on narrow screens) |
 | `<details open><summary>...</summary>...</details>` | Collapsible disclosure panel |
+| `<steps title><step title>...</step></steps>` | Interactive multi-step walkthrough with clickable tabs and prev/next controls |
+| `<calc name value />` | Hidden intermediate formula evaluated in dependency order (never rendered or submitted) |
+| `<when test="{…}">...</when>` | Conditional block rendered only when the formula evaluates truthy |
 
 #### `<card>` + Markdown (table, divider, image, inline `<badge>`)
 
@@ -313,6 +316,7 @@ All 70 checks passed across Node 22.
 | Tag | Purpose |
 |---|---|
 | `<input name label type="text\|multiline\|number" min max default placeholder required />` | Single-line, multiline, or numeric stepper input |
+| `<slider name label min max step default unit required />` | Range slider paired with an editable numeric input, value bubble, and 44 px touch target |
 | `<choice name label options="A\|B\|C" default multiple allow-custom display="chips\|dropdown" required />` | Single- or multi-select (chips, radio rows, desktop menu, or mobile bottom sheet); renders as quick-reply buttons when alone with no buttons |
 | `<date name label default required />` | Date picker (`YYYY-MM-DD`) |
 | `<time name label default required />` | Time picker (`HH:MM`) |
@@ -378,6 +382,59 @@ Quick-reply form (a single `<choice>` with no other fields or buttons renders di
 <button ghost url="https://example.com/archive-policy">Retention policy</button>
 </card>
 ```
+
+#### Live Formulas, `<slider>`, `<calc>`, `<when>`, `<steps>`, and Computed `<trend>`
+
+Embed `{formula}` expressions in display component attributes, Markdown prose, and table cells to compute values live from fields on the same card (zero `eval`/`new Function`, dependency-ordered `<calc>`, safe fallback `—` on missing values or errors):
+
+```xml
+<card title="Storage Cost Estimator" subtitle="Adjust parameters to recompute live">
+<calc name="monthly" value="{gb * 0.023 + req * 0.004}" />
+<calc name="yearly" value="{monthly * 12}" />
+<slider name="gb" label="Monthly Storage" min="100" max="5000" step="100" default="1000" unit="GB" />
+<slider name="req" label="Monthly Requests" min="10" max="1000" step="10" default="200" unit="10k" />
+<stat label="Estimated Monthly" value="{monthly}" unit="USD" note="Annual: {yearly} USD" tone="{monthly > 80 ? 'bad' : 'good'}" />
+<when test="{gb >= 2000}">
+<callout tone="info" title="Archive recommendation">At {gb} GB, moving cold objects to archive storage reduces cost.</callout>
+</when>
+<trend title="Cost Curve vs Storage" unit="USD" x="gb" from="100" to="5000" points="40">
+  <series label="Standard" value="{monthly}" />
+</trend>
+</card>
+```
+
+```xml
+<card title="Release Runbook">
+<steps title="Deployment Steps">
+<step title="Build">Run the production build and verify checksums.</step>
+<step title="Canary">Route 5% traffic and monitor errors for 15 minutes.</step>
+<step title="Full Rollout">Shift 100% traffic and close the release ticket.</step>
+</steps>
+</card>
+```
+
+## Host Integration Props
+
+Both `<CardView />` and `<InlineCardMessage />` support host customization without CSS hacks:
+
+- `imagePolicy?: "auto" | "click"` (default `"auto"`): `"click"` gates external `https://` images and thumbnails behind an alt + host card with a load button (no network request before click). `data:image` URLs are allowed only for `png`, `jpeg`, `gif`, `webp`, and `svg+xml` via `<img>`.
+- `initialValues` / `values`: restore and sync local field drafts while recomputing formulas immediately.
+- `disabledReason?: string`: disables action buttons and displays the reason while keeping fields and live formulas usable (e.g. archived or read-only sessions).
+- `renderIcon`, `renderMarkdown`, `messages` (`DEFAULT_CARD_MESSAGES` / `ZH_CARD_MESSAGES`), `t`, `onOpenUrl`.
+
+## Theming (`--siu-*` CSS Custom Properties)
+
+Override any `--siu-*` variable on `:root`, `.dark` / `[data-theme="dark"]`, or `.hc`:
+
+| Category | Variables |
+|---|---|
+| Colors | `--siu-bg`, `--siu-panel`, `--siu-card`, `--siu-field`, `--siu-sel`, `--siu-line`, `--siu-text`, `--siu-text2`, `--siu-text3`, `--siu-user`, `--siu-utext`, `--siu-accent`, `--siu-ok`, `--siu-live`, `--siu-warn`, `--siu-danger`, `--siu-shadow` |
+| Typography | `--siu-fs-xs`, `--siu-fs-sm`, `--siu-fs-md`, `--siu-fs-base`, `--siu-fs-lg` |
+| Spacing | `--siu-sp-1`, `--siu-sp-2`, `--siu-sp-3`, `--siu-sp-4`, `--siu-sp-5`, `--siu-sp-6`, `--siu-sp-7`, `--siu-sp-8`, `--siu-sp-9` |
+| Radii | `--siu-r-sm`, `--siu-r-md`, `--siu-r-lg`, `--siu-r-xl`, `--siu-r-card`, `--siu-r-pill` |
+| Tints | `--siu-tint-1`, `--siu-tint-2`, `--siu-tint-3` |
+| Z-index | `--siu-z-menu`, `--siu-z-sheet` |
+| Motion | `--siu-t-fast`, `--siu-t-mid`, `--siu-t-slow`, `--siu-ease-in`, `--siu-ease-out` |
 
 ## Origin & Relationship to Hob
 

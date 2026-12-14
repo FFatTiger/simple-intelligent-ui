@@ -204,15 +204,54 @@ export interface CardOverflow extends CardElementBase {
   options: CardOverflowOption[];
 }
 
+export interface CardSlider extends CardElementBase {
+  tag: "slider";
+  name?: string;
+  label?: CardText;
+  hint?: CardText;
+  min: number;
+  max: number;
+  step?: number;
+  default_value?: number;
+  unit?: CardText;
+  required?: boolean;
+}
+
+export interface CardCalc extends CardElementBase {
+  tag: "calc";
+  name: string;
+  value: string;
+}
+
+export interface CardWhen extends CardElementBase {
+  tag: "when";
+  test: string;
+  elements: CardElement[];
+}
+
+export interface CardStepItem {
+  title: CardText;
+  elements: CardElement[];
+}
+
+export interface CardSteps extends CardElementBase {
+  tag: "steps";
+  title?: CardText;
+  initial_step?: number;
+  steps: CardStepItem[];
+}
+
 export interface CardBadgeValue {
   text: CardText;
   tone?: CardBadgeTone;
+  tone_formula?: string;
 }
 
 export interface CardBadge extends CardElementBase {
   tag: "badge";
   text: CardText;
   tone?: CardBadgeTone;
+  tone_formula?: string;
 }
 
 /** 表格单元格里文字和徽标混写（`5.6 kg <badge tone="warning">建议控食</badge>`），按写的先后排。 */
@@ -228,6 +267,7 @@ export interface CardStat extends CardElementBase {
   unit?: CardText;
   note?: CardText;
   tone?: CardStatTone;
+  tone_formula?: string;
   /** 近几期的数，数字下面画一条小走势线（少于 3 个点不画）。 */
   trend?: number[];
 }
@@ -255,6 +295,8 @@ export interface CardProgress extends CardElementBase {
   steps?: CardProgressStep[];
   current?: number;
   total?: number;
+  current_formula?: string;
+  total_formula?: string;
   unit?: CardText;
 }
 
@@ -270,6 +312,7 @@ export interface CardShareItem {
   value: number;
   /** 模型写的原始数值文本（如 "90"、"60%"），原样显示 */
   raw_value?: string;
+  value_formula?: string;
   note?: CardText;
 }
 
@@ -287,11 +330,17 @@ export interface CardTrendPoint {
   value: number | null;
   /** 模型写的原始数值文本（如 "21.5"、"22℃"），原样显示 */
   raw_value?: string;
+  value_formula?: string;
 }
 
 export interface CardTrendSeries {
   label?: CardText;
   points: CardTrendPoint[];
+}
+
+export interface CardTrendFormulaSeries {
+  label?: CardText;
+  value: string;
 }
 
 export interface CardTrend extends CardElementBase {
@@ -300,6 +349,12 @@ export interface CardTrend extends CardElementBase {
   unit?: CardText;
   style?: CardTrendStyle;
   series: CardTrendSeries[];
+  /** 可计算曲线模式：按字段 x_field 在 [x_from, x_to] 区间采样 x_points 个点（默认 40）。 */
+  x_field?: string;
+  x_from?: number | string;
+  x_to?: number | string;
+  x_points?: number;
+  formula_series?: CardTrendFormulaSeries[];
 }
 
 export interface CardBarItem {
@@ -307,6 +362,7 @@ export interface CardBarItem {
   value: number;
   /** 模型写的原始数值文本（如 "128"、"-12"、"32%"），原样显示 */
   raw_value?: string;
+  value_formula?: string;
   note?: CardText;
 }
 
@@ -359,7 +415,11 @@ export type CardElement =
   | CardShare
   | CardTrend
   | CardBars
-  | CardTimeline;
+  | CardTimeline
+  | CardSlider
+  | CardCalc
+  | CardWhen
+  | CardSteps;
 
 export interface CardHeader {
   title: CardText | { content: CardText };

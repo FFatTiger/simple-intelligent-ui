@@ -4,7 +4,8 @@ import {getCardCheatsheet} from '../src/prompt/index.js';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { parseReply, prepareCardActions, type Card, type CardActionRequest, type CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
-import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH, type DemoExample } from "./examples.js";
+import { CardIcon } from "../src/react/icons.js";
+import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH, SCENE_GROUPS, playbackOffsets, type DemoExample } from "./examples.js";
 import { GALLERY } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
 import { DemoMarkdown } from "./markdown.js";
@@ -19,10 +20,10 @@ const T = {
   en: {
     docs: "Docs",
     gallery: "Components",
-    eyebrow: "Open source · MIT · React renderer, framework-free core",
-    h1a: "Cards that live",
-    h1b: "inside the chat.",
-    lede: (c: ReactNode) => <>Let your model drop a {c} into an ordinary Markdown reply. It streams in place, between the words, and the conversation stays a conversation.</>,
+    eyebrow: "Open source · MIT · React",
+    headline: "Cards that live in the chat.",
+    lede: "Stream interactive cards inside Markdown replies with a framework-free parser.",
+    scenarios: "Examples",
     start: "Get started",
     copy: "Copy",
     copied: "Copied",
@@ -72,10 +73,10 @@ const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\
   zh: {
     docs: "文档",
     gallery: "组件",
-    eyebrow: "开源 · MIT · React 渲染器，核心不依赖任何框架",
-    h1a: "随意在对话中",
-    h1b: "组合的卡片",
-    lede: (c: ReactNode) => <>让模型在普通的 Markdown 回复里直接写一个 {c}。它边生成边出现在文字之间，对话还是对话，不会变成一个应用。</>,
+    eyebrow: "开源 · MIT · React",
+    headline: "让卡片在对话中生长",
+    lede: "在 Markdown 回复中写入卡片，边生成、边展示，写完即可交互。",
+    scenarios: "示例场景",
     start: "开始使用",
     copy: "复制",
     copied: "已复制",
@@ -88,12 +89,12 @@ const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\
     composer: "回复助手…",
     modelOutput: "模型原文",
     callbacks: "回调",
-    sourceNote: (c: ReactNode) => <>模型实际写出来的东西：普通 Markdown 加 {c} 标签。改这里，左边跟着变。</>,
+    sourceNote: (c: ReactNode) => <>模型实际写出来的东西：普通 Markdown 加 {c} 标签。编辑后对话会同步更新。</>,
     segments: (s: number, c: number) => `${s} 段 · ${c} 张卡片`,
     recovered: (n: number) => `修复了 ${n} 处问题`,
     valid: "无错误",
     eventsNote: (a: ReactNode, b: ReactNode) => <>改字段触发 {a}：只存值，不叫醒模型。按按钮触发 {b}：带上卡片里所有的值发回去，卡片随即锁定。</>,
-    eventsEmpty: "在左边的卡片里改个字段或者按个按钮试试。",
+    eventsEmpty: "在卡片里改个字段或者按个按钮试试。",
     features: [
       ["还是一段对话", "卡片按模型写的顺序夹在段落之间。不用工具调用，也不生成应用，只是一条恰好带了结构的回复。"],
       ["小模型也写得对", "中英文速查各不到 3 KiB。不认识的属性直接忽略，没闭合的标签自动补上，写得潦草也能显示。"],
@@ -160,7 +161,7 @@ function useLang() {
   });
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-    document.title = lang === "zh" ? "simple-intelligent-ui · 随意在对话中组合的卡片" : "simple-intelligent-ui — cards that live inside the chat";
+    document.title = lang === "zh" ? "simple-intelligent-ui · 让卡片在对话中生长" : "simple-intelligent-ui — cards that live inside the chat";
   }, [lang]);
   return [lang, setLang] as const;
 }
@@ -261,7 +262,7 @@ function useCardRecords(log?: (kind: EventEntry["kind"], payload: unknown) => vo
 
 function Reply({ text, streaming, lang, cards }: { text: string; streaming?: boolean; lang: Lang; cards: ReturnType<typeof useCardRecords> }) {
   const prepared = useMemo(() => parseReply(text, { streaming }).segments.filter(s => s.type === "card").map(s =>
-    s.closed && !s.interactionBroken ? { ...prepareCardActions(s.card), status: "open" as const } : undefined), [text, streaming]);
+    !streaming && s.closed && !s.interactionBroken ? { ...prepareCardActions(s.card), status: "open" as const } : undefined), [text, streaming]);
   return (
     <InlineCardMessage
       key={cards.generation}
@@ -284,19 +285,22 @@ const HOLD_MS = 4500;
  * a pause, the next one) until the visitor touches something. The markup and callbacks sit in a drawer.
  */
 function Playground({ s, lang }: { s: Strings; lang: Lang }) {
-  const examples = s.examples;
+  const groups = useMemo(() => SCENE_GROUPS.map(group => ({
+    title: group[lang],
+    scenes: group.scenes.map(([id, icon]) => ({ ...s.examples.find(e => e.id === id)!, icon })),
+  })), [lang, s]);
+  const examples = useMemo(() => groups.flatMap(group => group.scenes), [groups]);
   const pinned = examples.some((e) => e.id === param("example"));
   const [exampleId, setExampleId] = useState(() => (pinned ? param("example")! : examples[0]!.id));
   const example: DemoExample = examples.find((e) => e.id === exampleId) ?? examples[0]!;
   const [source, setSource] = useState(example.reply);
   const [offset, setOffset] = useState(shouldStream() ? 0 : example.reply.length);
-  const [auto, setAuto] = useState(() => shouldStream() && !pinned);
+  const [auto, setAuto] = useState(() => shouldStream() && !pinned && param("source") !== "1");
   const [drawer, setDrawer] = useState(() => param("source") === "1");
   const [events, setEvents] = useState<EventEntry[]>([]);
   const [tab, setTab] = useState<"source" | "events">("source");
   const seq = useRef(0);
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const scroller = useRef<HTMLDivElement>(null);
+  const timer = useRef<number>(0);
   const cards = useCardRecords((kind, payload) =>
     setEvents((prev) => [{ id: ++seq.current, kind, time: new Date().toTimeString().slice(0, 8), payload }, ...prev].slice(0, 30)),
   );
@@ -304,25 +308,30 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
   const streaming = offset < source.length;
 
   const play = (text: string) => {
-    clearInterval(timer.current);
+    cancelAnimationFrame(timer.current);
     cards.reset();
     setEvents([]);
     setSource(text);
     if (!shouldStream()) return setOffset(text.length);
-    let pos = 0;
     setOffset(0);
-    timer.current = setInterval(() => {
-      pos = Math.min(text.length, pos + (lang === "zh" ? 3 : 5));
-      setOffset(pos);
-      if (pos >= text.length) clearInterval(timer.current);
-    }, 22);
+    const offsets = playbackOffsets(text, lang);
+    const start = performance.now() + 120;
+    const duration = Math.min(3200, Math.max(1500, offsets.length * 47));
+    let previous = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, Math.max(0, (now - start) / duration));
+      const count = Math.floor(progress * offsets.length);
+      if (count > previous) setOffset(offsets[count - 1]);
+      previous = count;
+      if (count < offsets.length) timer.current = requestAnimationFrame(tick);
+    };
+    timer.current = requestAnimationFrame(tick);
   };
 
   // Start (or restart after a language switch) the current example.
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
     play(example.reply);
-    return () => clearInterval(timer.current);
+    return () => cancelAnimationFrame(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [example.reply]);
 
@@ -336,35 +345,44 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
     return () => clearTimeout(t);
   }, [auto, streaming, exampleId, examples]);
 
-  useEffect(() => {
-    const el = scroller.current;
-    if (el && streaming) el.scrollTop = el.scrollHeight;
-  }, [offset, streaming]);
-
-  const parsed = useMemo(() => parseReply(source), [source]);
+  const parsed = useMemo(() => parseReply(drawer ? source : ""), [drawer, source]);
   const cardCount = parsed.segments.filter((seg) => seg.type === "card").length;
   const stop = () => setAuto(false);
 
+  const choose = (id: string) => {
+    stop();
+    if (id === example.id) play(example.reply);
+    else setExampleId(id);
+  };
+  const holding = auto && !streaming;
+  const current = examples.findIndex(e => e.id === example.id);
   return (
-    <div className="d-play" data-gallery-id={example.id} data-example-id={example.id}>
-      <div className="d-tabs" role="tablist">
-        {examples.map((e) => (
-          <button
-            key={e.id + (e.id === example.id && auto && !streaming ? "-hold" : "")}
-            type="button"
-            role="tab"
-            aria-selected={e.id === example.id}
-            className={`d-tab${e.id === example.id && auto && !streaming ? " holding" : ""}`}
-            style={{ "--hold": `${HOLD_MS}ms` } as CSSProperties}
-            onClick={() => {
-              stop();
-              if (e.id === example.id) play(e.reply);
-              else setExampleId(e.id);
-            }}
-          >
-            {e.label}
-          </button>
-        ))}
+    <div className="d-play" data-gallery-id={example.id} data-example-id={example.id}
+      style={{ "--hold": `${HOLD_MS}ms` } as CSSProperties}>
+      <nav className="d-scenes" aria-label={s.scenarios}>
+        {groups.map(group => <section key={group.title}>
+          <h2>{group.title}</h2>
+          {group.scenes.map(({ id, label, icon }) => (
+            <button key={id} data-scene={id} aria-pressed={id === example.id}
+              className={holding && id === example.id ? "holding" : undefined}
+              onClick={() => choose(id)}>
+              <CardIcon name={icon} />{label}
+            </button>
+          ))}
+        </section>)}
+      </nav>
+      <div className={`d-picker${holding ? " holding" : ""}`}>
+        <label htmlFor="scene">{s.scenarios}</label>
+        <select id="scene" value={example.id} onFocus={stop} onChange={e => choose(e.target.value)}>
+          {groups.map(group => <optgroup label={group.title} key={group.title}>
+            {group.scenes.map(e => <option value={e.id} key={e.id}>{e.label}</option>)}
+          </optgroup>)}
+        </select>
+        <span>{current + 1} / {examples.length}</span>
+        {[-1, 1].map(n => <button key={n} aria-label={lang === "zh" ? (n < 0 ? "上个示例" : "下个示例") : (n < 0 ? "Previous" : "Next")}
+          onClick={() => choose(examples[(current + n + examples.length) % examples.length].id)}>
+          <CardIcon name="down" />
+        </button>)}
       </div>
 
       <div className="d-frame">
@@ -373,16 +391,17 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
             <span className="d-avatar" aria-hidden="true"><Logo /></span>
             <div className="d-chat-title">
               <strong>{s.assistant}</strong>
-              <span>{streaming ? s.typing : s.online}</span>
+              <span className={streaming ? "d-typing" : undefined}>{streaming ? s.typing : s.online}</span>
             </div>
             <button type="button" className="d-ghost" onClick={() => { stop(); play(source); }} disabled={streaming}>{s.replay}</button>
             <button type="button" className="d-ghost d-code-btn" aria-expanded={drawer} onClick={() => { stop(); setDrawer((d) => !d); }}>
               <span aria-hidden="true">&lt;/&gt;</span> {s.viewSource}
             </button>
           </header>
-          <div className="d-chat-body" ref={scroller} onPointerDown={stop}>
+          <div className="d-chat-body" onPointerDown={stop}>
             <div className="d-user"><p>{example.prompt}</p></div>
             <div className="d-reply">
+              {streaming && <span className="d-dots" aria-hidden="true"><i /><i /><i /></span>}
               <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
             </div>
           </div>
@@ -407,7 +426,7 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
                 label={s.modelOutput}
                 value={source}
                 onChange={(v) => {
-                  clearInterval(timer.current);
+                  cancelAnimationFrame(timer.current);
                   stop();
                   setSource(v);
                   setOffset(v.length);
@@ -520,16 +539,16 @@ export function App() {
 
       <header className="d-hero" id="top">
         <div className="d-hero-text">
-        <p className="d-eyebrow">{s.eyebrow}</p>
-        <h1>{s.h1a}{lang === "en" ? " " : null}<br className={lang === "en" ? "d-br" : undefined} />{s.h1b}</h1>
-        <p className="d-lede">{s.lede(<code>&lt;card&gt;</code>)}</p>
+          <p className="d-eyebrow">{s.eyebrow}</p>
+          <h1>{s.headline}</h1>
+          <p className="d-lede">{s.lede}</p>
+        </div>
         <div className="d-cta">
           <div className="d-install"><span>$</span><code>{INSTALL}</code><CopyButton text={INSTALL} s={s} /></div>
-          <a className="d-btn" href="#start">{s.start}</a>
+          <a className="d-btn" href="#start">{s.start}<span aria-hidden="true">↓</span></a>
         </div>
-        </div>
-        <Playground key={lang} s={s} lang={lang} />
       </header>
+      <Playground key={lang} s={s} lang={lang} />
 
       <section className="d-features">
         {s.features.map(([title, body]) => (

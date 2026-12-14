@@ -318,3 +318,38 @@ ${accordion}
 }
 DEMO_EXAMPLES.push(...semanticExamples(false));
 DEMO_EXAMPLES_ZH.push(...semanticExamples(true));
+
+export const SCENE_GROUPS = [
+  { zh: "数据与视图", en: "Data & views", scenes: [
+    ["stats", "doc"], ["charts", "chart"], ["table", "table"], ["health", "server"], ["logs", "term"], ["trend", "clock"],
+  ] },
+  { zh: "交互与计算", en: "Forms & calculations", scenes: [
+    ["live-calc", "gear"], ["computed-trend", "storage"], ["form", "edit"], ["questions", "tasks"], ["taste", "star"], ["care", "check"],
+  ] },
+  { zh: "媒体与引导", en: "Media & guides", scenes: [
+    ["compare", "layers"], ["photos", "image"], ["walkthrough", "globe"], ["study", "book"], ["items", "archive"], ["malformed", "alert"],
+  ] },
+] as const;
+
+// Playback changes only the pace. Every frame is an unmodified prefix of the reply.
+export function playbackOffsets(text: string, lang: "zh" | "en") {
+  const offsets: number[] = [];
+  let inTag = false, quote = "", url = false, weight = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (!inTag && ch === "<" && /[a-z/]/i.test(text[i + 1])) inTag = true;
+    if (text.startsWith("https://", i)) url = true;
+    weight += url ? 1 / 54 : inTag ? 1 / 23 : /\s/.test(ch) ? 0.1 : lang === "zh" ? 1 / 3 : 1 / 6;
+    if (url && /[\s)"'>]/.test(ch)) url = false;
+    if (inTag) {
+      if (quote) { if (ch === quote) quote = ""; }
+      else if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === ">") { inTag = false; weight = 1; }
+    }
+    if (weight >= 1 || i === text.length - 1) {
+      offsets.push(i + 1);
+      weight = 0;
+    }
+  }
+  return offsets;
+}

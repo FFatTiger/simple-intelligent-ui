@@ -47,8 +47,8 @@ ${[t("Morning blend", "晨光拼配"), t("Highland roast", "山岚深焙"), t("C
 <input name="note" type="multiline" label="${t("Anything else?", "其他要求")}" />
 <button primary submit action="plan" hint="${t("Create a seven-day schedule", "提交后生成一周安排")}">${t("Make my plan", "生成计划")}</button>`;
   const study = `<flashcards title="${t("HTTP status codes", "HTTP 状态码")}">
-  <flash front="${t("What does 301 mean?", "301 表示什么？")}" hint="${t("Think of a new address", "记住新地址")}" back="${t("Moved permanently", "资源永久迁移到新地址。")}" />
-  <flash front="304" back="${t("Not modified", "资源未修改，可以复用缓存。")}" />
+  <flash front="${t("What does 301 mean?", "301 表示什么？")}" back="${t("Moved permanently", "资源永久迁移到新地址。")}" />
+  <flash front="304" hint="${t("Think about the cache", "想想浏览器缓存")}" back="${t("Not modified", "资源未修改，可以复用缓存。")}" />
   <flash front="404" back="${t("Not found", "未找到资源。")}" />
   <flash front="503" back="${t("Service unavailable", "服务暂时不可用。")}" />
 </flashcards>`;

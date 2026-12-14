@@ -9,10 +9,13 @@ type Message = ReturnType<typeof createMessageLookup>;
 type Image = { src: string; alt: string };
 type Gallery = { images: Image[]; msg: Message; enabled: boolean };
 
-const ImageAccess=createContext<{click:boolean; allowed:ReadonlySet<string>; grant:(url:string)=>void}>({click:false,allowed:new Set(),grant:()=>{}});
-export function MediaPolicy({click,children}:{click:boolean;children:ReactNode}) {
+/** What a host receives when it takes over image previews: the gallery the image belongs to and which one was opened. */
+export type CardImageOpen = { images: ReadonlyArray<{ src: string; alt: string }>; index: number; trigger: HTMLElement };
+type OpenImage = (detail: CardImageOpen) => void;
+const ImageAccess=createContext<{click:boolean; allowed:ReadonlySet<string>; grant:(url:string)=>void; openImage?:OpenImage}>({click:false,allowed:new Set(),grant:()=>{}});
+export function MediaPolicy({click,openImage,children}:{click:boolean;openImage?:OpenImage;children:ReactNode}) {
   const [allowed,set]=useState(new Set<string>());
-  return <ImageAccess.Provider value={{click,allowed,grant:url=>set(prev=>new Set([...prev,url]))}}>{children}</ImageAccess.Provider>;
+  return <ImageAccess.Provider value={{click,allowed,grant:url=>set(prev=>new Set([...prev,url])),openImage}}>{children}</ImageAccess.Provider>;
 }
 export const useImagePolicy=()=>useContext(ImageAccess).click;
 function useGate(image:Image|undefined,msg:Message,enabled=true) {
@@ -105,6 +108,7 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
 
 function Preview({ images, msg, enabled, index, className, more = 0, children }: Gallery & { index: number; className: string; more?: number; children?: ReactNode }) {
   const [trigger, open] = useState<HTMLElement | null>(null);
+  const { openImage } = useContext(ImageAccess);
   const image = images[index];
   const gate=useGate(image,msg,enabled);
   if(gate)return gate;
@@ -113,7 +117,15 @@ function Preview({ images, msg, enabled, index, className, more = 0, children }:
   return <>
     <button type="button" className={`hc-preview ${className}`} disabled={!enabled || !safeHttps(images[start]?.src)}
       aria-label={more ? msg("moreImages", { count: more }) : `${msg("viewImage")} · ${image.alt}`} aria-haspopup="dialog"
-      onClick={e => { e.stopPropagation(); if (safeHttps(images[start]?.src)) open(e.currentTarget); }}>
+      onClick={e => {
+        e.stopPropagation();
+        if (!safeHttps(images[start]?.src)) return;
+        // A host viewer gets the whole gallery (only the HTTPS images) and replaces the built-in lightbox.
+        if (openImage) {
+          const safe = images.filter(image => safeHttps(image.src));
+          openImage({ images: safe, index: Math.max(0, safe.indexOf(images[start]!)), trigger: e.currentTarget });
+        } else open(e.currentTarget);
+      }}>
       <CardImage image={image} key={image.src} msg={msg} more={more} />
       {children}
     </button>

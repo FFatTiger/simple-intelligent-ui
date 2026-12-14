@@ -11,6 +11,7 @@ export type {
 } from "./CardView.js";
 
 export { InlineCardMessage } from "./InlineCardMessage.js";
+export type { CardImageOpen } from "./Media.js";
 export type { InlineCardMessageProps } from "./InlineCardMessage.js";
 
 export {

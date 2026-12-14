@@ -4,6 +4,12 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-15
+
+### Added
+
+- `onOpenImage` on `<CardView />` and `<InlineCardMessage />`: hosts that already have an image viewer receive `{ images, index, trigger }` when a card image, collage tile or carousel cover is clicked, and the built-in lightbox stays closed. Without it nothing changes.
+
 ## [0.2.1] - 2026-12-14
 
 ### Added

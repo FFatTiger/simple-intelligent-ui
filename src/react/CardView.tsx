@@ -4,7 +4,7 @@ import { rows, niceTrendTicks, type Sample } from '../sampling.js';
 import { validFieldValue, compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
 import { fragments,type FragmentToken } from '../fragments.js';
 import { badgeToneName } from '../inline-cards.js';
-import { Carousel, ImageGroup,MediaPolicy,useImagePolicy } from "./Media.js";
+import { Carousel, ImageGroup,MediaPolicy,useImagePolicy,type CardImageOpen } from "./Media.js";
 import { rangeLabelIndices } from "./range-axis.js";
 import { useChartTooltip } from "./ChartTooltip.js";
 import { safeHttps } from "../semantic.js";
@@ -1801,6 +1801,8 @@ export interface CardViewProps extends Appearance {
   disabledReason?: string;
   /** Require per-URL consent before loading card media. */
   imagePolicy?: "auto" | "click";
+  /** Open card images in the host's own viewer instead of the built-in lightbox. */
+  onOpenImage?: (detail: CardImageOpen) => void;
   /** Set false to replay literal templates. */
   formulas?: boolean;
   /** Hide extra result keys and exclude them from the calculation scope. */
@@ -1847,7 +1849,7 @@ function CardInstance({
   skeleton = false,
   className = "",
   sourceHeader,
-  initialValues: draft, disabledReason, imagePolicy, hiddenExtraFieldKeys,
+  initialValues: draft, disabledReason, imagePolicy, onOpenImage, hiddenExtraFieldKeys,
   renderMarkdown,
   renderIcon,
   messages,
@@ -2233,7 +2235,7 @@ function CardInstance({
   const showSubmittedBadge = !readOnly && isDone && !doneState?.ended;
 
   return (
-    <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
+    <MediaPolicy click={imagePolicy==="click"} openImage={onOpenImage}><CardRenderContext.Provider value={ctxValue}>
       <div ref={cardRef} onClickCapture={e => { e.currentTarget.dataset.interacted = "true"; }}
         onKeyDownCapture={e => { e.currentTarget.dataset.interacted = "true"; }} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
         {sourceHeader}

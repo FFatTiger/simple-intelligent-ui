@@ -2,7 +2,7 @@ import type { CardStyle, CardStyles, CardClassNames } from "./theme.js";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { parseReply } from "../inline-cards.js";
 import type { Card, CardActionRequest, CardState } from "../types.js";
-import { CardView, type CardActionOutcome, type CardMarkdownProps, type CardValuesOutcome } from "./CardView.js";
+import { CardView, type CardActionOutcome, type CardMarkdownProps, type CardValuesOutcome, type CardViewProps } from "./CardView.js";
 import type { CardMessages, CardTranslator } from "./messages.js";
 
 export interface InlineCardMessageProps {
@@ -38,6 +38,8 @@ export interface InlineCardMessageProps {
   initialValues?: ReadonlyArray<Record<string, unknown> | undefined>;
   disabledReason?: string;
   imagePolicy?: "auto" | "click";
+  /** Open card images in the host's own viewer instead of the built-in lightbox. */
+  onOpenImage?: CardViewProps["onOpenImage"];
   formulas?: boolean;
   hiddenExtraFieldKeys?: readonly string[];
   className?: string;
@@ -72,6 +74,7 @@ export function InlineCardMessage({
   initialValues,
   disabledReason,
   imagePolicy,
+  onOpenImage,
   formulas,
   hiddenExtraFieldKeys,
   cardClassName,
@@ -105,6 +108,7 @@ export function InlineCardMessage({
             initialValues={mismatch ? undefined : initialValues?.[idx]}
             disabledReason={disabledReason}
             imagePolicy={imagePolicy}
+            onOpenImage={onOpenImage}
             formulas={streaming ? false : formulas}
             hiddenExtraFieldKeys={hiddenExtraFieldKeys}
             skeleton={segment.streaming}

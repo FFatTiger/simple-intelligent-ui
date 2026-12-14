@@ -4,6 +4,40 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-14
+
+### Added
+
+- **Semantic card components & display/interaction enhancements**:
+  - `<tabs>` / `<tab>` for read-only multi-panel switching.
+  - `<checklist>` with live completion progress meter and restore-initial-checks reset button.
+  - `<slider>` with exact decimal-step indexing and `<rating>` whole-star (1–5) selector with hover, keyboard navigation, and clear action.
+  - `<carousel>` comparison slides and `<collage>` / consecutive image auto-grouping with Portal lightbox preview and loading skeleton.
+  - `<stats layout="grid">`, `<stat icon badge />`, `<callout tone="success" badge>` with trailing `<button>`, and `<item>` dual-line semantic `value-sub` / `value-tone` and static `rating`.
+  - `<bars mode="range">` min–max range bars, grouped consecutive `<details>` accordion, shared `ChartTooltip` across `<share>` / `<trend>` / `<bars>`, inline & pill `<badge>`, `<card paged>` / `<form paged>` single-question pagination, and `<flashcards>` self-study flip cards.
+- **Hardened local reactive calculations & guided steps (Thanks @CodFrm, #1)**:
+  - `{formula}` inline template expressions, `<calc name value />` intermediate values with topological/cycle checks, `<when test="...">` conditional display blocks, `<steps>` (`<step>`) guided walkthroughs, `<trend x="..." from to><series value="..." /></trend>` calculated curves, and inline `<badge>` tokens inside text.
+  - Host policies & reader protections on `<CardView />`, `<InlineCardMessage />`, `cardPlainText`, and `cardRecordPlainText`: `formulas`, `disabledReason`, `initialValues`, `hiddenExtraFieldKeys`, and `imagePolicy="click"` per-URL loading consent.
+  - S1–S4 hardening: deep-frozen compiled plans and evaluation snapshots, strict length/depth/element/byte/sampling budgets, automatic formula disabling when password inputs are present, hidden key isolation, static Markdown tokenization before `{...}` interpolation to prevent secondary Markdown injection, and display-only element allowlisting in `<when>` / `<steps>`.
+- **Theme & override architecture (`simple-intelligent-ui/react`, CSS)**:
+  - Optional `@layer siu` stylesheet (`simple-intelligent-ui/styles.layer.css`) alongside the original-specificity `simple-intelligent-ui/styles.css`, plus unstyled mode when both CSS imports are omitted.
+  - Comprehensive `--siu-*` CSS custom property tokens, 27 semantic slots (`CardSlot`: `classNames`, `styles`, and `data-siu-part`), `CardThemeProvider` layered merging, and automatic portal theme/direction/variable inheritance (`menu`, `sheet`, `lightbox`, `tooltip`).
+- **Host-neutral prompts, built-in authoring skill & demo**:
+  - Updated bilingual cheatsheets (`CARD_CHEATSHEET_EN` / `CARD_CHEATSHEET_ZH`, ~3 KB) and full guides (`CARD_GUIDE_EN` / `CARD_GUIDE_ZH`) covering all v0.2 components and calculation syntax without host-specific coupling.
+  - Bundled agent skill at `skills/simple-intelligent-ui/` (`SKILL.md` + `references/zh.md`, generated from `src/prompt/guide.ts` via `npm run skill`).
+  - Expanded interactive `demo/` playground showcasing semantic layouts, live local formulas, theme slot overrides, and `imagePolicy="click"` media consent.
+
+### Changed
+
+- Consolidated card-authoring guidance into a single repository-bundled skill (`skills/simple-intelligent-ui/`) kept in sync with `getCardGuide()`.
+- Held pagination chrome until streaming closes on `<card paged>` while displaying a skeleton indicator.
+
+### Fixed
+
+- Eliminated floating-point step drift in decimal `<slider>` controls and aligned slider/walkthrough behavior with semantic cards.
+- Stabilized responsive card layouts and gallery controls, restored dark-mode menu contrast, and fitted `<steps>` navigation on narrow viewports.
+- Enforced consistent `formulas`, `hiddenExtraFieldKeys`, and `https://`-only link/image policies across interactive cards, done snapshots, and plain-text exports.
+
 ## [0.1.2] - 2026-12-14
 
 ### Fixed

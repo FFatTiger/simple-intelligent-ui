@@ -1,0 +1,162 @@
+[
+  [
+    "en gallery stat",
+    "<card title=\"Coffee cart · today\">\n<stat label=\"Cups sold\" value=\"214\" note=\"+12% vs Monday\" tone=\"good\" trend=\"160,171,188,190,214\" />\n<stat label=\"Avg. wait\" value=\"3.4\" unit=\"min\" note=\"Peak 7 min\" />\n<stat label=\"Oat milk left\" value=\"2\" unit=\"cartons\" note=\"Restock\" tone=\"bad\" />\n</card>"
+  ],
+  [
+    "en gallery share",
+    "<card title=\"Where the weekend went\">\n<share unit=\"h\" total-label=\"Total\">\n  <part label=\"Hiking\" value=\"6\" />\n  <part label=\"Cooking\" value=\"3\" />\n  <part label=\"Reading\" value=\"2.5\" />\n  <part label=\"Errands\" value=\"1.5\" />\n</share>\n<share style=\"bar\" unit=\"GB\">\n  <part label=\"Photos\" value=\"182\" />\n  <part label=\"Apps\" value=\"64\" />\n  <part label=\"Free\" value=\"10\" />\n</share>\n</card>"
+  ],
+  [
+    "en gallery trend",
+    "<card title=\"Bakery footfall\">\n<trend unit=\"visitors\" labels=\"Mon|Tue|Wed|Thu|Fri|Sat\" values=\"86|74|92|101|133|168\" />\n<trend style=\"bar\" unit=\"loaves\" labels=\"Wk 1|Wk 2|Wk 3\">\n  <series label=\"Sourdough\" values=\"120|135|150\" />\n  <series label=\"Rye\" values=\"60|58|71\" />\n</trend>\n</card>"
+  ],
+  [
+    "en gallery bars",
+    "<card title=\"Book club votes\">\n<bars unit=\"votes\" sort=\"desc\">\n  <part label=\"The Long Way Home\" value=\"14\" />\n  <part label=\"Salt and Stars\" value=\"9\" sub=\"2 abstained\" />\n  <part label=\"Paper Lanterns\" value=\"6\" />\n</bars>\n</card>"
+  ],
+  [
+    "en gallery progress",
+    "<card title=\"Moving house\">\n<progress label=\"Plan\" steps=\"Pack|Load|Drive|Unpack\" current=\"2\" />\n<progress label=\"Boxes packed\" value=\"31\" total=\"40\" />\n</card>"
+  ],
+  [
+    "en gallery item",
+    "<card title=\"Trip bookings\">\n<item icon=\"cal\" title=\"Train to Lisbon\" sub=\"Fri 08:12 · Seat 42A\" badge=\"Confirmed\" tone=\"success\" />\n<item icon=\"key\" title=\"Alfama guesthouse\" sub=\"2 nights\" value=\"€186\" />\n<item icon=\"alert\" title=\"Museum tickets\" sub=\"Sold out for Saturday\">\n  <button action=\"sunday\">Try Sunday</button>\n</item>\n</card>"
+  ],
+  [
+    "en gallery table",
+    "<card title=\"Plant watering\">\n| Plant | Every | Last | Status |\n| --- | ---: | --- | --- |\n| Monstera | 7 days | Mon | <badge tone=\"success\">OK</badge> |\n| Fiddle fig | 10 days | 12 days ago | <badge tone=\"danger\">Overdue</badge> |\n| Pothos | 5 days | Wed | <badge tone=\"warning\">Tomorrow</badge> |\n</card>"
+  ],
+  [
+    "en gallery timeline",
+    "<card title=\"Parcel #A-2291\">\n<timeline>\n  <event time=\"Mon 09:40\" title=\"Picked up\" tone=\"success\" />\n  <event time=\"Tue 22:15\" title=\"Customs hold\" sub=\"Invoice requested\" tone=\"danger\" />\n  <event time=\"Wed 11:02\" title=\"Released, out for delivery\" tone=\"active\" />\n</timeline>\n</card>"
+  ],
+  [
+    "en gallery callout",
+    "<card title=\"Before you repaint\">\n<callout tone=\"warning\" title=\"Lead paint possible\">\nThe house is from 1962. Test a chip before sanding.\n</callout>\n<callout tone=\"info\">Primer dries in 4 hours at 20 °C.</callout>\n</card>"
+  ],
+  [
+    "en gallery columns",
+    "<card title=\"Two laptops\">\n<columns weights=\"1 1\">\n<col>\n**Light 13\"**\n1.1 kg · 18 h battery\n</col>\n<col>\n**Pro 14\"**\n1.6 kg · better screen\n</col>\n</columns>\n<details>\n<summary>Full spec comparison</summary>\n\n- RAM: 16 GB vs 32 GB\n- Ports: 2 vs 4\n</details>\n</card>"
+  ],
+  [
+    "en gallery choice",
+    "<card title=\"Dinner order\">\n<choice name=\"main\" label=\"Main\" options=\"Ramen|Bibimbap|Pad thai\" default=\"Ramen\" required />\n<choice name=\"extras\" label=\"Extras\" options=\"Egg|Kimchi|Extra noodles|Spicy oil\" multiple />\n<choice name=\"note\" label=\"Allergies\" options=\"None|Peanuts\" allow-custom placeholder=\"Something else\" />\n<button primary submit>Place order</button>\n</card>"
+  ],
+  [
+    "en gallery fields",
+    "<card title=\"Dog walking request\">\n<input name=\"dog\" label=\"Dog's name\" placeholder=\"e.g. Biscuit\" required />\n<input name=\"walks\" label=\"Walks per week\" type=\"number\" min=\"1\" max=\"14\" default=\"3\" />\n<date name=\"start\" label=\"Start on\" default=\"2026-12-21\" />\n<time name=\"at\" label=\"Preferred time\" default=\"07:30\" />\n<toggle name=\"photos\" label=\"Send me a photo after each walk\" checked />\n<button primary submit>Send request</button>\n</card>"
+  ],
+  [
+    "en gallery buttons",
+    "<card title=\"Your table at Nori, Sat 19:30\">\n<button primary submit>Keep booking</button>\n<button>Change time</button>\n<button ghost>Add a note</button>\n<button danger>Cancel booking</button>\n<button url=\"https://example.com/menu\">See menu</button>\n</card>"
+  ],
+  [
+    "en gallery quick",
+    "<card title=\"Where should we shoot this weekend?\">\n<choice name=\"spot\" label=\"Pick one\" options=\"Botanic garden|Old harbour|River reeds\" />\n</card>"
+  ],
+  [
+    "en example stats",
+    "Roasting volume climbed steadily this week, with Ethiopian single-origin leading the mix.\n\n<card title=\"Roastery Weekly Snapshot\" subtitle=\"Batch log · Oct 12 – Oct 18\" badge=\"On target\" tone=\"success\">\n<stat label=\"Roasted Output\" value=\"318\" unit=\"kg\" note=\"+9.4% vs last week\" tone=\"good\" trend=\"245,262,278,291,318\" />\n<stat label=\"Waste Rate\" value=\"1.8%\" note=\"Target ≤ 2.5%\" tone=\"good\" />\n<stat label=\"Open Wholesale\" value=\"6\" unit=\"orders\" note=\"2 shipping today\" />\n\n<share title=\"Bean Origin Mix\" unit=\"kg\" total-label=\"Total\">\n  <part label=\"Ethiopia Yirgacheffe\" value=\"132\" />\n  <part label=\"Colombia Huila\" value=\"94\" />\n  <part label=\"Guatemala Antigua\" value=\"58\" />\n  <part label=\"Decaf Swiss Water\" value=\"34\" />\n</share>\n</card>\n\nWant me to draft next week's green-bean restock order?"
+  ],
+  [
+    "en example items",
+    "Three out of four fulfillment stages are complete; one international parcel still needs a customs note.\n\n<card title=\"Bookshop Order #4821\" subtitle=\"24 titles · Autumn catalog pre-orders\" badge=\"Packing\" tone=\"info\">\n<progress label=\"Fulfillment Stages\" steps=\"Picked|Checked|Packed|Shipped\" current=\"3\" />\n<progress label=\"Parcels Labeled\" value=\"19\" total=\"24\" />\n\n<item icon=\"doc\" title=\"Domestic Standard (18 parcels)\" sub=\"Courier pickup scheduled for 16:30\" badge=\"Ready\" tone=\"success\" />\n<item icon=\"globe\" title=\"EU Air Mail (4 parcels)\" sub=\"Customs invoice attached\" value=\"4.6 kg\" />\n<item icon=\"alert\" title=\"Japan Express (2 parcels)\" sub=\"Missing HS code on art monograph\">\n  <button action=\"fix_customs\">Add HS code</button>\n</item>\n</card>"
+  ],
+  [
+    "en example table",
+    "Here is how the three weekend lens rental kits compare on price, weight, and pickup availability.\n\n<card title=\"Weekend Camera Gear Rental\" subtitle=\"Fri 18:00 – Mon 10:00 · 3-day rate\" badge=\"In stock\" tone=\"info\">\n| Kit | Rate | Weight | Status |\n| --- | ---: | ---: | --- |\n| 35mm f/1.4 Prime | $48 | 524 g | <badge tone=\"success\">Ready</badge> |\n| 24–70mm f/2.8 Zoom | $64 | 695 g | <badge tone=\"warning\">1 left</badge> |\n| 70–200mm f/4 Tele | $58 | 794 g | <badge tone=\"success\">Ready</badge> |\n\n<columns weights=\"1 1\">\n<col>\n**Best for street walks**\nLightest kit with fastest aperture for evening light.\n</col>\n<col>\n**Best all-rounder**\nCovers portraits and interiors without lens swaps.\n</col>\n</columns>\n\n<details>\n<summary>Deposit & damage waiver terms</summary>\n\n- Standard security hold: **$200** (released on return)\n- Optional accidental damage cover: **$12/day**\n- Free cancellation up to 24 hours before pickup\n</details>\n</card>"
+  ],
+  [
+    "en example trend",
+    "The east bay warmed up after the vent motor jammed at 14:10, then returned to target once the manual override kicked in.\n\n<card title=\"Botanical Greenhouse — East Bay\" subtitle=\"24-hour sensor telemetry & incident log\" badge=\"Recovered\" tone=\"success\">\n<trend title=\"Bay Temperature\" unit=\"°C\" labels=\"08:00|10:00|12:00|14:00|16:00|18:00\" values=\"21.4|22.8|24.1|28.6|24.9|22.1\" />\n\n<bars title=\"Humidity Delta vs Target\" unit=\"%\" sort=\"desc\">\n  <part label=\"Fern House\" value=\"4\" sub=\"Slightly humid\" />\n  <part label=\"Orchid Nursery\" value=\"1\" />\n  <part label=\"East Bay\" value=\"-6\" sub=\"Drying after vent spike\" />\n</bars>\n\n<timeline title=\"Incident Log\">\n  <event time=\"14:10\" title=\"Roof vent actuator stalled\" sub=\"Temperature rose +4.5 °C over 20 minutes\" tone=\"danger\" />\n  <event time=\"14:28\" title=\"Opened shade cloth & backup fan\" sub=\"Triggered by remote override\" tone=\"active\" />\n  <event time=\"15:05\" title=\"Back inside 21–25 °C band\" sub=\"Auto schedule resumed normally\" tone=\"success\" />\n</timeline>\n</card>"
+  ],
+  [
+    "en example form",
+    "Pick your preferred pottery session below, and feel free to tick items off the live prep checklist anytime.\n\n<card title=\"Weekend Wheel-Throwing Workshop\" subtitle=\"Small studio · max 8 seats\" badge=\"Registration\" tone=\"info\">\n<choice name=\"session\" label=\"Session time\" options=\"Sat 10:00|Sat 14:30|Sun 11:00\" default=\"Sat 10:00\" required />\n<choice name=\"glaze\" label=\"Glaze colors to try\" options=\"Celadon|Matte White|Iron Speckle|Cobalt\" default=\"Celadon|Iron Speckle\" multiple />\n<date name=\"pickup\" label=\"Preferred firing pickup date\" default=\"2026-12-26\" required />\n<toggle name=\"apron\" label=\"Borrow a studio apron\" checked />\n<input name=\"note\" label=\"Experience or notes\" placeholder=\"e.g. first time on the wheel\" />\n<button primary submit action=\"book\">Confirm seat</button>\n<button action=\"waitlist\">Join waitlist</button>\n<button url=\"https://example.com/studio-guide\">Studio FAQ</button>\n</card>\n\nHere is a live checklist card (no buttons — edits save silently via `onValuesChange` without freezing):\n\n<card title=\"Before You Arrive\">\n<toggle name=\"nails\" label=\"Trim fingernails short\" />\n<toggle name=\"clothes\" label=\"Wear washable sleeves & closed shoes\" checked />\n<input name=\"idea\" label=\"Piece you want to make\" placeholder=\"e.g. tea mug or noodle bowl\" />\n</card>"
+  ],
+  [
+    "en example malformed",
+    "Even when a model hallucinates unknown attributes, forgets a closing tag, or writes an invalid URL, the parser degrades gracefully and surfaces structured `issues`.\n\n<card title=\"Broken Telemetry Draft\" magic-glow=\"neon\" badge=\"Partial\" tone=\"warning\">\n<stat label=\"Throughput\" value=\"840 req/s\" sparkle=\"yes\" />\n<callout tone=\"info\" title=\"Graceful fallback\">\nUnknown attributes are ignored, invalid link protocols become non-clickable text, and an unclosed `</card>` auto-closes at the end of the reply.\n</callout>\n<button url=\"ftp://files.example.com/raw.csv\">Download CSV</button>"
+  ],
+  [
+    "zh gallery stat",
+    "<card title=\"咖啡车 · 今天\">\n<stat label=\"卖出\" value=\"214\" unit=\"杯\" note=\"比周一 +12%\" tone=\"good\" trend=\"160,171,188,190,214\" />\n<stat label=\"平均等待\" value=\"3.4\" unit=\"分钟\" note=\"高峰 7 分钟\" />\n<stat label=\"燕麦奶\" value=\"2\" unit=\"盒\" note=\"该补货了\" tone=\"bad\" />\n</card>"
+  ],
+  [
+    "zh gallery share",
+    "<card title=\"周末时间花在哪\">\n<share unit=\"小时\" total-label=\"合计\">\n  <part label=\"徒步\" value=\"6\" />\n  <part label=\"做饭\" value=\"3\" />\n  <part label=\"看书\" value=\"2.5\" />\n  <part label=\"跑腿\" value=\"1.5\" />\n</share>\n<share style=\"bar\" unit=\"GB\">\n  <part label=\"照片\" value=\"182\" />\n  <part label=\"应用\" value=\"64\" />\n  <part label=\"剩余\" value=\"10\" />\n</share>\n</card>"
+  ],
+  [
+    "zh gallery trend",
+    "<card title=\"面包店客流\">\n<trend unit=\"人\" labels=\"周一|周二|周三|周四|周五|周六\" values=\"86|74|92|101|133|168\" />\n<trend style=\"bar\" unit=\"个\" labels=\"第1周|第2周|第3周\">\n  <series label=\"酸种\" values=\"120|135|150\" />\n  <series label=\"黑麦\" values=\"60|58|71\" />\n</trend>\n</card>"
+  ],
+  [
+    "zh gallery bars",
+    "<card title=\"读书会投票\">\n<bars unit=\"票\" sort=\"desc\">\n  <part label=\"《回家的长路》\" value=\"14\" />\n  <part label=\"《盐与星》\" value=\"9\" sub=\"2 人弃权\" />\n  <part label=\"《纸灯笼》\" value=\"6\" />\n</bars>\n</card>"
+  ],
+  [
+    "zh gallery progress",
+    "<card title=\"搬家\">\n<progress label=\"步骤\" steps=\"打包|装车|运输|拆箱\" current=\"2\" />\n<progress label=\"已打包\" value=\"31\" total=\"40\" />\n</card>"
+  ],
+  [
+    "zh gallery item",
+    "<card title=\"行程预订\">\n<item icon=\"cal\" title=\"去杭州的高铁\" sub=\"周五 08:12 · 5 车 12F\" badge=\"已出票\" tone=\"success\" />\n<item icon=\"key\" title=\"西湖边民宿\" sub=\"住 2 晚\" value=\"¥860\" />\n<item icon=\"alert\" title=\"博物馆门票\" sub=\"周六已约满\">\n  <button action=\"sunday\">改约周日</button>\n</item>\n</card>"
+  ],
+  [
+    "zh gallery table",
+    "<card title=\"浇水表\">\n| 植物 | 间隔 | 上次 | 状态 |\n| --- | ---: | --- | --- |\n| 龟背竹 | 7 天 | 周一 | <badge tone=\"success\">正常</badge> |\n| 琴叶榕 | 10 天 | 12 天前 | <badge tone=\"danger\">超时</badge> |\n| 绿萝 | 5 天 | 周三 | <badge tone=\"warning\">明天</badge> |\n</card>"
+  ],
+  [
+    "zh gallery timeline",
+    "<card title=\"包裹 A-2291\">\n<timeline>\n  <event time=\"周一 09:40\" title=\"已揽收\" tone=\"success\" />\n  <event time=\"周二 22:15\" title=\"海关扣留\" sub=\"要求补发票\" tone=\"danger\" />\n  <event time=\"周三 11:02\" title=\"已放行，派送中\" tone=\"active\" />\n</timeline>\n</card>"
+  ],
+  [
+    "zh gallery callout",
+    "<card title=\"刷墙之前\">\n<callout tone=\"warning\" title=\"可能有含铅涂料\">\n房子是 1962 年的，打磨前先取一小块检测。\n</callout>\n<callout tone=\"info\">底漆 20 °C 下 4 小时干透。</callout>\n</card>"
+  ],
+  [
+    "zh gallery columns",
+    "<card title=\"两台笔记本\">\n<columns weights=\"1 1\">\n<col>\n**轻薄 13 寸**\n1.1 kg · 续航 18 小时\n</col>\n<col>\n**专业 14 寸**\n1.6 kg · 屏幕更好\n</col>\n</columns>\n<details>\n<summary>完整参数对比</summary>\n\n- 内存：16 GB 对 32 GB\n- 接口：2 个对 4 个\n</details>\n</card>"
+  ],
+  [
+    "zh gallery choice",
+    "<card title=\"晚饭点什么\">\n<choice name=\"main\" label=\"主食\" options=\"拉面|拌饭|炒河粉\" default=\"拉面\" required />\n<choice name=\"extras\" label=\"加料\" options=\"溏心蛋|泡菜|加面|辣油\" multiple />\n<choice name=\"note\" label=\"忌口\" options=\"没有|花生\" allow-custom placeholder=\"其他忌口\" />\n<button primary submit>下单</button>\n</card>"
+  ],
+  [
+    "zh gallery fields",
+    "<card title=\"遛狗预约\">\n<input name=\"dog\" label=\"狗狗名字\" placeholder=\"比如：饼干\" required />\n<input name=\"walks\" label=\"每周几次\" type=\"number\" min=\"1\" max=\"14\" default=\"3\" />\n<date name=\"start\" label=\"从哪天开始\" default=\"2026-12-21\" />\n<time name=\"at\" label=\"希望的时间\" default=\"07:30\" />\n<toggle name=\"photos\" label=\"每次遛完发张照片给我\" checked />\n<button primary submit>提交预约</button>\n</card>"
+  ],
+  [
+    "zh gallery buttons",
+    "<card title=\"周六 19:30 · 海苔小馆 4 人位\">\n<button primary submit>保留预订</button>\n<button>改时间</button>\n<button ghost>加备注</button>\n<button danger>取消预订</button>\n<button url=\"https://example.com/menu\">看菜单</button>\n</card>"
+  ],
+  [
+    "zh gallery quick",
+    "<card title=\"周末去哪拍照？\">\n<choice name=\"spot\" label=\"挑一个\" options=\"植物园温室|老码头仓库|江边芦苇滩\" />\n</card>"
+  ],
+  [
+    "zh example stats",
+    "这周烘焙量一路上涨，埃塞俄比亚单品占了最大头。\n\n<card title=\"烘焙坊周报\" subtitle=\"批次记录 · 10月12日 – 10月18日\" badge=\"达标\" tone=\"success\">\n<stat label=\"烘焙产量\" value=\"318\" unit=\"kg\" note=\"比上周 +9.4%\" tone=\"good\" trend=\"245,262,278,291,318\" />\n<stat label=\"损耗率\" value=\"1.8%\" note=\"目标 ≤ 2.5%\" tone=\"good\" />\n<stat label=\"批发待发\" value=\"6\" unit=\"单\" note=\"今天发 2 单\" />\n\n<share title=\"生豆产地构成\" unit=\"kg\" total-label=\"合计\">\n  <part label=\"埃塞俄比亚 耶加雪菲\" value=\"132\" />\n  <part label=\"哥伦比亚 慧兰\" value=\"94\" />\n  <part label=\"危地马拉 安提瓜\" value=\"58\" />\n  <part label=\"瑞士水洗低因\" value=\"34\" />\n</share>\n</card>\n\n要不要我把下周的生豆补货单也拟好？"
+  ],
+  [
+    "zh example items",
+    "四个环节已经走完三个，还有一个国际包裹缺报关信息。\n\n<card title=\"书店订单 #4821\" subtitle=\"24 本 · 秋季书目预订\" badge=\"打包中\" tone=\"info\">\n<progress label=\"履约进度\" steps=\"拣货|核对|打包|发出\" current=\"3\" />\n<progress label=\"已贴面单\" value=\"19\" total=\"24\" />\n\n<item icon=\"doc\" title=\"国内标准件（18 个包裹）\" sub=\"快递 16:30 上门取件\" badge=\"就绪\" tone=\"success\" />\n<item icon=\"globe\" title=\"欧盟航空小包（4 个包裹）\" sub=\"报关发票已附上\" value=\"4.6 kg\" />\n<item icon=\"alert\" title=\"日本特快（2 个包裹）\" sub=\"画册缺 HS 编码\">\n  <button action=\"fix_customs\">补 HS 编码</button>\n</item>\n</card>"
+  ],
+  [
+    "zh example table",
+    "三套周末租赁镜头，按价格、重量和能不能取到对比如下。\n\n<card title=\"周末相机器材租赁\" subtitle=\"周五 18:00 – 周一 10:00 · 三天价\" badge=\"有货\" tone=\"info\">\n| 套装 | 租金 | 重量 | 状态 |\n| --- | ---: | ---: | --- |\n| 35mm f/1.4 定焦 | ¥320 | 524 g | <badge tone=\"success\">可取</badge> |\n| 24–70mm f/2.8 变焦 | ¥420 | 695 g | <badge tone=\"warning\">仅剩 1 套</badge> |\n| 70–200mm f/4 长焦 | ¥380 | 794 g | <badge tone=\"success\">可取</badge> |\n\n<columns weights=\"1 1\">\n<col>\n**扫街最合适**\n最轻，光圈最大，傍晚光线也够用。\n</col>\n<col>\n**最全能**\n人像和室内都能拍，不用换镜头。\n</col>\n</columns>\n\n<details>\n<summary>押金和损坏保障</summary>\n\n- 押金：**¥1500**（归还后解冻）\n- 可选意外损坏保障：**¥80/天**\n- 取件前 24 小时可免费取消\n</details>\n</card>"
+  ],
+  [
+    "zh example trend",
+    "14:10 天窗电机卡住后东区升温，手动接管后已经回到目标范围。\n\n<card title=\"植物温室 · 东区\" subtitle=\"24 小时传感器数据和故障记录\" badge=\"已恢复\" tone=\"success\">\n<trend title=\"东区温度\" unit=\"°C\" labels=\"08:00|10:00|12:00|14:00|16:00|18:00\" values=\"21.4|22.8|24.1|28.6|24.9|22.1\" />\n\n<bars title=\"湿度与目标的差值\" unit=\"%\" sort=\"desc\">\n  <part label=\"蕨类馆\" value=\"4\" sub=\"略潮\" />\n  <part label=\"兰花育苗区\" value=\"1\" />\n  <part label=\"东区\" value=\"-6\" sub=\"通风后偏干\" />\n</bars>\n\n<timeline title=\"故障记录\">\n  <event time=\"14:10\" title=\"天窗执行器卡住\" sub=\"20 分钟内升温 4.5 °C\" tone=\"danger\" />\n  <event time=\"14:28\" title=\"拉开遮阳网、开备用风机\" sub=\"远程手动接管\" tone=\"active\" />\n  <event time=\"15:05\" title=\"回到 21–25 °C 区间\" sub=\"自动排程恢复正常\" tone=\"success\" />\n</timeline>\n</card>"
+  ],
+  [
+    "zh example form",
+    "在下面选一个时段；课前准备清单随时可以勾。\n\n<card title=\"周末拉坯体验课\" subtitle=\"小工作室 · 每场最多 8 人\" badge=\"报名中\" tone=\"info\">\n<choice name=\"session\" label=\"上课时段\" options=\"周六 10:00|周六 14:30|周日 11:00\" default=\"周六 10:00\" required />\n<choice name=\"glaze\" label=\"想试的釉色\" options=\"青瓷|哑光白|铁斑|钴蓝\" default=\"青瓷|铁斑\" multiple />\n<date name=\"pickup\" label=\"烧好后哪天来取\" default=\"2026-12-26\" required />\n<toggle name=\"apron\" label=\"借一条工作室围裙\" checked />\n<input name=\"note\" label=\"经验或备注\" placeholder=\"比如：第一次上拉坯机\" />\n<button primary submit action=\"book\">确认报名</button>\n<button action=\"waitlist\">排候补</button>\n<button url=\"https://example.com/studio-guide\">常见问题</button>\n</card>\n\n这张是课前清单（没有按钮，改了就悄悄保存，不会锁住）：\n\n<card title=\"来之前\">\n<toggle name=\"nails\" label=\"把指甲剪短\" />\n<toggle name=\"clothes\" label=\"穿耐脏的袖子和包头鞋\" checked />\n<input name=\"idea\" label=\"想做什么\" placeholder=\"比如：茶杯或面碗\" />\n</card>"
+  ],
+  [
+    "zh example malformed",
+    "就算模型编了不存在的属性、忘了闭合标签、写了不合法的链接，解析器也会尽量画出来，并给出结构化的 `issues`。\n\n<card title=\"遥测草稿（写坏了）\" magic-glow=\"neon\" badge=\"部分\" tone=\"warning\">\n<stat label=\"吞吐量\" value=\"840 req/s\" sparkle=\"yes\" />\n<callout tone=\"info\" title=\"出错也能显示\">\n不认识的属性直接忽略，不合法的链接协议变成不可点的文字，没闭合的 `</card>` 在回复结尾自动补上。\n</callout>\n<button url=\"ftp://files.example.com/raw.csv\">下载 CSV</button>"
+  ]
+]

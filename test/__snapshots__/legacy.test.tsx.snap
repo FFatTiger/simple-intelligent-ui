@@ -1,0 +1,1020 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`0.1.2 en example form 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "actionName": "book",
+          "id": "act-1",
+          "kind": "button",
+          "label": "Confirm seat",
+          "submit": true,
+        },
+        {
+          "actionName": "waitlist",
+          "id": "act-2",
+          "kind": "button",
+          "label": "Join waitlist",
+        },
+      ],
+      "kind": "question",
+      "ssr": "Weekend Wheel-Throwing WorkshopRegistrationSmall studio · max 8 seatsSession time*Sat 10:00Sat 14:30Sun 11:00Glaze colors to tryMultiple allowedCeladon、Iron SpecklePreferred firing pickup date*Sat, Dec 26Borrow a studio apronExperience or notesConfirm seatJoin waitlistStudio FAQ",
+    },
+    {
+      "actions": [],
+      "kind": "live",
+      "ssr": "Before You ArriveTrim fingernails shortWear washable sleeves &amp; closed shoesPiece you want to make",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"Pick your preferred pottery session below, and feel free to tick items off the live prep checklist anytime."},{"type":"card","card":{"schema":"2.0","header":{"title":"Weekend Wheel-Throwing Workshop","subtitle":"Small studio · max 8 seats","badge":{"text":"Registration","tone":"active"}},"body":{"elements":[{"tag":"select_static","name":"session","label":"Session time","options":[{"text":"Sat 10:00","value":"Sat 10:00"},{"text":"Sat 14:30","value":"Sat 14:30"},{"text":"Sun 11:00","value":"Sun 11:00"}],"initial_option":"Sat 10:00","required":true},{"tag":"multi_select_static","name":"glaze","label":"Glaze colors to try","options":[{"text":"Celadon","value":"Celadon"},{"text":"Matte White","value":"Matte White"},{"text":"Iron Speckle","value":"Iron Speckle"},{"text":"Cobalt","value":"Cobalt"}],"initial_options":["Celadon","Iron Speckle"]},{"tag":"date_picker","name":"pickup","label":"Preferred firing pickup date","required":true,"initial_date":"2026-12-26"},{"tag":"checker","name":"apron","text":"Borrow a studio apron","checked":true},{"tag":"input","name":"note","label":"Experience or notes","placeholder":"e.g. first time on the wheel"},{"tag":"button","text":"Confirm seat","type":"primary_filled","form_action_type":"submit","behaviors":[{"type":"callback","value":{"action":"book"}}]},{"tag":"button","text":"Join waitlist","behaviors":[{"type":"callback","value":{"action":"waitlist"}}]},{"tag":"button","text":"Studio FAQ","behaviors":[{"type":"open_url","default_url":"https://example.com/studio-guide"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"ffc0bfdb93b8d7ca-803"},{"type":"text","text":"Here is a live checklist card (no buttons — edits save silently via \`onValuesChange\` without freezing):"},{"type":"card","card":{"schema":"2.0","header":{"title":"Before You Arrive"},"body":{"elements":[{"tag":"checker","name":"nails","text":"Trim fingernails short"},{"tag":"checker","name":"clothes","text":"Wear washable sleeves & closed shoes","checked":true},{"tag":"input","name":"idea","label":"Piece you want to make","placeholder":"e.g. tea mug or noodle bowl"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"bf2ba721a0479b31-269"}],"issues":[],"pending":false}",
+  "plain": "Pick your preferred pottery session below, and feel free to tick items off the live prep checklist anytime.
+
+Weekend Wheel-Throwing Workshop [Registration]
+Small studio · max 8 seats
+Session time：Sat 10:00 / Sat 14:30 / Sun 11:00
+Glaze colors to try：Celadon / Matte White / Iron Speckle / Cobalt
+Preferred firing pickup date：2026-12-26
+☑ Borrow a studio apron
+Experience or notes：______
+［Join waitlist］
+［Studio FAQ］
+
+Here is a live checklist card (no buttons — edits save silently via \`onValuesChange\` without freezing):
+
+Before You Arrive
+☐ Trim fingernails short
+☑ Wear washable sleeves & closed shoes
+Piece you want to make：______",
+}
+`;
+
+exports[`0.1.2 en example items 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "actionName": "fix_customs",
+          "id": "act-1",
+          "itemTitle": "Japan Express (2 parcels)",
+          "kind": "button",
+          "label": "Add HS code",
+        },
+      ],
+      "kind": "question",
+      "ssr": "Bookshop Order #4821Packing24 titles · Autumn catalog pre-ordersFulfillment Stages2 / 4PickedCheckedPackedShippedParcels Labeled19 / 24Domestic Standard (18 parcels)Courier pickup scheduled for 16:30ReadyEU Air Mail (4 parcels)Customs invoice attached4.6 kgJapan Express (2 parcels)Missing HS code on art monographAdd HS code",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"Three out of four fulfillment stages are complete; one international parcel still needs a customs note."},{"type":"card","card":{"schema":"2.0","header":{"title":"Bookshop Order #4821","subtitle":"24 titles · Autumn catalog pre-orders","badge":{"text":"Packing","tone":"active"}},"body":{"elements":[{"tag":"progress","label":"Fulfillment Stages","steps":[{"label":"Picked","status":"done"},{"label":"Checked","status":"done"},{"label":"Packed","status":"current"},{"label":"Shipped","status":"todo"}]},{"tag":"progress","label":"Parcels Labeled","current":19,"total":24},{"tag":"item","title":"Domestic Standard (18 parcels)","description":"Courier pickup scheduled for 16:30","icon":"doc","badge":{"text":"Ready","tone":"success"}},{"tag":"item","title":"EU Air Mail (4 parcels)","description":"Customs invoice attached","icon":"globe","value":"4.6 kg"},{"tag":"item","title":"Japan Express (2 parcels)","description":"Missing HS code on art monograph","icon":"alert","button":{"tag":"button","text":"Add HS code","behaviors":[{"type":"callback","value":{"action":"fix_customs"}}]}}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"efec99c69e5ca7b6-652"}],"issues":[],"pending":false}",
+  "plain": "Three out of four fulfillment stages are complete; one international parcel still needs a customs note.
+
+Bookshop Order #4821 [Packing]
+24 titles · Autumn catalog pre-orders
+Fulfillment Stages：Picked✓ → Checked✓ → Packed● → Shipped○
+Parcels Labeled：19 / 24
+- Domestic Standard (18 parcels)：Courier pickup scheduled for 16:30 [Ready]
+- EU Air Mail (4 parcels)：Customs invoice attached 4.6 kg
+- Japan Express (2 parcels)：Missing HS code on art monograph Add HS code",
+}
+`;
+
+exports[`0.1.2 en example malformed 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "Download CSV",
+        },
+      ],
+      "kind": "display",
+      "ssr": "Broken Telemetry DraftPartialThroughput840 req/sGraceful fallbackUnknown attributes are ignored, invalid link protocols become non-clickable text, and an unclosed \`&lt;/card&gt;\` auto-closes at the end of the reply.Download CSVInvalid link",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"Even when a model hallucinates unknown attributes, forgets a closing tag, or writes an invalid URL, the parser degrades gracefully and surfaces structured \`issues\`."},{"type":"card","card":{"schema":"2.0","header":{"title":"Broken Telemetry Draft","badge":{"text":"Partial","tone":"warning"}},"body":{"elements":[{"tag":"stat","label":"Throughput","value":"840 req/s","tone":"neutral"},{"tag":"callout","tone":"info","title":"Graceful fallback","content":"Unknown attributes are ignored, invalid link protocols become non-clickable text, and an unclosed \`</card>\` auto-closes at the end of the reply."},{"tag":"button","text":"Download CSV","invalid_url":"ftp://files.example.com/raw.csv"}]}},"issues":[{"severity":"warning","code":"unclosed_card","message":"卡片缺少结束标签 </card>，已补到回复结尾"},{"severity":"warning","code":"unknown_attr","message":"<card> 有不认识的属性：magic-glow，已忽略"},{"severity":"warning","code":"unknown_attr","message":"<stat> 有不认识的属性：sparkle，已忽略"},{"severity":"warning","code":"invalid_url","message":"按钮「Download CSV」的 url「ftp://files.example.com/raw.csv」不是 http(s)://，已显示成不能点的文字，不会提交"}],"streaming":false,"closed":false,"interactionBroken":false,"digest":"bbcc0a7ea7a37bd3-418"}],"issues":[{"severity":"warning","code":"unclosed_card","message":"卡片缺少结束标签 </card>，已补到回复结尾"},{"severity":"warning","code":"unknown_attr","message":"<card> 有不认识的属性：magic-glow，已忽略"},{"severity":"warning","code":"unknown_attr","message":"<stat> 有不认识的属性：sparkle，已忽略"},{"severity":"warning","code":"invalid_url","message":"按钮「Download CSV」的 url「ftp://files.example.com/raw.csv」不是 http(s)://，已显示成不能点的文字，不会提交"}],"pending":false}",
+  "plain": "Even when a model hallucinates unknown attributes, forgets a closing tag, or writes an invalid URL, the parser degrades gracefully and surfaces structured \`issues\`.
+
+Broken Telemetry Draft [Partial]
+Throughput：840 req/s
+Graceful fallback：Unknown attributes are ignored, invalid link protocols become non-clickable text, and an unclosed \`</card>\` auto-closes at the end of the reply.
+［Download CSV］",
+}
+`;
+
+exports[`0.1.2 en example stats 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Roastery Weekly SnapshotOn targetBatch log · Oct 12 – Oct 18Roasted Output318kg+9.4% vs last weekWaste Rate1.8%Target ≤ 2.5%Open Wholesale6orders2 shipping todayBean Origin Mix318 kgTotalEthiopia Yirgacheffe132 kg41%Colombia Huila94 kg30%Guatemala Antigua58 kg18%Decaf Swiss Water34 kg11%",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"Roasting volume climbed steadily this week, with Ethiopian single-origin leading the mix."},{"type":"card","card":{"schema":"2.0","header":{"title":"Roastery Weekly Snapshot","subtitle":"Batch log · Oct 12 – Oct 18","badge":{"text":"On target","tone":"success"}},"body":{"elements":[{"tag":"stat","label":"Roasted Output","value":"318","unit":"kg","note":"+9.4% vs last week","tone":"good","trend":[245,262,278,291,318]},{"tag":"stat","label":"Waste Rate","value":"1.8%","note":"Target ≤ 2.5%","tone":"good"},{"tag":"stat","label":"Open Wholesale","value":"6","unit":"orders","note":"2 shipping today","tone":"neutral"},{"tag":"share","title":"Bean Origin Mix","unit":"kg","total_label":"Total","items":[{"label":"Ethiopia Yirgacheffe","value":132,"raw_value":"132"},{"label":"Colombia Huila","value":94,"raw_value":"94"},{"label":"Guatemala Antigua","value":58,"raw_value":"58"},{"label":"Decaf Swiss Water","value":34,"raw_value":"34"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"1ff0463b1aad6106-658"},{"type":"text","text":"Want me to draft next week's green-bean restock order?"}],"issues":[],"pending":false}",
+  "plain": "Roasting volume climbed steadily this week, with Ethiopian single-origin leading the mix.
+
+Roastery Weekly Snapshot [On target]
+Batch log · Oct 12 – Oct 18
+Roasted Output：318 kg（+9.4% vs last week）
+Waste Rate：1.8%（Target ≤ 2.5%）
+Open Wholesale：6 orders（2 shipping today）
+Bean Origin Mix
+Ethiopia Yirgacheffe 132 kg（41%）
+Colombia Huila 94 kg（30%）
+Guatemala Antigua 58 kg（18%）
+Decaf Swiss Water 34 kg（11%）
+
+Want me to draft next week's green-bean restock order?",
+}
+`;
+
+exports[`0.1.2 en example table 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Weekend Camera Gear RentalIn stockFri 18:00 – Mon 10:00 · 3-day rateKitRateWeightStatus35mm f/1.4 Prime$48524 gReady24–70mm f/2.8 Zoom$64695 g1 left70–200mm f/4 Tele$58794 gReady**Best for street walks**
+Lightest kit with fastest aperture for evening light.**Best all-rounder**
+Covers portraits and interiors without lens swaps.Deposit &amp; damage waiver terms- Standard security hold: **$200** (released on return)
+- Optional accidental damage cover: **$12/day**
+- Free cancellation up to 24 hours before pickup",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"Here is how the three weekend lens rental kits compare on price, weight, and pickup availability."},{"type":"card","card":{"schema":"2.0","header":{"title":"Weekend Camera Gear Rental","subtitle":"Fri 18:00 – Mon 10:00 · 3-day rate","badge":{"text":"In stock","tone":"active"}},"body":{"elements":[{"tag":"table","columns":[{"name":"c0","display_name":"Kit"},{"name":"c1","display_name":"Rate","align":"right"},{"name":"c2","display_name":"Weight","align":"right"},{"name":"c3","display_name":"Status"}],"rows":[{"c0":"35mm f/1.4 Prime","c1":"$48","c2":"524 g","c3":{"tag":"badge","text":"Ready","tone":"success"}},{"c0":"24–70mm f/2.8 Zoom","c1":"$64","c2":"695 g","c3":{"tag":"badge","text":"1 left","tone":"warning"}},{"c0":"70–200mm f/4 Tele","c1":"$58","c2":"794 g","c3":{"tag":"badge","text":"Ready","tone":"success"}}]},{"tag":"column_set","columns":[{"weight":1,"elements":[{"tag":"markdown","content":"**Best for street walks**\\nLightest kit with fastest aperture for evening light."}]},{"weight":1,"elements":[{"tag":"markdown","content":"**Best all-rounder**\\nCovers portraits and interiors without lens swaps."}]}]},{"tag":"collapsible_panel","header":{"title":"Deposit & damage waiver terms"},"expanded":false,"elements":[{"tag":"markdown","content":"- Standard security hold: **$200** (released on return)\\n- Optional accidental damage cover: **$12/day**\\n- Free cancellation up to 24 hours before pickup"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"ea4b3aedd38e3e90-847"}],"issues":[],"pending":false}",
+  "plain": "Here is how the three weekend lens rental kits compare on price, weight, and pickup availability.
+
+Weekend Camera Gear Rental [In stock]
+Fri 18:00 – Mon 10:00 · 3-day rate
+Kit | Rate | Weight | Status
+35mm f/1.4 Prime | $48 | 524 g | [Ready]
+24–70mm f/2.8 Zoom | $64 | 695 g | [1 left]
+70–200mm f/4 Tele | $58 | 794 g | [Ready]
+**Best for street walks**
+Lightest kit with fastest aperture for evening light.
+**Best all-rounder**
+Covers portraits and interiors without lens swaps.
+Deposit & damage waiver terms
+- Standard security hold: **$200** (released on return)
+- Optional accidental damage cover: **$12/day**
+- Free cancellation up to 24 hours before pickup",
+}
+`;
+
+exports[`0.1.2 en example trend 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Botanical Greenhouse — East BayRecovered24-hour sensor telemetry &amp; incident logBay Temperature30 °C30 °C252008:0012:0016:0018:0008:00：21.4°C10:00：22.8°C12:00：24.1°C14:00：28.6°C16:00：24.9°C18:00：22.1°CHumidity Delta vs TargetFern House4%Slightly humidOrchid Nursery1%East Bay-6%Drying after vent spikeIncident Log14:10Roof vent actuator stalledTemperature rose +4.5 °C over 20 minutes14:28Opened shade cloth &amp; backup fanTriggered by remote override15:05Back inside 21–25 °C bandAuto schedule resumed normally",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"The east bay warmed up after the vent motor jammed at 14:10, then returned to target once the manual override kicked in."},{"type":"card","card":{"schema":"2.0","header":{"title":"Botanical Greenhouse — East Bay","subtitle":"24-hour sensor telemetry & incident log","badge":{"text":"Recovered","tone":"success"}},"body":{"elements":[{"tag":"trend","title":"Bay Temperature","unit":"°C","style":"line","series":[{"points":[{"label":"08:00","value":21.4,"raw_value":"21.4"},{"label":"10:00","value":22.8,"raw_value":"22.8"},{"label":"12:00","value":24.1,"raw_value":"24.1"},{"label":"14:00","value":28.6,"raw_value":"28.6"},{"label":"16:00","value":24.9,"raw_value":"24.9"},{"label":"18:00","value":22.1,"raw_value":"22.1"}]}]},{"tag":"bars","title":"Humidity Delta vs Target","unit":"%","sort":"desc","items":[{"label":"Fern House","value":4,"raw_value":"4","note":"Slightly humid"},{"label":"Orchid Nursery","value":1,"raw_value":"1"},{"label":"East Bay","value":-6,"raw_value":"-6","note":"Drying after vent spike"}]},{"tag":"timeline","title":"Incident Log","events":[{"time":"14:10","title":"Roof vent actuator stalled","note":"Temperature rose +4.5 °C over 20 minutes","tone":"danger"},{"time":"14:28","title":"Opened shade cloth & backup fan","note":"Triggered by remote override","tone":"active"},{"time":"15:05","title":"Back inside 21–25 °C band","note":"Auto schedule resumed normally","tone":"success"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"23c28241278a6915-901"}],"issues":[],"pending":false}",
+  "plain": "The east bay warmed up after the vent motor jammed at 14:10, then returned to target once the manual override kicked in.
+
+Botanical Greenhouse — East Bay [Recovered]
+24-hour sensor telemetry & incident log
+Bay Temperature
+08:00 21.4°C、10:00 22.8°C、12:00 24.1°C、14:00 28.6°C、16:00 24.9°C、18:00 22.1°C
+Humidity Delta vs Target
+Fern House 4%（Slightly humid）
+Orchid Nursery 1%
+East Bay -6%（Drying after vent spike）
+Incident Log
+14:10 Roof vent actuator stalled：Temperature rose +4.5 °C over 20 minutes
+14:28 Opened shade cloth & backup fan：Triggered by remote override
+15:05 Back inside 21–25 °C band：Auto schedule resumed normally",
+}
+`;
+
+exports[`0.1.2 en gallery bars 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Book club votesThe Long Way Home14 votesSalt and Stars9 votes2 abstainedPaper Lanterns6 votes",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Book club votes"},"body":{"elements":[{"tag":"bars","unit":"votes","sort":"desc","items":[{"label":"The Long Way Home","value":14,"raw_value":"14"},{"label":"Salt and Stars","value":9,"raw_value":"9","note":"2 abstained"},{"label":"Paper Lanterns","value":6,"raw_value":"6"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"9608e9d9f3cbd281-232"}],"issues":[],"pending":false}",
+  "plain": "Book club votes
+The Long Way Home 14 votes
+Salt and Stars 9 votes（2 abstained）
+Paper Lanterns 6 votes",
+}
+`;
+
+exports[`0.1.2 en gallery buttons 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "Keep booking",
+          "submit": true,
+        },
+        {
+          "id": "act-2",
+          "kind": "button",
+          "label": "Change time",
+        },
+        {
+          "id": "act-3",
+          "kind": "button",
+          "label": "Add a note",
+        },
+        {
+          "id": "act-4",
+          "kind": "button",
+          "label": "Cancel booking",
+        },
+      ],
+      "kind": "question",
+      "ssr": "Your table at Nori, Sat 19:30Keep bookingChange timeAdd a noteCancel bookingSee menu",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Your table at Nori, Sat 19:30"},"body":{"elements":[{"tag":"button","text":"Keep booking","type":"primary_filled","form_action_type":"submit"},{"tag":"button","text":"Change time"},{"tag":"button","text":"Add a note","type":"text"},{"tag":"button","text":"Cancel booking","type":"danger"},{"tag":"button","text":"See menu","behaviors":[{"type":"open_url","default_url":"https://example.com/menu"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"e428cb314d950977-256"}],"issues":[],"pending":false}",
+  "plain": "Your table at Nori, Sat 19:30
+［Change time］
+［Add a note］
+［Cancel booking］
+［See menu］",
+}
+`;
+
+exports[`0.1.2 en gallery callout 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Before you repaintLead paint possibleThe house is from 1962. Test a chip before sanding.Primer dries in 4 hours at 20 °C.",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Before you repaint"},"body":{"elements":[{"tag":"callout","tone":"warning","title":"Lead paint possible","content":"The house is from 1962. Test a chip before sanding."},{"tag":"callout","tone":"info","content":"Primer dries in 4 hours at 20 °C."}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"e2155979ccfca4b2-222"}],"issues":[],"pending":false}",
+  "plain": "Before you repaint
+Lead paint possible：The house is from 1962. Test a chip before sanding.
+Primer dries in 4 hours at 20 °C.",
+}
+`;
+
+exports[`0.1.2 en gallery choice 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "Place order",
+          "submit": true,
+        },
+      ],
+      "kind": "question",
+      "ssr": "Dinner orderMain*RamenBibimbapPad thaiExtrasMultiple allowedChooseAllergiesNonePeanutsWrite your ownPlace order",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Dinner order"},"body":{"elements":[{"tag":"select_static","name":"main","label":"Main","options":[{"text":"Ramen","value":"Ramen"},{"text":"Bibimbap","value":"Bibimbap"},{"text":"Pad thai","value":"Pad thai"}],"initial_option":"Ramen","required":true},{"tag":"multi_select_static","name":"extras","label":"Extras","options":[{"text":"Egg","value":"Egg"},{"text":"Kimchi","value":"Kimchi"},{"text":"Extra noodles","value":"Extra noodles"},{"text":"Spicy oil","value":"Spicy oil"}]},{"tag":"select_static","name":"note","label":"Allergies","options":[{"text":"None","value":"None"},{"text":"Peanuts","value":"Peanuts"}],"placeholder":"Something else","allow_custom":true,"custom_placeholder":"Something else"},{"tag":"button","text":"Place order","type":"primary_filled","form_action_type":"submit"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"59ac267b42340b5e-374"}],"issues":[],"pending":false}",
+  "plain": "Dinner order
+Main：Ramen / Bibimbap / Pad thai
+Extras：Egg / Kimchi / Extra noodles / Spicy oil
+Allergies：None / Peanuts",
+}
+`;
+
+exports[`0.1.2 en gallery columns 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Two laptops**Light 13&quot;**
+1.1 kg · 18 h battery**Pro 14&quot;**
+1.6 kg · better screenFull spec comparison- RAM: 16 GB vs 32 GB
+- Ports: 2 vs 4",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Two laptops"},"body":{"elements":[{"tag":"column_set","columns":[{"weight":1,"elements":[{"tag":"markdown","content":"**Light 13\\"**\\n1.1 kg · 18 h battery"}]},{"weight":1,"elements":[{"tag":"markdown","content":"**Pro 14\\"**\\n1.6 kg · better screen"}]}]},{"tag":"collapsible_panel","header":{"title":"Full spec comparison"},"expanded":false,"elements":[{"tag":"markdown","content":"- RAM: 16 GB vs 32 GB\\n- Ports: 2 vs 4"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"4bd4bca59bc9dc84-266"}],"issues":[],"pending":false}",
+  "plain": "Two laptops
+**Light 13"**
+1.1 kg · 18 h battery
+**Pro 14"**
+1.6 kg · better screen
+Full spec comparison
+- RAM: 16 GB vs 32 GB
+- Ports: 2 vs 4",
+}
+`;
+
+exports[`0.1.2 en gallery fields 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "Send request",
+          "submit": true,
+        },
+      ],
+      "kind": "question",
+      "ssr": "Dog walking requestDog&#x27;s name*Walks per week−＋Start onMon, Dec 21Preferred timeSend me a photo after each walkSend request",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Dog walking request"},"body":{"elements":[{"tag":"input","name":"dog","label":"Dog's name","placeholder":"e.g. Biscuit","required":true},{"tag":"input","name":"walks","label":"Walks per week","default_value":3,"min":1,"max":14,"input_type":"number"},{"tag":"date_picker","name":"start","label":"Start on","initial_date":"2026-12-21"},{"tag":"picker_time","name":"at","label":"Preferred time","initial_time":"07:30"},{"tag":"checker","name":"photos","text":"Send me a photo after each walk","checked":true},{"tag":"button","text":"Send request","type":"primary_filled","form_action_type":"submit"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"8b80b7b29223483d-443"}],"issues":[],"pending":false}",
+  "plain": "Dog walking request
+Dog's name：______
+Walks per week：3
+Start on：2026-12-21
+Preferred time：07:30
+☑ Send me a photo after each walk",
+}
+`;
+
+exports[`0.1.2 en gallery item 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "actionName": "sunday",
+          "id": "act-1",
+          "itemTitle": "Museum tickets",
+          "kind": "button",
+          "label": "Try Sunday",
+        },
+      ],
+      "kind": "question",
+      "ssr": "Trip bookingsTrain to LisbonFri 08:12 · Seat 42AConfirmedAlfama guesthouse2 nights€186Museum ticketsSold out for SaturdayTry Sunday",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Trip bookings"},"body":{"elements":[{"tag":"item","title":"Train to Lisbon","description":"Fri 08:12 · Seat 42A","icon":"cal","badge":{"text":"Confirmed","tone":"success"}},{"tag":"item","title":"Alfama guesthouse","description":"2 nights","icon":"key","value":"€186"},{"tag":"item","title":"Museum tickets","description":"Sold out for Saturday","icon":"alert","button":{"tag":"button","text":"Try Sunday","behaviors":[{"type":"callback","value":{"action":"sunday"}}]}}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"097631989e1d39c9-339"}],"issues":[],"pending":false}",
+  "plain": "Trip bookings
+- Train to Lisbon：Fri 08:12 · Seat 42A [Confirmed]
+- Alfama guesthouse：2 nights €186
+- Museum tickets：Sold out for Saturday Try Sunday",
+}
+`;
+
+exports[`0.1.2 en gallery progress 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Moving housePlan1 / 4PackLoadDriveUnpackBoxes packed31 / 40",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Moving house"},"body":{"elements":[{"tag":"progress","label":"Plan","steps":[{"label":"Pack","status":"done"},{"label":"Load","status":"current"},{"label":"Drive","status":"todo"},{"label":"Unpack","status":"todo"}]},{"tag":"progress","label":"Boxes packed","current":31,"total":40}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"14ece4c9eda43783-160"}],"issues":[],"pending":false}",
+  "plain": "Moving house
+Plan：Pack✓ → Load● → Drive○ → Unpack○
+Boxes packed：31 / 40",
+}
+`;
+
+exports[`0.1.2 en gallery quick 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "fieldName": "spot",
+          "id": "act-1",
+          "kind": "choice",
+          "label": "Botanic garden",
+          "optionValue": "Botanic garden",
+        },
+        {
+          "fieldName": "spot",
+          "id": "act-2",
+          "kind": "choice",
+          "label": "Old harbour",
+          "optionValue": "Old harbour",
+        },
+        {
+          "fieldName": "spot",
+          "id": "act-3",
+          "kind": "choice",
+          "label": "River reeds",
+          "optionValue": "River reeds",
+        },
+      ],
+      "kind": "quick_choice",
+      "ssr": "Where should we shoot this weekend?Pick oneBotanic gardenOld harbourRiver reeds",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Where should we shoot this weekend?"},"body":{"elements":[{"tag":"select_static","name":"spot","label":"Pick one","options":[{"text":"Botanic garden","value":"Botanic garden"},{"text":"Old harbour","value":"Old harbour"},{"text":"River reeds","value":"River reeds"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"4c7cfdc78405c466-147"}],"issues":[],"pending":false}",
+  "plain": "Where should we shoot this weekend?
+Pick one：Botanic garden / Old harbour / River reeds",
+}
+`;
+
+exports[`0.1.2 en gallery share 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Where the weekend went13 hTotalHiking6 h46%Cooking3 h23%Reading2.5 h19%Errands1.5 h12%Photos71%182 GBApps25%64 GBFree4%10 GB",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Where the weekend went"},"body":{"elements":[{"tag":"share","unit":"h","total_label":"Total","items":[{"label":"Hiking","value":6,"raw_value":"6"},{"label":"Cooking","value":3,"raw_value":"3"},{"label":"Reading","value":2.5,"raw_value":"2.5"},{"label":"Errands","value":1.5,"raw_value":"1.5"}]},{"tag":"share","unit":"GB","style":"bar","items":[{"label":"Photos","value":182,"raw_value":"182"},{"label":"Apps","value":64,"raw_value":"64"},{"label":"Free","value":10,"raw_value":"10"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"e342da61682664f9-389"}],"issues":[],"pending":false}",
+  "plain": "Where the weekend went
+Hiking 6 h（46%）
+Cooking 3 h（23%）
+Reading 2.5 h（19%）
+Errands 1.5 h（12%）
+Photos 182 GB（71%）
+Apps 64 GB（25%）
+Free 10 GB（4%）",
+}
+`;
+
+exports[`0.1.2 en gallery stat 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Coffee cart · todayCups sold214+12% vs MondayAvg. wait3.4minPeak 7 minOat milk left2cartonsRestock",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Coffee cart · today"},"body":{"elements":[{"tag":"stat","label":"Cups sold","value":"214","note":"+12% vs Monday","tone":"good","trend":[160,171,188,190,214]},{"tag":"stat","label":"Avg. wait","value":"3.4","unit":"min","note":"Peak 7 min","tone":"neutral"},{"tag":"stat","label":"Oat milk left","value":"2","unit":"cartons","note":"Restock","tone":"bad"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"a16e49f18c8a90e1-293"}],"issues":[],"pending":false}",
+  "plain": "Coffee cart · today
+Cups sold：214（+12% vs Monday）
+Avg. wait：3.4 min（Peak 7 min）
+Oat milk left：2 cartons（Restock）",
+}
+`;
+
+exports[`0.1.2 en gallery table 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Plant wateringPlantEveryLastStatusMonstera7 daysMonOKFiddle fig10 days12 days agoOverduePothos5 daysWedTomorrow",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Plant watering"},"body":{"elements":[{"tag":"table","columns":[{"name":"c0","display_name":"Plant"},{"name":"c1","display_name":"Every","align":"right"},{"name":"c2","display_name":"Last"},{"name":"c3","display_name":"Status"}],"rows":[{"c0":"Monstera","c1":"7 days","c2":"Mon","c3":{"tag":"badge","text":"OK","tone":"success"}},{"c0":"Fiddle fig","c1":"10 days","c2":"12 days ago","c3":{"tag":"badge","text":"Overdue","tone":"danger"}},{"c0":"Pothos","c1":"5 days","c2":"Wed","c3":{"tag":"badge","text":"Tomorrow","tone":"warning"}}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"ac737b5778b750f6-306"}],"issues":[],"pending":false}",
+  "plain": "Plant watering
+Plant | Every | Last | Status
+Monstera | 7 days | Mon | [OK]
+Fiddle fig | 10 days | 12 days ago | [Overdue]
+Pothos | 5 days | Wed | [Tomorrow]",
+}
+`;
+
+exports[`0.1.2 en gallery timeline 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Parcel #A-2291Mon 09:40Picked upTue 22:15Customs holdInvoice requestedWed 11:02Released, out for delivery",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Parcel #A-2291"},"body":{"elements":[{"tag":"timeline","events":[{"time":"Mon 09:40","title":"Picked up","tone":"success"},{"time":"Tue 22:15","title":"Customs hold","note":"Invoice requested","tone":"danger"},{"time":"Wed 11:02","title":"Released, out for delivery","tone":"active"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"fd0ba232d0e074a0-288"}],"issues":[],"pending":false}",
+  "plain": "Parcel #A-2291
+Mon 09:40 Picked up
+Tue 22:15 Customs hold：Invoice requested
+Wed 11:02 Released, out for delivery",
+}
+`;
+
+exports[`0.1.2 en gallery trend 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "Bakery footfall200 visitors200 visitors12550MonWedFriSatMon：86 visitorsTue：74 visitorsWed：92 visitorsThu：101 visitorsFri：133 visitorsSat：168 visitors150 loaves150 loaves750Wk 1Wk 2Wk 3SourdoughRyeTrend chart (loaves)SourdoughRyeWk 1120 loaves60 loavesWk 2135 loaves58 loavesWk 3150 loaves71 loaves",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"Bakery footfall"},"body":{"elements":[{"tag":"trend","unit":"visitors","style":"line","series":[{"points":[{"label":"Mon","value":86,"raw_value":"86"},{"label":"Tue","value":74,"raw_value":"74"},{"label":"Wed","value":92,"raw_value":"92"},{"label":"Thu","value":101,"raw_value":"101"},{"label":"Fri","value":133,"raw_value":"133"},{"label":"Sat","value":168,"raw_value":"168"}]}]},{"tag":"trend","unit":"loaves","style":"bar","series":[{"label":"Sourdough","points":[{"label":"Wk 1","value":120,"raw_value":"120"},{"label":"Wk 2","value":135,"raw_value":"135"},{"label":"Wk 3","value":150,"raw_value":"150"}]},{"label":"Rye","points":[{"label":"Wk 1","value":60,"raw_value":"60"},{"label":"Wk 2","value":58,"raw_value":"58"},{"label":"Wk 3","value":71,"raw_value":"71"}]}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"44602713248b881d-289"}],"issues":[],"pending":false}",
+  "plain": "Bakery footfall
+Mon 86 visitors、Tue 74 visitors、Wed 92 visitors、Thu 101 visitors、Fri 133 visitors、Sat 168 visitors
+Sourdough：Wk 1 120 loaves、Wk 2 135 loaves、Wk 3 150 loaves
+Rye：Wk 1 60 loaves、Wk 2 58 loaves、Wk 3 71 loaves",
+}
+`;
+
+exports[`0.1.2 zh example form 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "actionName": "book",
+          "id": "act-1",
+          "kind": "button",
+          "label": "确认报名",
+          "submit": true,
+        },
+        {
+          "actionName": "waitlist",
+          "id": "act-2",
+          "kind": "button",
+          "label": "排候补",
+        },
+      ],
+      "kind": "question",
+      "ssr": "周末拉坯体验课报名中小工作室 · 每场最多 8 人上课时段*周六 10:00周六 14:30周日 11:00想试的釉色Multiple allowed青瓷哑光白铁斑钴蓝烧好后哪天来取*Sat, Dec 26借一条工作室围裙经验或备注确认报名排候补常见问题",
+    },
+    {
+      "actions": [],
+      "kind": "live",
+      "ssr": "来之前把指甲剪短穿耐脏的袖子和包头鞋想做什么",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"在下面选一个时段；课前准备清单随时可以勾。"},{"type":"card","card":{"schema":"2.0","header":{"title":"周末拉坯体验课","subtitle":"小工作室 · 每场最多 8 人","badge":{"text":"报名中","tone":"active"}},"body":{"elements":[{"tag":"select_static","name":"session","label":"上课时段","options":[{"text":"周六 10:00","value":"周六 10:00"},{"text":"周六 14:30","value":"周六 14:30"},{"text":"周日 11:00","value":"周日 11:00"}],"initial_option":"周六 10:00","required":true},{"tag":"multi_select_static","name":"glaze","label":"想试的釉色","options":[{"text":"青瓷","value":"青瓷"},{"text":"哑光白","value":"哑光白"},{"text":"铁斑","value":"铁斑"},{"text":"钴蓝","value":"钴蓝"}],"initial_options":["青瓷","铁斑"]},{"tag":"date_picker","name":"pickup","label":"烧好后哪天来取","required":true,"initial_date":"2026-12-26"},{"tag":"checker","name":"apron","text":"借一条工作室围裙","checked":true},{"tag":"input","name":"note","label":"经验或备注","placeholder":"比如：第一次上拉坯机"},{"tag":"button","text":"确认报名","type":"primary_filled","form_action_type":"submit","behaviors":[{"type":"callback","value":{"action":"book"}}]},{"tag":"button","text":"排候补","behaviors":[{"type":"callback","value":{"action":"waitlist"}}]},{"tag":"button","text":"常见问题","behaviors":[{"type":"open_url","default_url":"https://example.com/studio-guide"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"2b933c104a93a9b0-601"},{"type":"text","text":"这张是课前清单（没有按钮，改了就悄悄保存，不会锁住）："},{"type":"card","card":{"schema":"2.0","header":{"title":"来之前"},"body":{"elements":[{"tag":"checker","name":"nails","text":"把指甲剪短"},{"tag":"checker","name":"clothes","text":"穿耐脏的袖子和包头鞋","checked":true},{"tag":"input","name":"idea","label":"想做什么","placeholder":"比如：茶杯或面碗"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"8446a81c64a99d4b-175"}],"issues":[],"pending":false}",
+  "plain": "在下面选一个时段；课前准备清单随时可以勾。
+
+周末拉坯体验课 [报名中]
+小工作室 · 每场最多 8 人
+上课时段：周六 10:00 / 周六 14:30 / 周日 11:00
+想试的釉色：青瓷 / 哑光白 / 铁斑 / 钴蓝
+烧好后哪天来取：2026-12-26
+☑ 借一条工作室围裙
+经验或备注：______
+［排候补］
+［常见问题］
+
+这张是课前清单（没有按钮，改了就悄悄保存，不会锁住）：
+
+来之前
+☐ 把指甲剪短
+☑ 穿耐脏的袖子和包头鞋
+想做什么：______",
+}
+`;
+
+exports[`0.1.2 zh example items 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "actionName": "fix_customs",
+          "id": "act-1",
+          "itemTitle": "日本特快（2 个包裹）",
+          "kind": "button",
+          "label": "补 HS 编码",
+        },
+      ],
+      "kind": "question",
+      "ssr": "书店订单 #4821打包中24 本 · 秋季书目预订履约进度2 / 4拣货核对打包发出已贴面单19 / 24国内标准件（18 个包裹）快递 16:30 上门取件就绪欧盟航空小包（4 个包裹）报关发票已附上4.6 kg日本特快（2 个包裹）画册缺 HS 编码补 HS 编码",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"四个环节已经走完三个，还有一个国际包裹缺报关信息。"},{"type":"card","card":{"schema":"2.0","header":{"title":"书店订单 #4821","subtitle":"24 本 · 秋季书目预订","badge":{"text":"打包中","tone":"active"}},"body":{"elements":[{"tag":"progress","label":"履约进度","steps":[{"label":"拣货","status":"done"},{"label":"核对","status":"done"},{"label":"打包","status":"current"},{"label":"发出","status":"todo"}]},{"tag":"progress","label":"已贴面单","current":19,"total":24},{"tag":"item","title":"国内标准件（18 个包裹）","description":"快递 16:30 上门取件","icon":"doc","badge":{"text":"就绪","tone":"success"}},{"tag":"item","title":"欧盟航空小包（4 个包裹）","description":"报关发票已附上","icon":"globe","value":"4.6 kg"},{"tag":"item","title":"日本特快（2 个包裹）","description":"画册缺 HS 编码","icon":"alert","button":{"tag":"button","text":"补 HS 编码","behaviors":[{"type":"callback","value":{"action":"fix_customs"}}]}}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"4aee663b695b9ce0-462"}],"issues":[],"pending":false}",
+  "plain": "四个环节已经走完三个，还有一个国际包裹缺报关信息。
+
+书店订单 #4821 [打包中]
+24 本 · 秋季书目预订
+履约进度：拣货✓ → 核对✓ → 打包● → 发出○
+已贴面单：19 / 24
+- 国内标准件（18 个包裹）：快递 16:30 上门取件 [就绪]
+- 欧盟航空小包（4 个包裹）：报关发票已附上 4.6 kg
+- 日本特快（2 个包裹）：画册缺 HS 编码 补 HS 编码",
+}
+`;
+
+exports[`0.1.2 zh example malformed 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "下载 CSV",
+        },
+      ],
+      "kind": "display",
+      "ssr": "遥测草稿（写坏了）部分吞吐量840 req/s出错也能显示不认识的属性直接忽略，不合法的链接协议变成不可点的文字，没闭合的 \`&lt;/card&gt;\` 在回复结尾自动补上。下载 CSVInvalid link",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"就算模型编了不存在的属性、忘了闭合标签、写了不合法的链接，解析器也会尽量画出来，并给出结构化的 \`issues\`。"},{"type":"card","card":{"schema":"2.0","header":{"title":"遥测草稿（写坏了）","badge":{"text":"部分","tone":"warning"}},"body":{"elements":[{"tag":"stat","label":"吞吐量","value":"840 req/s","tone":"neutral"},{"tag":"callout","tone":"info","title":"出错也能显示","content":"不认识的属性直接忽略，不合法的链接协议变成不可点的文字，没闭合的 \`</card>\` 在回复结尾自动补上。"},{"tag":"button","text":"下载 CSV","invalid_url":"ftp://files.example.com/raw.csv"}]}},"issues":[{"severity":"warning","code":"unclosed_card","message":"卡片缺少结束标签 </card>，已补到回复结尾"},{"severity":"warning","code":"unknown_attr","message":"<card> 有不认识的属性：magic-glow，已忽略"},{"severity":"warning","code":"unknown_attr","message":"<stat> 有不认识的属性：sparkle，已忽略"},{"severity":"warning","code":"invalid_url","message":"按钮「下载 CSV」的 url「ftp://files.example.com/raw.csv」不是 http(s)://，已显示成不能点的文字，不会提交"}],"streaming":false,"closed":false,"interactionBroken":false,"digest":"363b0f39a3f4f6f1-285"}],"issues":[{"severity":"warning","code":"unclosed_card","message":"卡片缺少结束标签 </card>，已补到回复结尾"},{"severity":"warning","code":"unknown_attr","message":"<card> 有不认识的属性：magic-glow，已忽略"},{"severity":"warning","code":"unknown_attr","message":"<stat> 有不认识的属性：sparkle，已忽略"},{"severity":"warning","code":"invalid_url","message":"按钮「下载 CSV」的 url「ftp://files.example.com/raw.csv」不是 http(s)://，已显示成不能点的文字，不会提交"}],"pending":false}",
+  "plain": "就算模型编了不存在的属性、忘了闭合标签、写了不合法的链接，解析器也会尽量画出来，并给出结构化的 \`issues\`。
+
+遥测草稿（写坏了） [部分]
+吞吐量：840 req/s
+出错也能显示：不认识的属性直接忽略，不合法的链接协议变成不可点的文字，没闭合的 \`</card>\` 在回复结尾自动补上。
+［下载 CSV］",
+}
+`;
+
+exports[`0.1.2 zh example stats 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "烘焙坊周报达标批次记录 · 10月12日 – 10月18日烘焙产量318kg比上周 +9.4%损耗率1.8%目标 ≤ 2.5%批发待发6单今天发 2 单生豆产地构成318 kg合计埃塞俄比亚 耶加雪菲132 kg41%哥伦比亚 慧兰94 kg30%危地马拉 安提瓜58 kg18%瑞士水洗低因34 kg11%",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"这周烘焙量一路上涨，埃塞俄比亚单品占了最大头。"},{"type":"card","card":{"schema":"2.0","header":{"title":"烘焙坊周报","subtitle":"批次记录 · 10月12日 – 10月18日","badge":{"text":"达标","tone":"success"}},"body":{"elements":[{"tag":"stat","label":"烘焙产量","value":"318","unit":"kg","note":"比上周 +9.4%","tone":"good","trend":[245,262,278,291,318]},{"tag":"stat","label":"损耗率","value":"1.8%","note":"目标 ≤ 2.5%","tone":"good"},{"tag":"stat","label":"批发待发","value":"6","unit":"单","note":"今天发 2 单","tone":"neutral"},{"tag":"share","title":"生豆产地构成","unit":"kg","total_label":"合计","items":[{"label":"埃塞俄比亚 耶加雪菲","value":132,"raw_value":"132"},{"label":"哥伦比亚 慧兰","value":94,"raw_value":"94"},{"label":"危地马拉 安提瓜","value":58,"raw_value":"58"},{"label":"瑞士水洗低因","value":34,"raw_value":"34"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"b6324570e4564a3a-524"},{"type":"text","text":"要不要我把下周的生豆补货单也拟好？"}],"issues":[],"pending":false}",
+  "plain": "这周烘焙量一路上涨，埃塞俄比亚单品占了最大头。
+
+烘焙坊周报 [达标]
+批次记录 · 10月12日 – 10月18日
+烘焙产量：318 kg（比上周 +9.4%）
+损耗率：1.8%（目标 ≤ 2.5%）
+批发待发：6 单（今天发 2 单）
+生豆产地构成
+埃塞俄比亚 耶加雪菲 132 kg（41%）
+哥伦比亚 慧兰 94 kg（30%）
+危地马拉 安提瓜 58 kg（18%）
+瑞士水洗低因 34 kg（11%）
+
+要不要我把下周的生豆补货单也拟好？",
+}
+`;
+
+exports[`0.1.2 zh example table 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "周末相机器材租赁有货周五 18:00 – 周一 10:00 · 三天价套装租金重量状态35mm f/1.4 定焦¥320524 g可取24–70mm f/2.8 变焦¥420695 g仅剩 1 套70–200mm f/4 长焦¥380794 g可取**扫街最合适**
+最轻，光圈最大，傍晚光线也够用。**最全能**
+人像和室内都能拍，不用换镜头。押金和损坏保障- 押金：**¥1500**（归还后解冻）
+- 可选意外损坏保障：**¥80/天**
+- 取件前 24 小时可免费取消",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"三套周末租赁镜头，按价格、重量和能不能取到对比如下。"},{"type":"card","card":{"schema":"2.0","header":{"title":"周末相机器材租赁","subtitle":"周五 18:00 – 周一 10:00 · 三天价","badge":{"text":"有货","tone":"active"}},"body":{"elements":[{"tag":"table","columns":[{"name":"c0","display_name":"套装"},{"name":"c1","display_name":"租金","align":"right"},{"name":"c2","display_name":"重量","align":"right"},{"name":"c3","display_name":"状态"}],"rows":[{"c0":"35mm f/1.4 定焦","c1":"¥320","c2":"524 g","c3":{"tag":"badge","text":"可取","tone":"success"}},{"c0":"24–70mm f/2.8 变焦","c1":"¥420","c2":"695 g","c3":{"tag":"badge","text":"仅剩 1 套","tone":"warning"}},{"c0":"70–200mm f/4 长焦","c1":"¥380","c2":"794 g","c3":{"tag":"badge","text":"可取","tone":"success"}}]},{"tag":"column_set","columns":[{"weight":1,"elements":[{"tag":"markdown","content":"**扫街最合适**\\n最轻，光圈最大，傍晚光线也够用。"}]},{"weight":1,"elements":[{"tag":"markdown","content":"**最全能**\\n人像和室内都能拍，不用换镜头。"}]}]},{"tag":"collapsible_panel","header":{"title":"押金和损坏保障"},"expanded":false,"elements":[{"tag":"markdown","content":"- 押金：**¥1500**（归还后解冻）\\n- 可选意外损坏保障：**¥80/天**\\n- 取件前 24 小时可免费取消"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"f1ba700207c1e9b4-577"}],"issues":[],"pending":false}",
+  "plain": "三套周末租赁镜头，按价格、重量和能不能取到对比如下。
+
+周末相机器材租赁 [有货]
+周五 18:00 – 周一 10:00 · 三天价
+套装 | 租金 | 重量 | 状态
+35mm f/1.4 定焦 | ¥320 | 524 g | [可取]
+24–70mm f/2.8 变焦 | ¥420 | 695 g | [仅剩 1 套]
+70–200mm f/4 长焦 | ¥380 | 794 g | [可取]
+**扫街最合适**
+最轻，光圈最大，傍晚光线也够用。
+**最全能**
+人像和室内都能拍，不用换镜头。
+押金和损坏保障
+- 押金：**¥1500**（归还后解冻）
+- 可选意外损坏保障：**¥80/天**
+- 取件前 24 小时可免费取消",
+}
+`;
+
+exports[`0.1.2 zh example trend 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "植物温室 · 东区已恢复24 小时传感器数据和故障记录东区温度30 °C30 °C252008:0012:0016:0018:0008:00：21.4°C10:00：22.8°C12:00：24.1°C14:00：28.6°C16:00：24.9°C18:00：22.1°C湿度与目标的差值蕨类馆4%略潮兰花育苗区1%东区-6%通风后偏干故障记录14:10天窗执行器卡住20 分钟内升温 4.5 °C14:28拉开遮阳网、开备用风机远程手动接管15:05回到 21–25 °C 区间自动排程恢复正常",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"text","text":"14:10 天窗电机卡住后东区升温，手动接管后已经回到目标范围。"},{"type":"card","card":{"schema":"2.0","header":{"title":"植物温室 · 东区","subtitle":"24 小时传感器数据和故障记录","badge":{"text":"已恢复","tone":"success"}},"body":{"elements":[{"tag":"trend","title":"东区温度","unit":"°C","style":"line","series":[{"points":[{"label":"08:00","value":21.4,"raw_value":"21.4"},{"label":"10:00","value":22.8,"raw_value":"22.8"},{"label":"12:00","value":24.1,"raw_value":"24.1"},{"label":"14:00","value":28.6,"raw_value":"28.6"},{"label":"16:00","value":24.9,"raw_value":"24.9"},{"label":"18:00","value":22.1,"raw_value":"22.1"}]}]},{"tag":"bars","title":"湿度与目标的差值","unit":"%","sort":"desc","items":[{"label":"蕨类馆","value":4,"raw_value":"4","note":"略潮"},{"label":"兰花育苗区","value":1,"raw_value":"1"},{"label":"东区","value":-6,"raw_value":"-6","note":"通风后偏干"}]},{"tag":"timeline","title":"故障记录","events":[{"time":"14:10","title":"天窗执行器卡住","note":"20 分钟内升温 4.5 °C","tone":"danger"},{"time":"14:28","title":"拉开遮阳网、开备用风机","note":"远程手动接管","tone":"active"},{"time":"15:05","title":"回到 21–25 °C 区间","note":"自动排程恢复正常","tone":"success"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"f32175008853803b-643"}],"issues":[],"pending":false}",
+  "plain": "14:10 天窗电机卡住后东区升温，手动接管后已经回到目标范围。
+
+植物温室 · 东区 [已恢复]
+24 小时传感器数据和故障记录
+东区温度
+08:00 21.4°C、10:00 22.8°C、12:00 24.1°C、14:00 28.6°C、16:00 24.9°C、18:00 22.1°C
+湿度与目标的差值
+蕨类馆 4%（略潮）
+兰花育苗区 1%
+东区 -6%（通风后偏干）
+故障记录
+14:10 天窗执行器卡住：20 分钟内升温 4.5 °C
+14:28 拉开遮阳网、开备用风机：远程手动接管
+15:05 回到 21–25 °C 区间：自动排程恢复正常",
+}
+`;
+
+exports[`0.1.2 zh gallery bars 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "读书会投票《回家的长路》14 票《盐与星》9 票2 人弃权《纸灯笼》6 票",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"读书会投票"},"body":{"elements":[{"tag":"bars","unit":"票","sort":"desc","items":[{"label":"《回家的长路》","value":14,"raw_value":"14"},{"label":"《盐与星》","value":9,"raw_value":"9","note":"2 人弃权"},{"label":"《纸灯笼》","value":6,"raw_value":"6"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"1149c2f821bee772-184"}],"issues":[],"pending":false}",
+  "plain": "读书会投票
+《回家的长路》 14 票
+《盐与星》 9 票（2 人弃权）
+《纸灯笼》 6 票",
+}
+`;
+
+exports[`0.1.2 zh gallery buttons 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "保留预订",
+          "submit": true,
+        },
+        {
+          "id": "act-2",
+          "kind": "button",
+          "label": "改时间",
+        },
+        {
+          "id": "act-3",
+          "kind": "button",
+          "label": "加备注",
+        },
+        {
+          "id": "act-4",
+          "kind": "button",
+          "label": "取消预订",
+        },
+      ],
+      "kind": "question",
+      "ssr": "周六 19:30 · 海苔小馆 4 人位保留预订改时间加备注取消预订看菜单",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"周六 19:30 · 海苔小馆 4 人位"},"body":{"elements":[{"tag":"button","text":"保留预订","type":"primary_filled","form_action_type":"submit"},{"tag":"button","text":"改时间"},{"tag":"button","text":"加备注","type":"text"},{"tag":"button","text":"取消预订","type":"danger"},{"tag":"button","text":"看菜单","behaviors":[{"type":"open_url","default_url":"https://example.com/menu"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"6e894ad867641c08-209"}],"issues":[],"pending":false}",
+  "plain": "周六 19:30 · 海苔小馆 4 人位
+［改时间］
+［加备注］
+［取消预订］
+［看菜单］",
+}
+`;
+
+exports[`0.1.2 zh gallery callout 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "刷墙之前可能有含铅涂料房子是 1962 年的，打磨前先取一小块检测。底漆 20 °C 下 4 小时干透。",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"刷墙之前"},"body":{"elements":[{"tag":"callout","tone":"warning","title":"可能有含铅涂料","content":"房子是 1962 年的，打磨前先取一小块检测。"},{"tag":"callout","tone":"info","content":"底漆 20 °C 下 4 小时干透。"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"0e4765b2ba3b999e-153"}],"issues":[],"pending":false}",
+  "plain": "刷墙之前
+可能有含铅涂料：房子是 1962 年的，打磨前先取一小块检测。
+底漆 20 °C 下 4 小时干透。",
+}
+`;
+
+exports[`0.1.2 zh gallery choice 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "下单",
+          "submit": true,
+        },
+      ],
+      "kind": "question",
+      "ssr": "晚饭点什么主食*拉面拌饭炒河粉加料Multiple allowed溏心蛋泡菜加面辣油忌口没有花生Write your own下单",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"晚饭点什么"},"body":{"elements":[{"tag":"select_static","name":"main","label":"主食","options":[{"text":"拉面","value":"拉面"},{"text":"拌饭","value":"拌饭"},{"text":"炒河粉","value":"炒河粉"}],"initial_option":"拉面","required":true},{"tag":"multi_select_static","name":"extras","label":"加料","options":[{"text":"溏心蛋","value":"溏心蛋"},{"text":"泡菜","value":"泡菜"},{"text":"加面","value":"加面"},{"text":"辣油","value":"辣油"}]},{"tag":"select_static","name":"note","label":"忌口","options":[{"text":"没有","value":"没有"},{"text":"花生","value":"花生"}],"placeholder":"其他忌口","allow_custom":true,"custom_placeholder":"其他忌口"},{"tag":"button","text":"下单","type":"primary_filled","form_action_type":"submit"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"4f31beb8a8fd02fa-289"}],"issues":[],"pending":false}",
+  "plain": "晚饭点什么
+主食：拉面 / 拌饭 / 炒河粉
+加料：溏心蛋 / 泡菜 / 加面 / 辣油
+忌口：没有 / 花生",
+}
+`;
+
+exports[`0.1.2 zh gallery columns 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "两台笔记本**轻薄 13 寸**
+1.1 kg · 续航 18 小时**专业 14 寸**
+1.6 kg · 屏幕更好完整参数对比- 内存：16 GB 对 32 GB
+- 接口：2 个对 4 个",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"两台笔记本"},"body":{"elements":[{"tag":"column_set","columns":[{"weight":1,"elements":[{"tag":"markdown","content":"**轻薄 13 寸**\\n1.1 kg · 续航 18 小时"}]},{"weight":1,"elements":[{"tag":"markdown","content":"**专业 14 寸**\\n1.6 kg · 屏幕更好"}]}]},{"tag":"collapsible_panel","header":{"title":"完整参数对比"},"expanded":false,"elements":[{"tag":"markdown","content":"- 内存：16 GB 对 32 GB\\n- 接口：2 个对 4 个"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"8ff6d72a47f7676f-226"}],"issues":[],"pending":false}",
+  "plain": "两台笔记本
+**轻薄 13 寸**
+1.1 kg · 续航 18 小时
+**专业 14 寸**
+1.6 kg · 屏幕更好
+完整参数对比
+- 内存：16 GB 对 32 GB
+- 接口：2 个对 4 个",
+}
+`;
+
+exports[`0.1.2 zh gallery fields 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "id": "act-1",
+          "kind": "button",
+          "label": "提交预约",
+          "submit": true,
+        },
+      ],
+      "kind": "question",
+      "ssr": "遛狗预约狗狗名字*每周几次−＋从哪天开始Mon, Dec 21希望的时间每次遛完发张照片给我提交预约",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"遛狗预约"},"body":{"elements":[{"tag":"input","name":"dog","label":"狗狗名字","placeholder":"比如：饼干","required":true},{"tag":"input","name":"walks","label":"每周几次","default_value":3,"min":1,"max":14,"input_type":"number"},{"tag":"date_picker","name":"start","label":"从哪天开始","initial_date":"2026-12-21"},{"tag":"picker_time","name":"at","label":"希望的时间","initial_time":"07:30"},{"tag":"checker","name":"photos","text":"每次遛完发张照片给我","checked":true},{"tag":"button","text":"提交预约","type":"primary_filled","form_action_type":"submit"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"ddfee7415da38d2b-364"}],"issues":[],"pending":false}",
+  "plain": "遛狗预约
+狗狗名字：______
+每周几次：3
+从哪天开始：2026-12-21
+希望的时间：07:30
+☑ 每次遛完发张照片给我",
+}
+`;
+
+exports[`0.1.2 zh gallery item 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "actionName": "sunday",
+          "id": "act-1",
+          "itemTitle": "博物馆门票",
+          "kind": "button",
+          "label": "改约周日",
+        },
+      ],
+      "kind": "question",
+      "ssr": "行程预订去杭州的高铁周五 08:12 · 5 车 12F已出票西湖边民宿住 2 晚¥860博物馆门票周六已约满改约周日",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"行程预订"},"body":{"elements":[{"tag":"item","title":"去杭州的高铁","description":"周五 08:12 · 5 车 12F","icon":"cal","badge":{"text":"已出票","tone":"success"}},{"tag":"item","title":"西湖边民宿","description":"住 2 晚","icon":"key","value":"¥860"},{"tag":"item","title":"博物馆门票","description":"周六已约满","icon":"alert","button":{"tag":"button","text":"改约周日","behaviors":[{"type":"callback","value":{"action":"sunday"}}]}}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"5f6c46e6be209431-267"}],"issues":[],"pending":false}",
+  "plain": "行程预订
+- 去杭州的高铁：周五 08:12 · 5 车 12F [已出票]
+- 西湖边民宿：住 2 晚 ¥860
+- 博物馆门票：周六已约满 改约周日",
+}
+`;
+
+exports[`0.1.2 zh gallery progress 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "搬家步骤1 / 4打包装车运输拆箱已打包31 / 40",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"搬家"},"body":{"elements":[{"tag":"progress","label":"步骤","steps":[{"label":"打包","status":"done"},{"label":"装车","status":"current"},{"label":"运输","status":"todo"},{"label":"拆箱","status":"todo"}]},{"tag":"progress","label":"已打包","current":31,"total":40}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"048930fc10504970-128"}],"issues":[],"pending":false}",
+  "plain": "搬家
+步骤：打包✓ → 装车● → 运输○ → 拆箱○
+已打包：31 / 40",
+}
+`;
+
+exports[`0.1.2 zh gallery quick 1`] = `
+{
+  "cards": [
+    {
+      "actions": [
+        {
+          "fieldName": "spot",
+          "id": "act-1",
+          "kind": "choice",
+          "label": "植物园温室",
+          "optionValue": "植物园温室",
+        },
+        {
+          "fieldName": "spot",
+          "id": "act-2",
+          "kind": "choice",
+          "label": "老码头仓库",
+          "optionValue": "老码头仓库",
+        },
+        {
+          "fieldName": "spot",
+          "id": "act-3",
+          "kind": "choice",
+          "label": "江边芦苇滩",
+          "optionValue": "江边芦苇滩",
+        },
+      ],
+      "kind": "quick_choice",
+      "ssr": "周末去哪拍照？挑一个植物园温室老码头仓库江边芦苇滩",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"周末去哪拍照？"},"body":{"elements":[{"tag":"select_static","name":"spot","label":"挑一个","options":[{"text":"植物园温室","value":"植物园温室"},{"text":"老码头仓库","value":"老码头仓库"},{"text":"江边芦苇滩","value":"江边芦苇滩"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"d01025e10433ff1b-93"}],"issues":[],"pending":false}",
+  "plain": "周末去哪拍照？
+挑一个：植物园温室 / 老码头仓库 / 江边芦苇滩",
+}
+`;
+
+exports[`0.1.2 zh gallery share 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "周末时间花在哪13 小时合计徒步6 小时46%做饭3 小时23%看书2.5 小时19%跑腿1.5 小时12%照片71%182 GB应用25%64 GB剩余4%10 GB",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"周末时间花在哪"},"body":{"elements":[{"tag":"share","unit":"小时","total_label":"合计","items":[{"label":"徒步","value":6,"raw_value":"6"},{"label":"做饭","value":3,"raw_value":"3"},{"label":"看书","value":2.5,"raw_value":"2.5"},{"label":"跑腿","value":1.5,"raw_value":"1.5"}]},{"tag":"share","unit":"GB","style":"bar","items":[{"label":"照片","value":182,"raw_value":"182"},{"label":"应用","value":64,"raw_value":"64"},{"label":"剩余","value":10,"raw_value":"10"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"84f828b9f0d94765-345"}],"issues":[],"pending":false}",
+  "plain": "周末时间花在哪
+徒步 6 小时（46%）
+做饭 3 小时（23%）
+看书 2.5 小时（19%）
+跑腿 1.5 小时（12%）
+照片 182 GB（71%）
+应用 64 GB（25%）
+剩余 10 GB（4%）",
+}
+`;
+
+exports[`0.1.2 zh gallery stat 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "咖啡车 · 今天卖出214杯比周一 +12%平均等待3.4分钟高峰 7 分钟燕麦奶2盒该补货了",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"咖啡车 · 今天"},"body":{"elements":[{"tag":"stat","label":"卖出","value":"214","unit":"杯","note":"比周一 +12%","tone":"good","trend":[160,171,188,190,214]},{"tag":"stat","label":"平均等待","value":"3.4","unit":"分钟","note":"高峰 7 分钟","tone":"neutral"},{"tag":"stat","label":"燕麦奶","value":"2","unit":"盒","note":"该补货了","tone":"bad"}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"47f97f25ce62729e-250"}],"issues":[],"pending":false}",
+  "plain": "咖啡车 · 今天
+卖出：214 杯（比周一 +12%）
+平均等待：3.4 分钟（高峰 7 分钟）
+燕麦奶：2 盒（该补货了）",
+}
+`;
+
+exports[`0.1.2 zh gallery table 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "浇水表植物间隔上次状态龟背竹7 天周一正常琴叶榕10 天12 天前超时绿萝5 天周三明天",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"浇水表"},"body":{"elements":[{"tag":"table","columns":[{"name":"c0","display_name":"植物"},{"name":"c1","display_name":"间隔","align":"right"},{"name":"c2","display_name":"上次"},{"name":"c3","display_name":"状态"}],"rows":[{"c0":"龟背竹","c1":"7 天","c2":"周一","c3":{"tag":"badge","text":"正常","tone":"success"}},{"c0":"琴叶榕","c1":"10 天","c2":"12 天前","c3":{"tag":"badge","text":"超时","tone":"danger"}},{"c0":"绿萝","c1":"5 天","c2":"周三","c3":{"tag":"badge","text":"明天","tone":"warning"}}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"aabae3bce2dd33cf-239"}],"issues":[],"pending":false}",
+  "plain": "浇水表
+植物 | 间隔 | 上次 | 状态
+龟背竹 | 7 天 | 周一 | [正常]
+琴叶榕 | 10 天 | 12 天前 | [超时]
+绿萝 | 5 天 | 周三 | [明天]",
+}
+`;
+
+exports[`0.1.2 zh gallery timeline 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "包裹 A-2291周一 09:40已揽收周二 22:15海关扣留要求补发票周三 11:02已放行，派送中",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"包裹 A-2291"},"body":{"elements":[{"tag":"timeline","events":[{"time":"周一 09:40","title":"已揽收","tone":"success"},{"time":"周二 22:15","title":"海关扣留","note":"要求补发票","tone":"danger"},{"time":"周三 11:02","title":"已放行，派送中","tone":"active"}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"4c286634275d966b-235"}],"issues":[],"pending":false}",
+  "plain": "包裹 A-2291
+周一 09:40 已揽收
+周二 22:15 海关扣留：要求补发票
+周三 11:02 已放行，派送中",
+}
+`;
+
+exports[`0.1.2 zh gallery trend 1`] = `
+{
+  "cards": [
+    {
+      "actions": [],
+      "kind": "display",
+      "ssr": "面包店客流200 人200 人12550周一周三周五周六周一：86 人周二：74 人周三：92 人周四：101 人周五：133 人周六：168 人150 个150 个750第1周第2周第3周酸种黑麦Trend chart (个)酸种黑麦第1周120 个60 个第2周135 个58 个第3周150 个71 个",
+    },
+  ],
+  "parsed": "{"segments":[{"type":"card","card":{"schema":"2.0","header":{"title":"面包店客流"},"body":{"elements":[{"tag":"trend","unit":"人","style":"line","series":[{"points":[{"label":"周一","value":86,"raw_value":"86"},{"label":"周二","value":74,"raw_value":"74"},{"label":"周三","value":92,"raw_value":"92"},{"label":"周四","value":101,"raw_value":"101"},{"label":"周五","value":133,"raw_value":"133"},{"label":"周六","value":168,"raw_value":"168"}]}]},{"tag":"trend","unit":"个","style":"bar","series":[{"label":"酸种","points":[{"label":"第1周","value":120,"raw_value":"120"},{"label":"第2周","value":135,"raw_value":"135"},{"label":"第3周","value":150,"raw_value":"150"}]},{"label":"黑麦","points":[{"label":"第1周","value":60,"raw_value":"60"},{"label":"第2周","value":58,"raw_value":"58"},{"label":"第3周","value":71,"raw_value":"71"}]}]}]}},"issues":[],"streaming":false,"closed":true,"interactionBroken":false,"digest":"6620592b1b338eb4-250"}],"issues":[],"pending":false}",
+  "plain": "面包店客流
+周一 86 人、周二 74 人、周三 92 人、周四 101 人、周五 133 人、周六 168 人
+酸种：第1周 120 个、第2周 135 个、第3周 150 个
+黑麦：第1周 60 个、第2周 58 个、第3周 71 个",
+}
+`;
+
+exports[`masks password snapshots 1`] = `
+"[已提交]
+Password：••••••"
+`;

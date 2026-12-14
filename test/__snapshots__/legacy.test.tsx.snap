@@ -84,13 +84,7 @@ exports[`0.1.2 en example malformed 1`] = `
 {
   "cards": [
     {
-      "actions": [
-        {
-          "id": "act-1",
-          "kind": "button",
-          "label": "Download CSV",
-        },
-      ],
+      "actions": [],
       "kind": "display",
       "ssr": "Broken Telemetry DraftPartialThroughput840 req/sGraceful fallbackUnknown attributes are ignored, invalid link protocols become non-clickable text, and an unclosed \`&lt;/card&gt;\` auto-closes at the end of the reply.Download CSVInvalid link",
     },
@@ -591,13 +585,7 @@ exports[`0.1.2 zh example malformed 1`] = `
 {
   "cards": [
     {
-      "actions": [
-        {
-          "id": "act-1",
-          "kind": "button",
-          "label": "下载 CSV",
-        },
-      ],
+      "actions": [],
       "kind": "display",
       "ssr": "遥测草稿（写坏了）部分吞吐量840 req/s出错也能显示不认识的属性直接忽略，不合法的链接协议变成不可点的文字，没闭合的 \`&lt;/card&gt;\` 在回复结尾自动补上。下载 CSVInvalid link",
     },

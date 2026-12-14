@@ -9,13 +9,13 @@ import type {
   CardValidationResult,
   ValidatedCard,
 } from "./types.js";
-import { cardIsQuickChoice, CUSTOM_OPTION_VALUE } from "./inline-cards.js";
+import { cardButtonAction, cardIsQuickChoice, CUSTOM_OPTION_VALUE } from "./inline-cards.js";
 
-export const MAX_CARD_BYTES = 100 * 1024;
-export const MAX_CARD_ELEMENTS = 200;
+import { checkExtensions, extensions, MAX_CARD_BYTES, MAX_CARD_ELEMENTS } from "./semantic.js";
+export { MAX_CARD_BYTES, MAX_CARD_ELEMENTS };
 const utf8ByteLength = (text: string): number => new TextEncoder().encode(text).length;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_]{0,19}$/;
-const CARD_TAGS = new Set([
+const CARD_TAGS = new Set([ ...extensions,
   "markdown", "div", "hr", "img", "table", "form", "column_set", "collapsible_panel", "interactive_container",
   "button", "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow",
   "badge", "stat", "item", "progress", "callout", "share", "trend", "bars", "timeline",
@@ -26,7 +26,7 @@ const BUTTON_TYPES = new Set(["primary_filled", "default", "danger", "text"]);
 const ACTION_TYPES = new Set(["submit", "reset"]);
 const BADGE_TONES = new Set(["success", "active", "warning", "danger", "neutral"]);
 const STAT_TONES = new Set(["good", "bad", "neutral"]);
-const CALLOUT_TONES = new Set(["info", "warning", "danger"]);
+const CALLOUT_TONES = new Set(["info", "warning", "danger", "success"]);
 const STEP_STATUSES = new Set(["done", "current", "todo"]);
 const SHARE_STYLES = new Set(["ring", "bar"]);
 const ITEM_ICON = /^[a-z][A-Za-z0-9]{0,23}$/;
@@ -160,6 +160,22 @@ function validateElement(value: unknown, path: string, context: ValidationContex
   if (context.elementCount > MAX_CARD_ELEMENTS) return failure(path, `超过 ${MAX_CARD_ELEMENTS} 个组件`);
   const idError = validateElementId(value, path, context);
   if (idError) return idError;
+  if (extensions.includes(tag) || (tag === "callout" && value.button)) {
+    const node = value as CardElement;
+    if (node.tag === "tabs") context.elementCount += node.tabs.length;
+    if (node.tag === "carousel") context.elementCount += node.slides.length;
+    if (node.tag === "flashcards") context.elementCount += node.cards.length;
+    if (node.tag === "range_bars") context.elementCount += node.items.length;
+    if (FIELD_TAGS.has(tag)) {
+      const error = validateFieldName(value, path, formName, context);
+      if (error) return error;
+    }
+    for (const [i, child] of cardElementChildren(node).entries()) {
+      const result = validateElement(child, `${path}[${i}]`, context, formName);
+      if (result && "ok" in result) return result;
+    }
+    if (tag !== "callout") return node;
+  }
   if (tag === "markdown") {
     const error = requireText(value, "content", path);
     return error ?? value as CardElement;
@@ -302,9 +318,9 @@ function validateElement(value: unknown, path: string, context: ValidationContex
     if (value.button !== undefined) {
       const button = value.button;
       if (!isObject(button)) return failure(`${path}的 button`, "不是对象");
+      context.elementCount -= 1;
       const buttonResult = validateElement({ ...button, tag: "button" }, `${path}的 button`, context, formName);
       if (buttonResult && typeof buttonResult === "object" && "ok" in buttonResult) return buttonResult;
-      context.elementCount -= 1;
     }
     if (value.behaviors !== undefined) {
       const behaviorError = validateBehavior(value.behaviors, path);
@@ -352,7 +368,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       const error = requireText(value, "title", path);
       if (error) return error;
     }
-    if (value.tone !== undefined && !CALLOUT_TONES.has(value.tone as string)) return failure(path, "的 tone 只能是 info、warning、danger");
+    if (value.tone !== undefined && !CALLOUT_TONES.has(value.tone as string)) return failure(path, "的 tone 只能是 info、warning、danger、success");
     return value as CardElement;
   }
   if (tag === "share") {
@@ -563,12 +579,19 @@ export function validateCard(input: unknown, options: { mode?: CardValidationMod
   if (!isObject(input)) return failure("卡片", "必须是对象");
   if (input.schema !== undefined && input.schema !== "2.0") return failure("卡片", "的 schema 只能是「2.0」");
   let serialized: string;
-  try { serialized = JSON.stringify(input); }
+  try { serialized = JSON.stringify(input, (_, value) => {
+    if ((typeof value === "number" && !Number.isFinite(value)) || typeof value === "function" || typeof value === "symbol") throw new TypeError();
+    return value;
+  }); }
   catch { return failure("卡片", "不是有效的 JSON"); }
   if (utf8ByteLength(serialized) > MAX_CARD_BYTES) return failure("卡片", "不能超过 100 KB");
   if (!isObject(input.body)) return failure("卡片", "缺 body");
   const headerError = validateHeader(input.header);
   if (headerError) return headerError;
+  if (Array.isArray(input.body.elements)) {
+    const error = checkExtensions(input.body.elements, options.mode === "plugin");
+    if (error) return failure(error.path, error.code === "limit_exceeded" ? "超过 200 个组件或深度上限" : ` ${error.code}`);
+  }
   const context: ValidationContext = { mode: options.mode ?? "assistant", seenElementIds: new Set(), elementCount: 0, unsupportedCount: 0, assistantPassword: false, formNames: new Map() };
   const children = validateChildren(input.body.elements, "卡片 body", context);
   if (!children.ok) return children;
@@ -614,7 +637,7 @@ function buttonActionName(button: CardButton): string | undefined {
  * 建记录时为卡片里的每个可交互按钮和快捷提问选项分配稳定动作标识，并记录所属条目标题。
  * 返回带 action_id 的新卡片副本和对应的动作清单（不修改传入对象）。
  */
-export function prepareCardActions(card: Card): { card: Card; actions: CardActionDescriptor[] } {
+function assignActions(card: Card, replay: boolean): { card: Card; actions: CardActionDescriptor[] } {
   const actions: CardActionDescriptor[] = [];
   const quickChoice = cardIsQuickChoice(card);
   let seq = 0;
@@ -624,7 +647,11 @@ export function prepareCardActions(card: Card): { card: Card; actions: CardActio
   };
 
   const assignButton = (button: CardButton, itemTitle?: string): CardButton => {
-    if (buttonOpenUrl(button)) return { ...button };
+    if (cardButtonAction(button).kind !== "action") {
+      if (replay && !buttonOpenUrl(button)) seq++;
+      const { action_id, ...rest } = button;
+      return rest;
+    }
     const id = nextId(button.action_id);
     const label = textContent(button.text) || "按钮";
     const actionName = buttonActionName(button);
@@ -670,7 +697,9 @@ export function prepareCardActions(card: Card): { card: Card; actions: CardActio
 
   const walk = (elements: CardElement[]): CardElement[] => elements.map((element) => {
     if (element.tag === "button") return assignButton(element);
-    if (element.tag === "item" && element.button) {
+    if (element.tag === "carousel") return { ...element, slides: element.slides.map(slide => slide.button
+      ? { ...slide, button: assignButton(slide.button, textContent(slide.title).trim()) } : slide) };
+    if ((element.tag === "item" || element.tag === "callout") && element.button) {
       const title = textContent(element.title).trim() || undefined;
       return { ...element, button: assignButton(element.button, title) };
     }
@@ -693,7 +722,11 @@ export function prepareCardActions(card: Card): { card: Card; actions: CardActio
   return { card: nextCard, actions };
 }
 
+export function prepareCardActions(card: Card) {
+  return assignActions(card, false);
+}
+
 /** 从现有卡片结构推导动作清单（用于没有保存 actions 的旧记录）。 */
 export function describeCardActions(card: Card): CardActionDescriptor[] {
-  return prepareCardActions(card).actions;
+  return assignActions(card, true).actions;
 }

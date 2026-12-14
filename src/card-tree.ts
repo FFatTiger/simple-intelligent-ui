@@ -1,7 +1,7 @@
 import type { CardElement } from "./types.js";
 
 const tags = [
-  "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow",
+  "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow", "slider", "rating",
 ] as const;
 export const FIELD_TAGS: ReadonlySet<string> = new Set(tags);
 export type CardField = Extract<CardElement, { tag: typeof tags[number] }>;
@@ -14,7 +14,11 @@ export function cardElementChildren(element: CardElement): readonly CardElement[
   switch (element.tag) {
     case "form": case "collapsible_panel": case "interactive_container": return element.elements;
     case "column_set": return element.columns.flatMap(column => column.elements);
-    case "item": return element.button ? [element.button] : [];
+    case "checklist": case "stats": return element.elements;
+    case "tabs": return element.tabs.flatMap(tab => tab.elements);
+    case "collage": return element.images;
+    case "carousel": return element.slides.flatMap(slide => slide.button ? [slide.button] : []);
+    case "callout": case "item": return element.button ? [element.button] : [];
     default: return [];
   }
 }

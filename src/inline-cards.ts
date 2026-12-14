@@ -59,10 +59,9 @@ interface ScannedTag {
 }
 
 /** 卡片里能用的图标（web/src/icons.tsx 的名字）；速查里列的常用几个在前。生造的名字忽略并记一条。 */
-export const CARD_ICONS = [
-  "check", "alert", "clock", "user", "doc", "file", "star", "info",
-  "folder", "table", "code", "globe", "mail", "cal", "bell", "lock", "key", "server", "chart", "tasks", "image", "dl", "retry", "book", "term", "bulb", "layers", "archive", "storage", "backup",
-] as const;
+import { CARD_ICONS, checkExtensions, safeHttps, validName, validScore, MAX_CARD_BYTES, MAX_CARD_ELEMENTS } from "./semantic.js";
+import { parseDecimal, checkNumericFieldValue, sliderScale } from "./numeric-fields.js";
+export { CARD_ICONS };
 const CARD_ICON_SET = new Set<string>(CARD_ICONS);
 const ICON_ALIASES: Record<string, string> = {
   link: "out", calendar: "cal", warning: "alert", download: "dl", document: "doc", terminal: "term", settings: "gear",
@@ -142,6 +141,7 @@ const STAT_TONES: Record<string, CardStatTone> = {
   neutral: "neutral", default: "neutral", normal: "neutral", gray: "neutral", grey: "neutral", 中性: "neutral",
 };
 const CALLOUT_TONES: Record<string, CardCalloutTone> = {
+  success: "success",
   info: "info", note: "info", tip: "info", blue: "info", 信息: "info", 提示: "info",
   warning: "warning", warn: "warning", caution: "warning", yellow: "warning", amber: "warning", 提醒: "warning", 警告: "warning",
   danger: "danger", error: "danger", risk: "danger", critical: "danger", red: "danger", 风险: "danger", 危险: "danger",
@@ -149,31 +149,39 @@ const CALLOUT_TONES: Record<string, CardCalloutTone> = {
 
 /** `<card>` 和各组件认识的属性；别的忽略并记一条，帮模型下次写对。 */
 const KNOWN_ATTRS: Record<string, Set<string>> = {
-  card: new Set(["title", "subtitle", "badge", "tone", "badge-tone"]),
-  stat: new Set(["label", "value", "note", "unit", "tone", "trend"]),
+  card: new Set(["title", "subtitle", "badge", "tone", "badge-tone", "paged"]),
+  stat: new Set(["label", "value", "note", "unit", "tone", "trend", "icon", "badge", "badge-tone"]),
   badge: new Set(["tone", "text"]),
-  item: new Set(["title", "sub", "description", "icon", "thumb", "badge", "tone", "value"]),
+  item: new Set(["title", "sub", "description", "icon", "thumb", "badge", "tone", "value", "value-sub", "value-tone", "rating"]),
   progress: new Set(["label", "steps", "current", "value", "total", "unit"]),
   share: new Set(["title", "unit", "total-label", "style"]),
   part: new Set(["label", "value", "sub", "note", "description"]),
   trend: new Set(["title", "unit", "style", "type", "labels", "values", "label"]),
   series: new Set(["label", "name", "title", "values", "unit", "labels"]),
   point: new Set(["label", "name", "value", "series", "unit"]),
-  bars: new Set(["title", "unit", "sort", "order", "labels"]),
+  bars: new Set(["title", "unit", "sort", "order", "labels", "mode"]),
   timeline: new Set(["title"]),
   event: new Set(["time", "when", "at", "date", "title", "sub", "note", "description", "label", "tone"]),
-  callout: new Set(["tone", "title"]),
+  callout: new Set(["tone", "title", "badge", "badge-tone"]),
   columns: new Set(["weights"]),
   col: new Set(),
-  details: new Set(["open"]),
+  details: new Set(["open", "title", "subtitle", "controls"]),
+  form: new Set(["name", "paged"]),
+  tabs: new Set(["label"]), tab: new Set(["label"]),
+  slider: new Set(["name", "label", "hint", "min", "max", "step", "unit", "default", "required"]),
+  rating: new Set(["name", "label", "hint", "default", "required"]),
+  stats: new Set(["layout"]), checklist: new Set(["title", "reset"]),
+  collage: new Set(), carousel: new Set(["title"]),
+  slide: new Set(["title", "cover", "alt", "source", "subtitle", "points", "value", "rating", "badge", "badge-tone"]),
+  flashcards: new Set(["title"]), flash: new Set(["front", "back", "hint"]),
   summary: new Set(),
-  button: new Set(["primary", "danger", "ghost", "text", "submit", "url", "action"]),
+  button: new Set(["primary", "danger", "ghost", "text", "submit", "url", "action", "hint"]),
   input: new Set(["name", "label", "type", "placeholder", "default", "min", "max", "required"]),
   choice: new Set(["name", "label", "options", "default", "multiple", "display", "allow-custom", "required", "placeholder"]),
   date: new Set(["name", "label", "default", "required"]),
   time: new Set(["name", "label", "default", "required"]),
   datetime: new Set(["name", "label", "default", "required"]),
-  toggle: new Set(["name", "label", "checked"]),
+  toggle: new Set(["name", "label", "checked", "hint"]),
 };
 
 function normalizeAttrKey(key: string): string {
@@ -358,10 +366,12 @@ function findCardEnd(src: string, from: number): { body: string; end: number; cl
     if (code.fence) { i += 1; continue; }
     if (src[i] === "`") { i += code.backtick(i); continue; }
     if (code.ticks > 0) { code.newline(i); i += 1; continue; }
-    if (src[i] === "<") {
+    if (src[i] === "<" && src[i - 1] !== "\\") {
       const close = matchCloseTagAt(src, i, "card");
       if (close) return { body: src.slice(from, i), end: close.end, closed: true, beforeNext: false };
       const open = scanTagAt(src, i);
+      if (open && open.name !== "card") { i = open.end; continue; }
+      if (!open && /^<[a-z][\w-]*(?:\s|$)/i.test(src.slice(i))) break;
       if (open?.name === "card") return { body: src.slice(from, i).replace(/\n$/, ""), end: i, closed: false, beforeNext: true };
     }
     i += 1;
@@ -371,6 +381,7 @@ function findCardEnd(src: string, from: number): { body: string; end: number; cl
 
 /** 带子项的容器里，哪些子标签不算「下一个块级组件」（漏了结束标签时不在子项前截断）。 */
 const CHILD_TAGS_OF: Record<string, string[]> = {
+  callout: ["button"], item: ["button", "badge"],
   share: ["part", "item", "slice"],
   chart: ["part", "item", "slice", "series", "point"],
   pie: ["part", "item", "slice"],
@@ -396,7 +407,7 @@ function findMatchingClose(src: string, from: number, name: string, streaming = 
     if (code.fence) { i += 1; continue; }
     if (src[i] === "`") { i += code.backtick(i); continue; }
     if (code.ticks > 0) { code.newline(i); i += 1; continue; }
-    if (src[i] === "<") {
+    if (src[i] === "<" && src[i - 1] !== "\\") {
       const close = matchCloseTagAt(src, i, name);
       if (close) {
         depth -= 1;
@@ -406,11 +417,12 @@ function findMatchingClose(src: string, from: number, name: string, streaming = 
       }
       const open = scanTagAt(src, i);
       if (open && open.name === name && !open.selfClosing) { depth += 1; i = open.end; continue; }
+      if (open) { i = open.end; continue; }
     }
     i += 1;
   }
   // 没等到结束标签：在下一个块级组件前截断（后面那些不属于这个容器，不管是在写还是写完了）
-  if (name !== "card") {
+  if (name !== "card" && !ATOMIC.has(name)) {
     // 这些容器的子标签不算「下一个块级组件」：漏了结束标签时别在子项前截断
     const childTags = CHILD_TAGS_OF[name];
     const re = childTags
@@ -424,6 +436,8 @@ function findMatchingClose(src: string, from: number, name: string, streaming = 
 
 /** 流式时把卡片正文末尾没写完的标签切掉：最后一个 `<` 后面没有 `>`，且不在行内代码里。 */
 function trimPartialTag(body: string): string {
+  const partial = incompleteToken(body);
+  if (partial >= 0) return body.slice(0, partial);
   const lastLt = body.lastIndexOf("<");
   if (lastLt === -1 || body.indexOf(">", lastLt) !== -1) return body;
   const lineStart = body.lastIndexOf("\n", lastLt) + 1;
@@ -437,6 +451,8 @@ function trimPartialTag(body: string): string {
 
 /** 流式时正文末尾是不是半截卡片开头（`<`、`<ca`、`<card title="x`、```xm）：是就先不进气泡。返回要扣掉的开头位置，-1 表示不用。 */
 export function pendingCardStart(tail: string): number {
+  const partial = incompleteToken(tail);
+  if (partial >= 0 && /^<card(?:\s|$)/i.test(tail.slice(partial))) return partial;
   const lastLt = tail.lastIndexOf("<");
   if (lastLt !== -1 && tail.indexOf(">", lastLt) === -1) {
     const lineStart = tail.lastIndexOf("\n", lastLt) + 1;
@@ -517,7 +533,7 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
         const found = open.selfClosing ? { body: "", end: open.end, closed: true, beforeNext: false } : findCardEnd(src, open.end);
         pushText(src.slice(textStart, i));
         // 流式时表格最后一行还没写完（没换行），先不画，免得半行带着 `|` 和半截标签露出来
-        const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1") : found.body;
+        const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*(?:[|｜]|!\[)[^\n]*$/, "$1") : found.body;
         blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext });
         i = found.end;
         textStart = i;
@@ -572,6 +588,8 @@ interface Ctx {
   issues: CardIssue[];
   streaming: boolean;
   auto: number;
+  strictNames?: boolean;
+  depth?: number;
   interactionBroken: boolean;
 }
 
@@ -808,7 +826,7 @@ function fieldName(ctx: Ctx, attrs: AttrMap, tag: string): string {
   return name;
 }
 
-function buildButton(ctx: Ctx, attrs: AttrMap, inner: string): CardElement | null {
+function buildButton(ctx: Ctx, attrs: AttrMap, inner: string, secure = false): CardButton | null {
   unknownAttrs(ctx, "button", attrs);
   const label = trim(inner) ?? trim(attrStr(attrs, "text"));
   if (!label) {
@@ -826,31 +844,33 @@ function buildButton(ctx: Ctx, attrs: AttrMap, inner: string): CardElement | nul
   else if (attrFlag(attrs, "primary") || variant === "primary") type = "primary_filled";
   else if (attrFlag(attrs, "ghost") || variant === "text" || variant === "ghost") type = "text";
   else if (variant && variant !== "secondary" && variant !== "default") issue(ctx, "invalid_variant", `<button> 的 variant="${variant}" 不认识，按次要按钮显示（可选 primary、secondary、text、danger）`);
+  const hint = trim(attrStr(attrs, "hint"));
   if (hasUrl) {
     if (hasSubmit || action) {
       const conflict = hasSubmit && action ? "submit 和 action" : hasSubmit ? "submit" : "action";
       issue(ctx, "button_url_submit_conflict", `按钮「${label}」同时写了 url 和 ${conflict}：链接只打开网址、不会提交表单或回传动作，已按链接处理`);
       ctx.interactionBroken = true;
     }
-    if (rawUrl && HTTP_URL.test(rawUrl)) {
+    if (rawUrl && (secure ? safeHttps(attrs.url) : HTTP_URL.test(rawUrl))) {
       return {
         tag: "button",
-        text: label,
+        text: label, ...(hint ? { hint } : {}),
         ...(type ? { type } : {}),
         behaviors: [{ type: "open_url" as const, default_url: rawUrl }],
       };
     }
-    issue(ctx, "invalid_url", `按钮「${label}」的 url${rawUrl ? `「${rawUrl}」` : ""}不是 http(s)://，已显示成不能点的文字，不会提交`);
+    if (secure) issue(ctx, "invalid_url", "内嵌链接必须是有效的 HTTPS 地址");
+    else issue(ctx, "invalid_url", `按钮「${label}」的 url${rawUrl ? `「${rawUrl}」` : ""}不是 http(s)://，已显示成不能点的文字，不会提交`);
     return {
       tag: "button",
-      text: label,
+      text: label, ...(hint ? { hint } : {}),
       ...(type ? { type } : {}),
-      invalid_url: rawUrl ?? "",
+      invalid_url: secure ? "" : rawUrl ?? "",
     };
   }
   return {
     tag: "button",
-    text: label,
+    text: label, ...(hint ? { hint } : {}),
     ...(type ? { type } : {}),
     ...(hasSubmit ? { form_action_type: "submit" as const } : {}),
     ...(action ? { behaviors: [{ type: "callback" as const, value: { action } }] } : {}),
@@ -1518,6 +1538,8 @@ function trendPointEntries(inner: string, ctx: Ctx): Array<{ label?: string; tok
 
 /** 卡片正文 → 组件；字段名去重、缺提交按钮补一个、多个主按钮留第一个。 */
 function parseBody(body: string, ctx: Ctx): CardElement[] {
+  if ((ctx.depth ?? 0) >= 200) return broken(ctx, "limit_exceeded", "卡片嵌套过深");
+  ctx.depth = (ctx.depth ?? 0) + 1;
   const raw: CardElement[] = [];
   let prose = "";
   let i = 0;
@@ -1548,7 +1570,8 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
     if (code.fence) { prose += body[i]!; i += 1; continue; }
     if (body[i] === "`") { const n = code.backtick(i); prose += body.slice(i, i + n); i += n; continue; }
     if (code.ticks > 0) { code.newline(i); prose += body[i]!; i += 1; continue; }
-    if (body[i] === "<") {
+    if (raw.length > MAX_CARD_ELEMENTS) break;
+    if (body[i] === "<" && body[i - 1] !== "\\") {
       // 表格行里的 `<badge>` 留给表格解析
       const lineStart = body.lastIndexOf("\n", i - 1) + 1;
       const lineEnd = body.indexOf("\n", i);
@@ -1604,6 +1627,33 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
         return { inner: "", next: open.end };
       };
 
+      if (ATOMIC.has(open.name) || (open.name === "form" && attrFlag(open.attrs, "paged")) ||
+          (open.name === "bars" && open.attrs.mode === "range")) {
+        flushProse();
+        const found = readAtomic(body, open);
+        if (!found.closed) {
+          if (!ctx.streaming) broken(ctx, found.limit ? "limit_exceeded" : "invalid_nesting", `<${open.name}> 层次或闭合不完整`);
+          break;
+        }
+        raw.push(...semanticElements(ctx, open, found.inner));
+        i = found.end;
+        continue;
+      }
+      if (open.name === "slider" || open.name === "rating") {
+        flushProse();
+        const leaf = readLeaf();
+        if (leaf.inner) broken(ctx, "invalid_nesting", "数值控件不能包含子项");
+        else raw.push(...numericElement(ctx, open));
+        i = leaf.next;
+        continue;
+      }
+      if (open.name === "item" && !open.selfClosing) {
+        const found = findMatchingClose(body, open.end, "item");
+        if (!found.closed && /<button\b/i.test(found.body)) {
+          if (!ctx.streaming) broken(ctx, "invalid_nesting", "条目按钮缺少父级结束标签");
+          break;
+        }
+      }
       switch (open.name) {
         case "stat": {
           flushProse();
@@ -1618,7 +1668,8 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             prose += [label, value, note].filter(Boolean).join("：") + "\n";
           } else {
             const trend = statTrend(ctx, attrStr(open.attrs, "trend"));
-            push({ tag: "stat", label, value, ...(unit ? { unit } : {}), ...(note ? { note } : {}), tone: statTone(ctx, attrStr(open.attrs, "tone")), ...(trend ? { trend } : {}) });
+            const glyph = icon(ctx, attrStr(open.attrs, "icon"));
+            push({ tag: "stat", label, value, ...(glyph ? { icon: glyph } : {}), ...badgeAttrs(ctx, open), ...(unit ? { unit } : {}), ...(note ? { note } : {}), tone: statTone(ctx, attrStr(open.attrs, "tone")), ...(trend ? { trend } : {}) });
           }
           i = next;
           continue;
@@ -1677,7 +1728,13 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const badgeText = trim(attrStr(open.attrs, "badge"));
           const value = trim(attrStr(open.attrs, "value"));
           const badge = childBadge ?? (badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "item") } : undefined);
-          const aside = [badge, value, childButton].filter((x) => x !== undefined);
+          const score = parseDecimal(attrStr(open.attrs, "rating"));
+          const rating = validScore(score) ? score : undefined;
+          if ("rating" in open.attrs && rating === undefined) issue(ctx, "invalid_rating", "静态评分只能是 0–5，最多一位小数");
+          const sub = trim(attrStr(open.attrs, "value-sub"));
+          const tone = trim(attrStr(open.attrs, "value-tone"));
+          if ((sub || tone) && !value) issue(ctx, "invalid_nesting", "value-sub 和 value-tone 需配合 value");
+          const aside = [badge, value, childButton, rating].filter((x) => x !== undefined);
           if (aside.length > 1) {
             issue(ctx, "item_aside_conflict", `<item title="${title ?? ""}"> 右侧只能放一样：badge、value 或子 <button> 三选一，现在写了 ${aside.length} 样，只显示第一样`);
             if (childButton && aside[0] !== childButton) ctx.interactionBroken = true;
@@ -1695,7 +1752,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
               ...(trim(attrStr(open.attrs, "sub", "description")) ? { description: trim(attrStr(open.attrs, "sub", "description"))! } : {}),
               ...(iconValue ? { icon: iconValue } : {}),
               ...(thumb && IMAGE_URL.test(thumb) ? { thumb } : {}),
-              ...(aside[0] !== undefined ? (badge ? { badge } : value ? { value } : { button: aside[0] as CardButton }) : {}),
+              ...(aside[0] !== undefined ? (badge ? { badge } : value ? { value, ...(sub ? { value_sub: sub } : {}), ...(tone ? { value_tone: statTone(ctx, tone) } : {}) } : childButton ? { button: childButton } : { rating }) : {}),
             });
           }
           i = next;
@@ -1955,12 +2012,12 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
         }
         case "callout": {
           flushProse();
-          const { inner, next } = readInner();
+          const { inner, next, closed } = readInner();
           unknownAttrs(ctx, "callout", open.attrs);
           const title = trim(attrStr(open.attrs, "title"));
-          const content = trim(inner);
-          if (!content && !title) issue(ctx, "empty_callout", "<callout> 没有内容，已忽略");
-          else push({ tag: "callout", tone: calloutTone(ctx, attrStr(open.attrs, "tone")), ...(title ? { title } : {}), content: content ?? "" });
+          const { content, button } = tailButton(ctx, inner, closed);
+          if (!content && !title && !button) issue(ctx, "empty_callout", "<callout> 没有内容，已忽略");
+          else push({ tag: "callout", tone: calloutTone(ctx, attrStr(open.attrs, "tone")), ...(title ? { title } : {}), content: content ?? "", ...badgeAttrs(ctx, open), ...(button ? { button } : {}) });
           i = next;
           continue;
         }
@@ -2023,7 +2080,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const sum = found.inner.match(/^\s*<summary>([\s\S]*?)<\/summary>\s*/i);
           if (sum) { title = sum[1]!.trim() || title; rest = found.inner.slice(sum[0].length); }
           if (!title) issue(ctx, "details_missing_summary", "<details> 里第一行写 <summary>标题</summary>；没写，用了「详情」");
-          push({ tag: "collapsible_panel", header: { title: title || "详情" }, expanded: attrFlag(open.attrs, "open"), elements: parseBody(rest, ctx) });
+          push({ tag: "collapsible_panel", header: { title: title || "详情" }, expanded: attrFlag(open.attrs, "open"), ...optionalText(open.attrs, "subtitle"), ...boolAttr(ctx, open.attrs, "controls"), elements: parseBody(rest, ctx) });
           i = found.next;
           continue;
         }
@@ -2136,7 +2193,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           unknownAttrs(ctx, "toggle", open.attrs);
           const name = fieldName(ctx, open.attrs, "toggle");
           const label = trim(attrStr(open.attrs, "label")) ?? trim(inner) ?? name;
-          push({ tag: "checker", name, text: label, ...(attrFlag(open.attrs, "checked") ? { checked: true } : {}) });
+          push({ tag: "checker", name, text: label, ...optionalText(open.attrs, "hint"), ...(attrFlag(open.attrs, "checked") ? { checked: true } : {}) });
           i = next;
           continue;
         }
@@ -2147,7 +2204,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const formName = trim(attrStr(open.attrs, "name")) ?? `form${ctx.auto += 1}`;
           const elements = parseBody(inner, ctx);
           finalizeForm(ctx, elements);
-          push({ tag: "form", name: formName, elements });
+          push({ tag: "form", name: formName, elements, ...boolAttr(ctx, open.attrs, "paged") });
           i = next;
           continue;
         }
@@ -2159,7 +2216,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             prose += readable || open.raw;
           } else {
             const found = findMatchingClose(body, open.end, open.name, ctx.streaming);
-            if (found.closed && /<(?:input|choice|select|multiselect|date|time|datetime|toggle|checkbox|button|form)(?=[\s/>]|$)/i.test(found.body)) {
+            if (/<(?:slider|rating|checklist|carousel|input|choice|select|multiselect|date|time|datetime|toggle|checkbox|button|form)(?=[\s/>]|$)/i.test(found.body)) {
               ctx.interactionBroken = true;
             }
             prose += (found.closed ? found.body.trim() : open.raw);
@@ -2183,6 +2240,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
     const name = f.name;
     if (!name) continue;
     if (seen.has(name)) {
+      if (ctx.strictNames || f.tag === "slider" || f.tag === "rating") { broken(ctx, "invalid_field_name", "字段名称必须唯一"); continue; }
       let suffix = 2;
       while (seen.has(`${name}_${suffix}`)) suffix += 1;
       const renamed = `${name}_${suffix}`;
@@ -2335,7 +2393,16 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   }
   const badgeText = trim(attrStr(block.attrs ?? {}, "badge"));
   const badge = badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(block.attrs ?? {}, "tone", "badge-tone"), "card") } : undefined;
-  const elements = parseBody(body, ctx);
+  const paged = boolAttr(ctx, block.attrs ?? {}, "paged").paged;
+  let elements = paged ? (closed ? pages(ctx, body, "siuPages") : []) : parseBody(body, ctx);
+  if (open) while (elements.at(-1)?.tag === "img") elements.pop();
+  if (!open) {
+    const problem = checkExtensions(elements);
+    if (problem) {
+      broken(ctx, problem.code, `${problem.path} 不符合卡片结构约束`);
+      if (problem.code === "limit_exceeded") elements = [{ tag: "div", text: "…" }];
+    }
+  }
   finalizeForm(ctx, elements, true);
   if (!elements.length && !title && !open) issue(ctx, "empty_card", "卡片是空的");
   const card: Card = {
@@ -2343,6 +2410,11 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     ...(title ? { header: { title, ...(subtitle ? { subtitle } : {}), ...(badge ? { badge } : {}) } } : {}),
     body: { elements },
   };
+  if (new TextEncoder().encode(JSON.stringify(card)).length > MAX_CARD_BYTES || elements.length > MAX_CARD_ELEMENTS) {
+    broken(ctx, "limit_exceeded", "卡片超出 100 KiB 或 200 个组件");
+    delete card.header;
+    card.body.elements = [{ tag: "div", text: "…" }];
+  }
   if (!open && cardNeedsRecord(card)) {
     if (!closed) {
       const unclosed = ctx.issues.find((entry) => entry.code === "unclosed_card");
@@ -2488,7 +2560,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
 
   const title = card.header?.title ? t(card.header.title) : "";
   const subtitle = card.header?.subtitle ? t(card.header.subtitle) : "";
-  const ended = mode === "snapshot" && options.result?.action?.kind === "ended";
+  const ended = mode === "snapshot" && (!options.result || options.result.action?.kind === "ended");
   const badgeText = mode === "snapshot" && options.status === "done"
     ? (ended ? "已结束" : "已提交")
     : card.header?.badge ? t(card.header.badge.text) : "";
@@ -2500,11 +2572,35 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
   const visit = (elements: CardElement[]) => {
     for (const el of elements) {
       switch (el.tag) {
+        case "tabs": for (const tab of el.tabs) { lines.push(t(tab.label)); visit(tab.elements); } break;
+        case "stats": visit(el.elements); break;
+        case "collage": visit(el.images); break;
+        case "carousel":
+          if (el.title) lines.push(t(el.title));
+          for (const slide of el.slides) lines.push([slide.title, slide.alt, slide.source, slide.subtitle, ...(slide.points ?? []), slide.value, slide.rating !== undefined ? `★ ${slide.rating}/5` : "", slide.badge?.text, slide.button?.text].map(t).filter(Boolean).join(" · "));
+          break;
+        case "flashcards": if (el.title) lines.push(t(el.title)); lines.push(...el.cards.map(c => t(c.front))); break;
+        case "range_bars":
+          if (el.title) lines.push(t(el.title));
+          for (const row of el.items) lines.push(`${t(row.label)} ${row.min}–${row.max} ${t(el.unit)} ${t(row.note)}`.trim());
+          break;
+        case "slider": case "rating": {
+          const value = hasVal(el.name) ? valOf(el.name) : mode === "snapshot" ? undefined : el.default_value ?? (el.tag === "slider" ? el.min ?? 0 : "");
+          const unit = el.tag === "rating" ? "/5" : el.unit ? ` ${t(el.unit)}` : "";
+          lines.push(`${t(el.label)}：${typeof value === "number" && !checkNumericFieldValue(el, value, { strict: false }) ? value + unit : "______"}`);
+          break;
+        }
+        case "checklist": {
+          const done = el.elements.filter(c => hasVal(c.name) ? valOf(c.name) === true : mode !== "snapshot" && c.checked).length;
+          lines.push([t(el.title), !ended && `${done}/${el.elements.length}`].filter(Boolean).join(" "));
+          visit(el.elements);
+          break;
+        }
         case "markdown": lines.push(t(el.content)); break;
         case "div": lines.push(t(el.text)); break;
         case "stat": lines.push(`${t(el.label)}：${t(el.value)}${el.unit ? ` ${t(el.unit)}` : ""}${el.note ? `（${t(el.note)}）` : ""}`); break;
         case "badge": lines.push(`[${t(el.text)}]`); break;
-        case "item": lines.push(`- ${t(el.title)}${el.description ? `：${t(el.description)}` : ""}${el.badge ? ` [${t(el.badge.text)}]` : el.value ? ` ${t(el.value)}` : el.button ? ` ${t(el.button.text)}` : ""}`); break;
+        case "item": lines.push(`- ${t(el.title)}${el.description ? `：${t(el.description)}` : ""}${el.badge ? ` [${t(el.badge.text)}]` : el.value ? ` ${t(el.value)}${el.value_sub ? ` ${t(el.value_sub)}` : ""}` : el.rating !== undefined ? ` ★ ${el.rating}/5` : el.button ? ` ${t(el.button.text)}` : ""}`); break;
         case "progress": lines.push(`${el.label ? `${t(el.label)}：` : ""}${el.steps ? el.steps.map((s) => `${t(s.label)}${s.status === "done" ? "✓" : s.status === "current" ? "●" : "○"}`).join(" → ") : `${el.current ?? 0} / ${el.total ?? 0}`}`); break;
         case "share": {
           if (el.title) lines.push(t(el.title));
@@ -2517,7 +2613,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
           });
           break;
         }
-        case "callout": lines.push(`${el.title ? `${t(el.title)}：` : ""}${t(el.content)}`); break;
+        case "callout": lines.push(`${el.title ? `${t(el.title)}：` : ""}${t(el.content)}${el.badge ? ` [${t(el.badge.text)}]` : ""}${el.button ? ` ${t(el.button.text)}` : ""}`); break;
         case "trend": {
           if (el.title) lines.push(t(el.title));
           const u = el.unit ? t(el.unit) : undefined;
@@ -2601,7 +2697,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
           break;
         }
         case "checker": {
-          const checked = hasVal(el.name) ? Boolean(valOf(el.name)) : Boolean(el.checked);
+          const checked = hasVal(el.name) ? valOf(el.name) === true : mode !== "snapshot" && Boolean(el.checked);
           lines.push(`${checked ? "☑" : "☐"} ${t(el.text) || t(el.label) || ""}`);
           break;
         }
@@ -2625,7 +2721,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
  */
 export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | "values" | "result">): string {
   if (record.status === "done") {
-    const snapshotValues = record.result?.values ?? record.result?.fields;
+    const snapshotValues = { ...record.result?.fields, ...record.result?.values };
     return cardPlainText(record.card, {
       mode: "snapshot",
       values: snapshotValues,
@@ -2667,4 +2763,215 @@ export function cardHistorySummary(card: Card): string {
 /** 回复给模型看的历史：卡片只留一行摘要。 */
 export function replyHistoryText(source: string): string {
   return parseReply(source).segments.map((s) => (s.type === "text" ? s.text : cardHistorySummary(s.card))).join("\n\n");
+}
+
+// Scan complete tokens once, skipping literal Markdown and quoted attributes.
+const ATOMIC = new Set(["tabs", "tab", "stats", "checklist", "carousel", "slide", "collage", "flashcards", "flash"]);
+type Token = { start: number; end: number; name: string; open?: ScannedTag; partial?: boolean };
+function* tokens(source: string, start = 0): Generator<Token> {
+  const code = new CodeTracker(source);
+  for (let i = start; i < source.length;) {
+    const line = code.line(i);
+    if (line.handled) { i = line.next; continue; }
+    if (code.atLineStart(i) && /^\s*[|｜]/.test(source.slice(i, source.indexOf("\n", i) < 0 ? undefined : source.indexOf("\n", i)))) {
+      const nl = source.indexOf("\n", i);
+      i = nl < 0 ? source.length : nl + 1;
+      continue;
+    }
+    if (source[i] === "`") { i += code.backtick(i); continue; }
+    if (code.inCode || source[i] !== "<" || source[i - 1] === "\\") { code.newline(i++); continue; }
+    const close = matchCloseTagAt(source, i);
+    const open = scanTagAt(source, i);
+    const tag = open ?? close;
+    if (!tag) {
+      if (/^<\/?(?:[a-z][\w-]*(?:\s|$)|$)/i.test(source.slice(i))) {
+        yield { start: i, end: source.length, name: "", partial: true };
+        return;
+      }
+      i++; continue;
+    }
+    yield { start: i, end: tag.end, name: tag.name, open: open ?? undefined };
+    i = tag.end;
+  }
+}
+function incompleteToken(source: string) {
+  for (const token of tokens(source)) if (token.partial) return token.start;
+  return -1;
+}
+function readAtomic(source: string, parent: ScannedTag) {
+  const missing = { inner: "", end: source.length, closed: false, limit: false };
+  if (parent.selfClosing) return { ...missing, end: parent.end, closed: true };
+  const stack = [parent.name];
+  for (const token of tokens(source, parent.end)) {
+    if (token.partial) break;
+    if (token.open) {
+      if (!token.open.selfClosing && token.name !== "br") {
+        if (stack.length >= 4) return { ...missing, limit: true };
+        stack.push(token.name);
+      }
+    } else if (token.name !== stack.pop()) return missing;
+    else if (!stack.length) return { inner: source.slice(parent.end, token.start), end: token.end, closed: true, limit: false };
+  }
+  return missing;
+}
+function broken(ctx: Ctx, code: string, message: string): never[] {
+  ctx.interactionBroken = true;
+  issue(ctx, code, message, "error");
+  return [];
+}
+function optionalText(attrs: AttrMap, key: string) {
+  const value = trim(attrStr(attrs, key));
+  return value ? { [key]: value } : {};
+}
+function boolAttr(ctx: Ctx, attrs: AttrMap, key: string) {
+  if (!(key in attrs)) return {};
+  if (![true, "true", "false", "1", "0"].includes(attrs[key]!)) broken(ctx, "invalid_attribute", `${key} 应为布尔值`);
+  return { [key]: attrFlag(attrs, key) };
+}
+function badgeAttrs(ctx: Ctx, { name, attrs }: ScannedTag) {
+  const text = trim(attrStr(attrs, "badge"));
+  return text ? { badge: { text, tone: badgeTone(ctx, attrStr(attrs, "badge-tone"), name) } } : {};
+}
+function numericElement(ctx: Ctx, { name: tag, attrs }: ScannedTag): CardElement[] {
+  ctx.strictNames = true;
+  unknownAttrs(ctx, tag, attrs);
+  const name = attrStr(attrs, "name");
+  const label = trim(attrStr(attrs, "label"));
+  if (!validName(name) || !label) return broken(ctx, "invalid_field_name", `<${tag}> 需要有效的 name 和 label`);
+  const config: Record<string, number> = {};
+  for (const key of ["min", "max", "step", "default"]) if (key in attrs) {
+    const n = parseDecimal(attrStr(attrs, key));
+    if (n === undefined || (tag === "rating" && key !== "default")) return broken(ctx, `invalid_${tag}`, `<${tag}> ${key} 无效`);
+    config[key === "default" ? "default_value" : key] = n;
+  }
+  const base = { name, label, ...config, ...optionalText(attrs, "hint"), ...boolAttr(ctx, attrs, "required") };
+  const field = tag === "slider" ? { tag, ...base, ...optionalText(attrs, "unit") } as const : { tag: "rating", ...base } as const;
+  if ((tag === "slider" ? !sliderScale(config) : "unit" in attrs) || ("default_value" in config && checkNumericFieldValue(field, config.default_value, { strict: true }))) return broken(ctx, `invalid_${tag}`, `<${tag}> 范围、步长或初值无效`);
+  return [field];
+}
+function tailButton(ctx: Ctx, source: string, closed: boolean) {
+  const first = tokens(source).next().value as Token | undefined;
+  if (!first) return { content: source.trim() };
+  const content = source.slice(0, first.start).trim();
+  if (!closed && ctx.streaming) return { content };
+  const found = first.open && readAtomic(source, first.open);
+  if (!closed || !first.open || first.name !== "button" || !found?.closed || source.slice(found.end).trim() || !tokens(found.inner).next().done) {
+    broken(ctx, "invalid_nesting", "只允许末尾一个直接按钮");
+    return { content };
+  }
+  return { content, button: buildButton(ctx, first.open.attrs, found.inner, true) };
+}
+function pages(ctx: Ctx, body: string, name: string): CardElement[] {
+  ctx.strictNames = true;
+  const allowed = ["input", "choice", "option", "date", "time", "datetime", "toggle", "slider", "rating", "button"];
+  for (const { open } of tokens(body)) if (open) {
+    if (!allowed.includes(open.name)) return broken(ctx, "invalid_paging", "分页只允许直接字段和最后一个提交按钮");
+    if (!["button", "option"].includes(open.name) && !validName(open.attrs.name)) return broken(ctx, "invalid_field_name", "分页题目必须有有效名称");
+    if (open.name === "button" && (!attrFlag(open.attrs, "submit") || "url" in open.attrs || "reset" in open.attrs)) return broken(ctx, "invalid_paging", "分页需要显式提交按钮");
+  }
+  const elements = parseBody(body, ctx);
+  return [{ tag: "form", name, paged: true, elements }];
+}
+function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardElement[] {
+  const { name, attrs } = parent;
+  unknownAttrs(ctx, name, attrs);
+  const title = optionalText(attrs, "title");
+  const invalid = () => broken(ctx, "invalid_nesting", `<${name}> 子项、数量或层级不正确`);
+  if (name === "form") return pages(ctx, body, trim(attrStr(attrs, "name")) ?? "siuPages");
+  if (name === "collage") {
+    const images = [];
+    for (const line of body.trim().split("\n")) {
+      if (!line.trim()) continue;
+      const match = line.match(IMAGE_LINE);
+      if (!match || images.length >= 12) return invalid();
+      if (!safeHttps(match[2])) {
+        issue(ctx, "invalid_url", "拼贴只接受 HTTPS 图片");
+        return [{ tag: "div", text: match[1] || "图片" }];
+      }
+      images.push({ tag: "img" as const, src: match[2], alt: match[1] });
+    }
+    return images.length >= 2 ? [{ tag: "collage", images }] : invalid();
+  }
+  const expected: Record<string, string> = { checklist: "toggle", tabs: "tab", flashcards: "flash", stats: "stat", carousel: "slide", bars: "part" };
+  const children: { open: ScannedTag; inner: string }[] = [];
+  let pos = 0;
+  while (pos < body.length) {
+    if (/\s/.test(body[pos]!)) { pos++; continue; }
+    const open = scanTagAt(body, pos);
+    if (!open || open.name !== expected[name] || children.length >= 30) return invalid();
+    const found = readAtomic(body, open);
+    if (!found.closed || (found.inner.trim() && !["tab", "slide"].includes(open.name))) return invalid();
+    if (!["toggle", "stat", "part"].includes(open.name)) unknownAttrs(ctx, open.name, open.attrs);
+    children.push({ open, inner: found.inner });
+    pos = found.end;
+  }
+  if (name === "checklist") {
+    ctx.strictNames = true;
+    const elements = [];
+    for (const { open: { attrs: a } } of children) {
+      unknownAttrs(ctx, "toggle", a);
+      const text = trim(attrStr(a, "label"));
+      if (!validName(a.name) || !text) return broken(ctx, "invalid_field_name", "清单项目需要 name 和 label");
+      elements.push({ tag: "checker" as const, name: a.name, text, ...optionalText(a, "hint"), ...boolAttr(ctx, a, "checked") });
+    }
+    if (elements.length === 1) { issue(ctx, "invalid_nesting", "单项清单按开关显示"); return elements; }
+    return elements.length ? [{ tag: "checklist", ...title, ...boolAttr(ctx, attrs, "reset"), elements }] : invalid();
+  }
+  if (children.length < 2 || (["tabs", "stats"].includes(name) && children.length > 6) || (name === "carousel" && children.length > 10)) return invalid();
+  if (name === "stats") {
+    if (attrs.layout !== undefined && attrs.layout !== "grid") return invalid();
+    const elements = parseBody(body, ctx).filter(e => e.tag === "stat");
+    return elements.length === children.length ? [{ tag: "stats", ...(attrs.layout ? { layout: "grid" } : {}), elements }] : invalid();
+  }
+  if (name === "tabs") {
+    const tabs = [];
+    for (const { open, inner } of children) {
+      for (const token of tokens(inner)) if (!["item", "badge", "stat", "stats", "callout", "progress", "share", "part", "trend", "series", "point", "bars", "timeline", "event", "br"].includes(token.name)) return invalid();
+      const label = trim(attrStr(open.attrs, "label"));
+      if (!label) return invalid();
+      const elements = parseBody(inner, ctx) as import("./types.js").CardTabContent[];
+      tabs.push({ label, elements });
+    }
+    return [{ tag: "tabs", ...optionalText(attrs, "label"), tabs }];
+  }
+  if (name === "flashcards") {
+    const cards = [];
+    for (const { open: { attrs: a } } of children) {
+      const front = trim(attrStr(a, "front")), back = trim(attrStr(a, "back"));
+      if (!front || !back || "name" in a) return invalid();
+      cards.push({ front, back, ...optionalText(a, "hint") });
+    }
+    return [{ tag: "flashcards", ...title, cards }];
+  }
+  if (name === "carousel") {
+    const slides = [];
+    for (const { open, inner } of children) {
+      const a = open.attrs;
+      const title = trim(attrStr(a, "title"));
+      if (!title) return invalid();
+      if (!safeHttps(a.cover)) {
+        broken(ctx, "invalid_url", "轮播封面需要有效的 HTTPS 地址");
+        return [{ tag: "div", text: trim(attrStr(a, "alt")) ?? title }];
+      }
+      const { content, button } = tailButton(ctx, inner, true);
+      if (content) return invalid();
+      const rating = parseDecimal(attrStr(a, "rating"));
+      if ("rating" in a && !validScore(rating)) return broken(ctx, "invalid_rating", "静态评分无效");
+      const points = attrStr(a, "points")?.split("|").map(p => p.trim());
+      slides.push({ title, cover: a.cover, ...optionalText(a, "alt"), ...optionalText(a, "source"), ...optionalText(a, "subtitle"),
+        ...optionalText(a, "value"), ...badgeAttrs(ctx, open), ...(rating !== undefined ? { rating } : {}), ...(points ? { points } : {}), ...(button ? { button } : {}) });
+    }
+    return [{ tag: "carousel", ...title, slides }];
+  }
+  const items = [];
+  for (const { open: { attrs: a } } of children) {
+    const min = parseDecimal(attrStr(a, "min")), max = parseDecimal(attrStr(a, "max"));
+    const label = trim(attrStr(a, "label")), note = trim(attrStr(a, "sub"));
+    if (!label || min === undefined || max === undefined || min > max || "value" in a || "sort" in attrs || "order" in attrs) {
+      issue(ctx, "invalid_range", "区间需提供 label 和有序的 min、max，不能混用 value 或排序");
+      return children.map(({ open: { attrs: part } }) => ({ tag: "div", text: [part.label, part.min, part.max, part.value].filter(Boolean).join(" · ") }));
+    }
+    items.push({ label, min, max, ...(note ? { note } : {}) });
+  }
+  return [{ tag: "range_bars", ...title, ...optionalText(attrs, "unit"), items }];
 }

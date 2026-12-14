@@ -5,7 +5,7 @@ export type CardButtonType = "primary_filled" | "default" | "danger" | "text";
 export type CardInputType = "text" | "multiline_text" | "password" | "number";
 export type CardBadgeTone = "success" | "active" | "warning" | "danger" | "neutral";
 export type CardStatTone = "good" | "bad" | "neutral";
-export type CardCalloutTone = "info" | "warning" | "danger";
+export type CardCalloutTone = "success" | "info" | "warning" | "danger";
 export type CardProgressStepStatus = "done" | "current" | "todo";
 export type CardShareStyle = "ring" | "bar";
 export type CardTrendStyle = "line" | "bar";
@@ -58,6 +58,7 @@ export interface CardTable extends CardElementBase {
 }
 
 export interface CardForm extends CardElementBase {
+  paged?: boolean;
   tag: "form";
   name: string;
   elements: CardElement[];
@@ -75,6 +76,8 @@ export interface CardColumnSet extends CardElementBase {
 }
 
 export interface CardCollapsiblePanel extends CardElementBase {
+  subtitle?: CardText;
+  controls?: boolean;
   tag: "collapsible_panel";
   header: { title: CardText | { content: CardText } };
   expanded?: boolean;
@@ -172,6 +175,7 @@ export interface CardDateTimePicker extends CardElementBase {
 }
 
 export interface CardChecker extends CardElementBase {
+  hint?: CardText;
   tag: "checker";
   name?: string;
   label?: CardText;
@@ -180,6 +184,7 @@ export interface CardChecker extends CardElementBase {
 }
 
 export interface CardButton extends CardElementBase {
+  hint?: CardText;
   tag: "button";
   text: CardText;
   type?: CardButtonType;
@@ -222,6 +227,8 @@ export interface CardTextWithBadges {
 }
 
 export interface CardStat extends CardElementBase {
+  icon?: string;
+  badge?: CardBadgeValue;
   tag: "stat";
   label: CardText;
   value: CardText;
@@ -233,6 +240,9 @@ export interface CardStat extends CardElementBase {
 }
 
 export interface CardItem extends CardElementBase {
+  value_sub?: CardText;
+  value_tone?: CardStatTone;
+  rating?: number;
   tag: "item";
   title: CardText;
   description?: CardText;
@@ -259,6 +269,8 @@ export interface CardProgress extends CardElementBase {
 }
 
 export interface CardCallout extends CardElementBase {
+  badge?: CardBadgeValue;
+  button?: CardButton;
   tag: "callout";
   tone?: CardCalloutTone;
   title?: CardText;
@@ -359,7 +371,8 @@ export type CardElement =
   | CardShare
   | CardTrend
   | CardBars
-  | CardTimeline;
+  | CardTimeline
+  | CardV02Element;
 
 export interface CardHeader {
   title: CardText | { content: CardText };
@@ -487,3 +500,95 @@ export interface CardFeedback {
   errors?: Record<string, string>;
   unavailable?: string;
 }
+
+export type CardSpec = Card;
+export type CardValues = Record<string, unknown>;
+
+export interface CardSlider extends CardElementBase {
+  tag: "slider";
+  name: string;
+  label: CardText;
+  hint?: CardText;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: CardText;
+  default_value?: number;
+  required?: boolean;
+}
+export interface CardRating extends CardElementBase {
+  tag: "rating";
+  name: string;
+  label: CardText;
+  hint?: CardText;
+  default_value?: number;
+  required?: boolean;
+}
+export interface CardChecklist extends CardElementBase {
+  tag: "checklist";
+  title?: CardText;
+  reset?: boolean;
+  elements: Array<CardChecker & { name: string }>;
+}
+export interface CardStats extends CardElementBase {
+  tag: "stats";
+  layout?: "grid";
+  elements: CardStat[];
+}
+export interface CardRangeBarItem {
+  label: CardText;
+  min: number;
+  max: number;
+  note?: CardText;
+}
+export interface CardRangeBars extends CardElementBase {
+  tag: "range_bars";
+  title?: CardText;
+  unit?: CardText;
+  items: CardRangeBarItem[];
+}
+export interface CardCollage extends CardElementBase {
+  tag: "collage";
+  images: CardImg[];
+}
+export interface CardSlide {
+  title: CardText;
+  cover: string;
+  alt?: CardText;
+  source?: CardText;
+  subtitle?: CardText;
+  points?: CardText[];
+  value?: CardText;
+  rating?: number;
+  badge?: CardBadgeValue;
+  button?: CardButton;
+}
+export interface CardCarousel extends CardElementBase {
+  tag: "carousel";
+  title?: CardText;
+  slides: CardSlide[];
+}
+export interface CardFlash {
+  front: CardText;
+  back: CardText;
+  hint?: CardText;
+}
+export interface CardFlashcards extends CardElementBase {
+  tag: "flashcards";
+  title?: CardText;
+  cards: CardFlash[];
+}
+export type CardTabContent =
+  | CardMarkdown | CardDiv | CardHr | CardImg | CardTable | CardBadge
+  | CardStat | CardStats | CardProgress | CardShare | CardTrend
+  | CardBars | CardRangeBars | CardTimeline
+  | (CardItem & { button?: never; behaviors?: never })
+  | (CardCallout & { button?: never })
+export interface CardTab { label: CardText; elements: CardTabContent[] }
+export interface CardTabs extends CardElementBase {
+  tag: "tabs";
+  label?: CardText;
+  tabs: CardTab[];
+}
+export type CardV02Element = CardSlider | CardRating | CardChecklist | CardTabs
+  | CardCarousel | CardCollage | CardStats | CardRangeBars | CardFlashcards

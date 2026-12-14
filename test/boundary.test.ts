@@ -72,6 +72,9 @@ describe("package import boundaries", () => {
             spec === "react-dom/client" ||
             spec === "vite" ||
             spec === "@vitejs/plugin-react" ||
+            // the demo's quick-start snippet shows consumers importing the package by name
+            spec === "simple-intelligent-ui" ||
+            spec.startsWith("simple-intelligent-ui/") ||
             (relFile === "demo/vite.config.ts" && spec.startsWith("node:"));
           expect(allowed, `${relFile} has disallowed external import "${spec}"`).toBe(true);
         } else if (relFile.startsWith("test/")) {

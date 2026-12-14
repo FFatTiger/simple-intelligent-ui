@@ -40,3 +40,18 @@ it("retains only the outer focus indicator for stepped number inputs", () => {
   expect(css).toContain('.hc .hc-number .hc-input:focus{box-shadow:none;}');
   expect(css).toContain('.hc .hc-number:focus-within');
 });
+
+it("keeps stand-alone actions full width and two adjacent actions equally sized", () => {
+  const bar = '.hc .hc-actions:not(.stack,.hc-column *,.hc-inline-form *)';
+  expect(css).toContain(`${bar} >:only-child{width:100%; align-self:stretch; flex:1 1 100%;`);
+  expect(css).toContain(`${bar}:has(>:nth-child(2):last-child){display:grid; grid-template-columns:repeat(2,minmax(0,1fr));`);
+  expect(css).toContain('.hc .hc-form:not(.hc-inline-form) > .hob-btn,.hc .hc-elements > .hob-btn{align-self:stretch; width:100%;');
+  expect(css).toContain('--_siu-action-single:38px; --_siu-action-pair:36px;');
+  expect(css).toContain('--_siu-action-single:44px; --_siu-action-pair:44px;');
+});
+
+it("draws a continuous focus outline above the inset stepper buttons", () => {
+  expect(css).toContain('.hc .hc-number:focus-within,.hc .hc-date:focus-within{outline:1.5px solid var(--_siu-text); outline-offset:-1.5px; box-shadow:none;}');
+  expect(css).toContain('.hc .hc-number button{margin:3px; width:32px; height:32px; border-radius:7px;');
+  expect(css).toContain('.hc .hc-number button:enabled:hover{color:var(--_siu-text); background-color:color-mix(in srgb,var(--_siu-text) 8%,transparent);}');
+});

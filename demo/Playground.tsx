@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { parseReply } from "../src/index.js";
 import { playbackOffsets, SCENE_GROUPS, type DemoExample } from "./examples.js";
 import { Reply, useCardRecords, type EventEntry } from "./reply.js";
@@ -72,23 +72,34 @@ function Inspector({ s, text, edit, events, close }: {
   );
 }
 
-/** A run owns the stream, edited source and card records. A new scene cancels all three together. */
-function useStream(example: DemoExample, lang: Lang, animate: boolean) {
-  const [source, setSource] = useState(example.reply);
-  const [offset, setOffset] = useState(animate ? 0 : source.length);
+/** A run owns the stream, edited source and card records. */
+function useStream(initialText: string, lang: Lang, animate: boolean) {
+  const [source, setSource] = useState(initialText);
+  const [offset, setOffset] = useState(animate && !motion.matches ? 0 : initialText.length);
   const [events, setEvents] = useState<EventEntry[]>([]);
+  const [holdFrom, setHoldFrom] = useState(animate && !motion.matches ? 0.42 : 0);
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
   const seq = useRef(0);
   const cards = useCardRecords((kind, payload) => {
     const entry = { id: ++seq.current, kind, time: new Date().toTimeString().slice(0, 8), payload };
     setEvents(prev => [entry, ...prev].slice(0, 30));
   });
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
   const frame = useRef(0);
-  function play(text: string, stream: boolean) {
+  const play = useCallback((text: string, stream: boolean, language: Lang) => {
     cancelAnimationFrame(frame.current);
+    sourceRef.current = text;
     setSource(text);
-    if (!stream || !text || motion.matches) return setOffset(text.length);
+    if (!stream || !text || motion.matches) {
+      setHoldFrom(0);
+      setOffset(text.length);
+      return;
+    }
+    setHoldFrom(0.42);
     setOffset(0);
-    const offsets = playbackOffsets(text, lang);
+    const offsets = playbackOffsets(text, language);
     const start = performance.now();
     const duration = Math.min(3000, Math.max(2000, offsets.length * 50));
     let previous = 0;
@@ -101,56 +112,62 @@ function useStream(example: DemoExample, lang: Lang, animate: boolean) {
       if (count < offsets.length) frame.current = requestAnimationFrame(tick);
     }
     frame.current = requestAnimationFrame(tick);
-  }
+  }, []);
   useEffect(() => {
-    if (animate) play(example.reply, true);
+    if (animate) play(initialText, true, lang);
     return () => cancelAnimationFrame(frame.current);
   }, []);
-  function reset(text: string, replay: boolean) {
-    cards.reset();
+  const reset = useCallback((text: string, replay: boolean, language: Lang) => {
+    cardsRef.current.reset();
     setEvents([]);
-    play(text, replay);
-  }
-  function finish() {
+    play(text, replay, language);
+  }, [play]);
+  const finish = useCallback(() => {
     cancelAnimationFrame(frame.current);
-    setOffset(source.length);
-  }
-  return { source, offset, cards, events, reset, finish };
+    setOffset(sourceRef.current.length);
+  }, []);
+  return { source, offset, cards, events, holdFrom, setHoldFrom, reset, finish };
 }
 
 export function Playground({ lang }: { lang: Lang }) {
+  const s = T[lang];
   const [scene, setScene] = useState({ id: initial ?? queue[0], serial: 0 });
   const [panel, setPanel] = useState<Panel>(() => param("source") === "1" ? "source" : null);
   const [auto, setAuto] = useState(() => streamOnLoad && !initial && !panel);
-  const [cursor, setCursor] = useState(queue.indexOf(scene.id));
+  const [cursor, setCursor] = useState(() => Math.max(0, queue.indexOf(scene.id)));
   const next = (cursor + 1) % queue.length;
-  const choose = useCallback((id: string) => {
-    // A one-off scene borrows a turn without consuming the next entry in the loop.
-    if (queue.includes(id)) setCursor(queue.indexOf(id));
-    setScene(prev => ({ id, serial: prev.serial + 1 }));
-    setPanel(null);
-  }, []);
-  return (
-    <Player key={`${lang}-${scene.serial}`} lang={lang} example={T[lang].examples.find(e => e.id === scene.id)!}
-      animate={scene.serial ? !motion.matches : streamOnLoad} next={next} choose={choose}
-      auto={auto} setAuto={setAuto} panel={panel} setPanel={setPanel} />
-  );
-}
-
-function Player({ lang, example, animate, next, choose, auto, setAuto, panel, setPanel }: {
-  lang: Lang; example: DemoExample; animate: boolean; next: number; choose: (id: string) => void;
-  auto: boolean; setAuto: (enabled: boolean) => void; panel: Panel; setPanel: (panel: Panel) => void;
-}) {
-  const s = T[lang];
+  const example = s.examples.find(e => e.id === scene.id) ?? s.examples[0];
   const index = queue.indexOf(example.id);
+
   const stage = useRef<HTMLDivElement>(null);
   const sourceButton = useRef<HTMLButtonElement>(null);
   const queueButton = useRef<HTMLButtonElement>(null);
-  const { source, offset, cards, events, reset, finish } = useStream(example, lang, animate);
+  const dotButtons = useRef<Array<HTMLButtonElement | null>>([]);
+  const { source, offset, cards, events, holdFrom, setHoldFrom, reset, finish } = useStream(example.reply, lang, streamOnLoad);
+
+  const prevLang = useRef(lang);
+  useEffect(() => {
+    if (prevLang.current === lang) return;
+    prevLang.current = lang;
+    const translated = T[lang].examples.find(e => e.id === scene.id) ?? T[lang].examples[0];
+    setScene(prev => ({ ...prev, serial: prev.serial + 1 }));
+    reset(translated.reply, false, lang);
+  }, [lang, scene.id, reset]);
+
   const streaming = offset < source.length;
-  const percent = streaming ? Math.floor(offset / source.length * 100) : 100;
+  const percent = streaming && source.length ? Math.floor(offset / source.length * 100) : 100;
   const holding = auto && !streaming && !panel;
-  const pause = () => setAuto(false);
+  const pause = useCallback(() => setAuto(false), []);
+
+  const choose = useCallback((id: string) => {
+    // A one-off scene borrows a turn without consuming the next entry in the loop.
+    if (queue.includes(id)) setCursor(queue.indexOf(id));
+    const target = T[lang].examples.find(e => e.id === id)!;
+    setScene(prev => ({ id, serial: prev.serial + 1 }));
+    setPanel(null);
+    reset(target.reply, !motion.matches, lang);
+  }, [lang, reset]);
+
   useEffect(() => {
     if (!holding) return;
     const timer = window.setTimeout(() => choose(queue[next]), holdMs);
@@ -178,40 +195,64 @@ function Player({ lang, example, animate, next, choose, auto, setAuto, panel, se
       motion.removeEventListener("change", reduce);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [source]);
+  }, [finish]);
 
-  function close() {
+  const close = useCallback(() => {
     (panel === "source" ? sourceButton : queueButton).current?.focus({ preventScroll: true });
     setPanel(null);
-  }
+  }, [panel]);
   useEffect(() => {
     if (!panel) return;
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) close(); };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [panel]);
+  }, [panel, close]);
 
   function showScene(id: string) {
-    if (stage.current!.getBoundingClientRect().top < 56) stage.current!.scrollIntoView({ behavior: "instant" });
+    if (stage.current && stage.current.getBoundingClientRect().top < 56) {
+      stage.current.scrollIntoView({ behavior: "instant" });
+    }
     choose(id);
   }
+
+  function onDotKeyDown(e: ReactKeyboardEvent, currentIdx: number) {
+    let target = -1;
+    if (e.key === "ArrowRight") target = (currentIdx + 1) % queue.length;
+    else if (e.key === "ArrowLeft") target = (currentIdx - 1 + queue.length) % queue.length;
+    else if (e.key === "Home") target = 0;
+    else if (e.key === "End") target = queue.length - 1;
+    if (target < 0) return;
+    e.preventDefault();
+    showScene(queue[target]);
+    dotButtons.current[target]?.focus({ preventScroll: true });
+  }
+
+  function renderFill(fillKey: string) {
+    if (streaming) {
+      return (
+        <span
+          key={fillKey}
+          className="d-dot-fill is-streaming"
+          style={{ transform: `scaleX(${Math.max(0.06, (percent / 100) * 0.42)})` }}
+        />
+      );
+    }
+    if (holding) {
+      return (
+        <span
+          key={`${fillKey}-hold-${holdFrom}`}
+          className="d-dot-fill is-holding"
+          style={{ "--d-from": String(holdFrom), animationDuration: `${holdMs}ms` } as CSSProperties}
+        />
+      );
+    }
+    return <span key={fillKey} className="d-dot-fill" style={{ transform: "scaleX(1)" }} />;
+  }
+
   return (
-    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto}>
-      <div className="d-stage" ref={stage} data-streaming={streaming}>
-        <div className="d-progress" aria-hidden="true">
-          <div className="d-track" key={cards.generation} style={{ transform: `scaleX(${percent / 100})` }} />
-          {holding && <div className="d-countdown" style={{ animationDuration: `${holdMs}ms` }} />}
-        </div>
-        <div className="d-status">
-          <div><i className="d-dot" />{streaming ? <>{s.streaming} <span>{percent}%</span></> : <>
-            <strong>{s.sceneNames[index] ?? example.label}</strong><span>· {s.ready}</span>
-          </>}</div>
-          <div>
-            {index >= 0 && <span className="d-position">{index + 1} / {queue.length}</span>}
-            {auto ? <span className="d-up-next">{s.next}{lang === "zh" ? "：" : ": "}{s.sceneNames[next]}</span> : s.paused}
-          </div>
-        </div>
-        <div className="d-conversation">
+    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto} data-streaming={streaming}>
+      <div className="d-stage-wrap" ref={stage}>
+        <div key={`${lang}-${scene.serial}`} className="d-conversation">
           <p className="d-user">{example.prompt}</p>
           <div className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
             onFocusCapture={pause} onInputCapture={pause} onKeyDownCapture={pause}>
@@ -219,34 +260,97 @@ function Player({ lang, example, animate, next, choose, auto, setAuto, panel, se
           </div>
         </div>
       </div>
-      <div className="d-controls">
-        <button className="d-next" onClick={() => showScene(queue[next])}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 9a7 7 0 1 0-2 6M17 4v5h-5" /></svg>{s.change}
+
+      <div className="d-banner-nav">
+        <button
+          type="button"
+          className="d-play-toggle"
+          aria-label={auto ? s.pause : s.resume}
+          title={auto ? s.pause : s.resume}
+          onClick={() => {
+            if (!auto) {
+              setPanel(null);
+              if (!streaming) setHoldFrom(0);
+            }
+            setAuto(!auto);
+          }}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            {auto
+              ? <path fill="currentColor" d="M4.5 3.2h2.3v9.6H4.5zM9.2 3.2h2.3v9.6H9.2z" />
+              : <path fill="currentColor" d="M5.2 3.2 12.6 8 5.2 12.8z" />}
+          </svg>
         </button>
-        <button className="d-auto" aria-label={auto ? s.pause : s.resume} onClick={() => {
-          if (!auto) setPanel(null);
-          setAuto(!auto);
-        }}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d={auto ? "M5 4h3v12H5zM12 4h3v12h-3z" : "M5 3l12 7-12 7z"} /></svg>
-          <span>{auto ? s.pause : s.resume}</span>
-        </button>
-        <button className="d-replay" aria-label={s.replay} onClick={() => reset(source, true)}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9a7 7 0 1 1 2 6M3 4v5h5" /></svg><span>{s.replay}</span>
-        </button>
-        <button ref={sourceButton} aria-expanded={panel === "source"} aria-controls="source" onClick={() => {
+
+        <div className="d-dots-pill" role="tablist" aria-label={s.loop}>
+          {queue.map((id, i) => {
+            const active = id === example.id;
+            const name = s.sceneNames[i];
+            return (
+              <button
+                key={id}
+                ref={el => { dotButtons.current[i] = el; }}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={`${i + 1} / ${queue.length} · ${name}`}
+                data-tip={name}
+                className="d-dot-btn"
+                data-active={active || undefined}
+                onClick={() => showScene(id)}
+                onKeyDown={e => onDotKeyDown(e, i)}
+              >
+                <span className="d-dot-track">
+                  {active && renderFill(`${id}-${cards.generation}`)}
+                </span>
+              </button>
+            );
+          })}
+          {index < 0 && (
+            <>
+              <span className="d-dot-divider" aria-hidden="true" />
+              <button
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-label={example.label}
+                data-tip={example.label}
+                className="d-dot-btn"
+                data-active="true"
+                onClick={() => reset(source, true, lang)}
+              >
+                <span className="d-dot-track">
+                  {renderFill(`${example.id}-${cards.generation}`)}
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="d-stage-meta">
+        <span className="d-scene-label">
+          <i className={`d-dot${streaming ? " is-live" : ""}`} />
+          <strong>{index >= 0 ? s.sceneNames[index] : example.label}</strong>
+          {streaming && <span className="d-pct">{percent}%</span>}
+        </span>
+        <span className="d-meta-sep" aria-hidden="true">·</span>
+        <button type="button" onClick={() => reset(source, true, lang)}>{s.replay}</button>
+        <button type="button" ref={sourceButton} aria-expanded={panel === "source"} aria-controls="source" onClick={() => {
           pause();
           setPanel(panel === "source" ? null : "source");
         }}>{s.viewSource}</button>
-        <button className="d-list" ref={queueButton} aria-expanded={panel === "queue"} aria-controls="queue"
+        <button type="button" className="d-list" ref={queueButton} aria-expanded={panel === "queue"} aria-controls="queue"
           onClick={() => setPanel(panel === "queue" ? null : "queue")}>
-          {s.queue}<span> · {example.label}</span><i className="d-arrow" />
+          {s.queue}<i className="d-arrow" />
         </button>
       </div>
+
       <div className="d-fold" id="queue" inert={panel !== "queue"}><div>
         <Queue s={s} current={example.id} next={next} choose={showScene} />
       </div></div>
       <div className="d-fold" id="source" inert={panel !== "source"}><div>
-        <Inspector s={s} text={source} edit={text => reset(text, false)} events={events} close={close} />
+        <Inspector s={s} text={source} edit={text => reset(text, false, lang)} events={events} close={close} />
       </div></div>
     </section>
   );

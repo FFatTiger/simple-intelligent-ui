@@ -14,7 +14,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 - \`title\` 是标题；不写时卡片内第一行 \`# 标题\` 当标题，它后面一行普通文字当副标题。
 - \`badge\` 是标题旁的短状态词，\`tone\` 是它的语气：\`success\`、\`info\`、\`warning\`、\`danger\`、\`neutral\`。
 - 卡片内照常写普通 Markdown：段落、列表、加粗、链接、行内代码、代码块、GFM 表格、单独一行的 \`---\`、单独一行的 \`![说明](https://...)\` 图片。
-- 写法上的小错不吃亏：不认识的属性会忽略，漏了 \`</card>\` 会补到回复结尾，解析不了的部分当普通文字显示；单张卡片超过 200 个组件或 100 KB 等校验不通过时会按只读显示。Hob 会把写错的地方告诉你，下次改对就行。
+- 写法上的小错不吃亏：不认识的属性会忽略，漏了 \`</card>\` 会补到回复结尾，解析不了的部分当普通文字显示；单张卡片超过 200 个组件或 100 KB 等校验不通过时会按只读显示。
 
 ## 展示组件
 
@@ -83,7 +83,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 |---|---|---|
 | \`title\` | 是 | 条目主标题；也可写在标签正文里 |
 | \`sub\` | 否 | 标题下一行小字 |
-| \`icon\` | 否 | 左侧线性图标，用 Hob 图标集里的名字（见下） |
+| \`icon\` | 否 | 左侧线性图标，用下列名字（见下） |
 | \`thumb\` | 否 | 左侧缩略图，\`https://\` 地址；和 \`icon\` 二选一 |
 | \`badge\` + \`tone\` | 否 | 右侧徽标 |
 | \`value\` | 否 | 右侧数字或短值 |
@@ -91,7 +91,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 **右侧只能放一样：\`badge\`、\`value\`、子 \`<button>\`、\`rating\` 四选一。** 两样都写时只显示第一样。
 
-可用 \`icon\`（对应 \`web/src/icons.tsx\`）：速查里的 8 个最常用：\`check\`、\`alert\`、\`clock\`、\`user\`、\`doc\`、\`file\`、\`star\`、\`info\`；其余：\`folder\`、\`table\`、\`code\`、\`globe\`、\`mail\`、\`cal\`、\`bell\`、\`lock\`、\`key\`、\`server\`、\`chart\`、\`tasks\`、\`image\`、\`dl\`、\`retry\`、\`book\`、\`term\`、\`bulb\`、\`layers\`、\`archive\`、\`storage\`、\`backup\`。不在表里的名字会被忽略。
+可用 \`icon\`：速查里的 8 个最常用：\`check\`、\`alert\`、\`clock\`、\`user\`、\`doc\`、\`file\`、\`star\`、\`info\`；其余：\`folder\`、\`table\`、\`code\`、\`globe\`、\`mail\`、\`cal\`、\`bell\`、\`lock\`、\`key\`、\`server\`、\`chart\`、\`tasks\`、\`image\`、\`dl\`、\`retry\`、\`book\`、\`term\`、\`bulb\`、\`layers\`、\`archive\`、\`storage\`、\`backup\`。不在表里的名字会被忽略。
 
 ### 阶段进度 \`<progress>\`
 
@@ -285,12 +285,12 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 交互卡片分三种，按有没有回话按钮来分（\`url\` 链接按钮不算）：
 
-- **问题卡（带按钮）**：用户在卡片里改字段时，值会随时保存到服务端（刷新、换设备都在），但不会叫醒你；按下任何一个按钮（\`url\` 链接按钮除外）才算回话——整张卡片此刻所有字段的值会作为一条消息回到对话，卡片随之定格（标题旁标「已提交」，不能再改）。要用户答一个问题、确认方案或拿主意，就放按钮。
-- **活卡片（有字段、没按钮）**：永远不定格，用户可以随时勾选或修改，不会叫醒你；你下一次在这个对话里开口时，会收到一句事实说明上次以后用户改了哪些字段、现在是什么值。适合给用户一份自己边做边勾的清单或随时调整的记录。
-- **快捷提问（只有一道单选、没有别的字段、也没有按钮）**：选项会直接画成按钮，用户点一个就是回答并定格，适合只要在两三个选项里点一下的场景。
+- **问题卡**：改字段只更新值。回话按钮提交整卡当前值，链接只导航。保存和定格由接入方决定。
+- **活卡片**：放字段但不放回话按钮，供用户自己调整。
+- **快捷提问**：只有一道单选，且无其他字段或回话按钮时，用户点选即答。
 
 \`\`\`xml
-<!-- 活卡片示例：不放按钮，用户随时勾选，下次对话时你会看到最新状态 -->
+<!-- 活卡片示例 -->
 <card title="阳台多肉换盆准备">
 <toggle name="soil" label="颗粒土与泥炭按 7:3 拌好" />
 <toggle name="pot" label="陶盆底孔垫好防漏网" />
@@ -342,7 +342,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 ### 按钮 \`<button>\`
 
-连着写几个自动排在卡片底部。按下按钮是用户回话的方式：会带上按下那一刻整张卡片所有字段的值回到对话，并把这张卡片定格。
+相邻的按钮自动成组。提交时带上整张卡片的当前字段值。
 
 \`\`\`xml
 <button primary submit>确认报名</button>
@@ -355,8 +355,8 @@ export const CARD_GUIDE_ZH = `# 写卡片
 | 属性 | 说明 |
 |---|---|
 | \`primary\` / \`danger\` / \`ghost\` | 层级：主按钮 / 危险 / 文字按钮；都不写是次要按钮 |
-| \`submit\` | 提交前校验卡片里的必填、范围和日期时间字段（按任意非 \`url\` 按钮都会带上整张卡的值并定格） |
-| \`url\` | 打开一个 \`http(s)://\` 链接，不交回也不定格 |
+| \`submit\` | 提交前校验必填、范围和日期时间字段 |
+| \`url\` | 打开链接，推荐完整 HTTPS 地址 |
 | \`action\` | 点了以后随回执一起传回的动作名（条目里的按钮还会带上条目标题，同名按钮也能分清） |
 
 一张卡片最多一个 \`primary\`；按钮文字写成明确的动作（「锁定这家」「确认报名」），不写「确定」「好的」。
@@ -457,11 +457,38 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 carousel 放 2–10 个 slide。title 和 cover 必填，alt 默认标题。source 最多 32 字。points 用竖线分 1–3 条，每条最多 80 字。末尾可放一个按钮。slide 和 item 的静态 rating 是 0–5，最多一位小数。collage 放 2–12 行单独的图片。连续图片自动拼贴，用独立的 --- 隔开可逐张展示。灯箱和滑动只在本地。图片和内嵌链接用完整 HTTPS 地址，省去账户信息。无效链接不可点，链接不要混写 action 或 submit。
 
+## 本地计算与分步阅读
+
+引用同卡具名字段。根级 \`<calc>\` 定义唯一中间量。用字母或下划线开头，后接字母、数字或下划线，最多 64 字符，避开关键字、函数名和 \`__custom\` 后缀。表达式用花括号包住，普通正文须引用已声明的名称。空值或计算出错显示 —。接入方可以关闭计算，密码字段会让整卡停止计算。
+
+\`\`\`xml
+<card title="费用估算">
+<slider name="n" label="数量" default="20" />
+<calc name="cost" value="{n*2}" />
+<stat label="合计" value="{cost}" />
+<when test="{cost >= 30}"><callout>可用折扣 <badge tone="success">符合条件</badge></callout></when>
+<trend x="n" from="0" to="100" points="40"><series label="费用" value="{cost}" /></trend>
+</card>
+\`\`\`
+
+\`\`\`xml
+<card title="读图步骤">
+<steps initial="1">
+<step title="坐标">核对两轴单位。</step>
+<step title="变化">比较首尾两点。</step>
+</steps>
+</card>
+\`\`\`
+
+支持算术、比较、\`and\`、\`or\`、\`not\`、\`条件 ? 是 : 否\` 及函数 \`min max round floor ceil abs sqrt pow exp ln log10 sum avg if\`。\`round(x, 位数)\` 的位数取 −10 到 10 的整数。单式最多 500 码元，全卡最多 200 个公式槽。曲线横轴用滑块、评分或数字框，端点须合法，1–3 条系列，每条 2–100 个样点。只在本地计算，不接脚本、网络和外部钩子。
+
+\`when\` 和 \`steps\` 都放在根级。每组 2–10 步，每步有标题。每步或条件块放 1–24 个纯展示组件，字段、动作、链接、图片、开关和其他容器放在外面。题干、控件、回执标题和地址保持静态。行内徽标也可写成 \`<badge text="就绪" />\`。
+
 ## 什么时候写卡片
 
 - 先看信息形状：有能单独认出、看状态或接着操作的东西，或几样东西要按同样几个方面比，才做成卡片；一句话能说清的，就是一句话。
-- 选择和信息放在一起给的（先摆出几个方案或几组数据，再让用户选），写在回复的卡片里。卡片里有按钮（含快捷提问）时，写完卡片这一轮就停下，等用户按、结果回来再继续；不放按钮的活卡片不会让这一轮停下。
-- 做事做到一半、必须先问清才能往下做的，用 \`ask_user\`，那是工具调用，会先把这一轮停住。
+- 让用户看完内容就能操作，把选项和相关信息放在一起。
+
 - 徽标和颜色只表达状态；一张卡保持聚焦。汇报结果里要一眼看清的数字、状态、对比放进卡片，和气泡写在同一条回复里；大段分析和长报告不往卡片里塞，用户要留存或细读的完整材料写成文件或页面，结果照样在回复里讲清。
 - 密码、密钥这类值不放进你写的卡片。
 `;
@@ -668,9 +695,9 @@ Place fields directly inside \`<card>\` (wrapping in \`<form name="…">\` is op
 
 Interactive cards fall into three modes based on whether they contain action buttons (ignoring \`url\` link buttons):
 
-- **Question card (has action buttons)**: editing fields saves values silently without triggering a reply; clicking any action button submits all current field values and freezes the card ("Submitted").
-- **Live card (has fields, no action buttons)**: never freezes; the user can toggle or edit values anytime, and the latest edits are surfaced on the next turn.
-- **Quick choice (single \`<choice>\`, no other fields, no buttons)**: renders options directly as buttons; clicking one submits and freezes immediately.
+- **Question**. Edits update fields. A reply button submits the current fields. The host decides whether to save changes or freeze a submitted card.
+- **Live**. Fields without reply buttons let readers adjust values locally.
+- **Quick choice**. A single choice with no other fields or reply buttons submits the selected option immediately.
 
 ### Input \`<input>\`
 
@@ -706,7 +733,7 @@ Interactive cards fall into three modes based on whether they contain action but
 
 ### Button \`<button>\`
 
-Consecutive buttons group into a footer action bar. Clicking a non-\`url\` button submits all current field values and freezes the card.
+Consecutive buttons group into a footer action bar. A reply button submits all current field values.
 
 \`\`\`xml
 <button primary submit>Confirm booking</button>
@@ -821,7 +848,34 @@ Alternatively put one \`<form name="survey" paged>\` last after optional read-on
 
 Use 2–10 slides in a carousel. Supply title and cover. Alt defaults to title. Source allows 32 characters. Separate 1–3 points of up to 80 characters each with pipes. End with up to one button. Static ratings on slides and items allow 0–5 with one decimal place. A collage takes 2–12 standalone image lines. Adjacent images group automatically. Separate with a standalone --- to keep them apart. Previews and swiping stay local. Images and embedded links need full HTTPS URLs without credentials. Invalid links are inert. Keep url separate from action and submit.
 
-Use ask_user if the task must wait for a decision before it can continue.
+
+
+## Local calculations and guided reading
+
+Use named fields on the same card. A root-level \`<calc>\` defines a unique intermediate value. Use a letter or underscore first, then letters, digits or underscores, up to 64 characters. Avoid reserved words, function names and the \`__custom\` suffix. Wrap expressions in braces. Plain text needs a declared reference. Empty or invalid values display as —. A host may disable calculation. A password field disables it for the entire card.
+
+\`\`\`xml
+<card title="Cost estimate">
+<slider name="n" label="Quantity" default="20" />
+<calc name="cost" value="{n*2}" />
+<stat label="Total" value="{cost}" />
+<when test="{cost >= 30}"><callout>Discount available <badge tone="success">Eligible</badge></callout></when>
+<trend x="n" from="0" to="100" points="40"><series label="Cost" value="{cost}" /></trend>
+</card>
+\`\`\`
+
+\`\`\`xml
+<card title="Reading a chart">
+<steps initial="1">
+<step title="Axes">Check units on both axes.</step>
+<step title="Changes">Compare the first and last points.</step>
+</steps>
+</card>
+\`\`\`
+
+Use arithmetic, comparisons, \`and\`, \`or\`, \`not\`, \`condition ? yes : no\` and the functions \`min max round floor ceil abs sqrt pow exp ln log10 sum avg if\`. Use \`round(x, digits)\` with integer digits from −10 to 10. Keep expressions within 500 characters and the card within 200 formula slots. A curve takes a slider, rating or number input, 1–3 series and 2–100 samples. Match the field’s legal endpoints. Keep script, network access and external hooks out of the card.
+
+Place \`when\` and \`steps\` at the root. Use 2–10 titled steps. Put 1–24 display items in each step or condition. Keep fields, actions, links, images, switches and nested containers outside. Keep prompts, controls, receipt titles and URLs static. Inline badge text can also use \`<badge text="Ready" />\`. For the Chinese guide see \`references/zh.md\`.
 
 ## When to Use Cards
 

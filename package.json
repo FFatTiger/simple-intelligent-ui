@@ -50,7 +50,8 @@
     "styles.layer.css",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "skills/simple-intelligent-ui"
   ],
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
@@ -81,6 +82,7 @@
     "test": "vitest run",
     "prepublishOnly": "npm run build && npm run typecheck && npm test",
     "demo": "vite --config demo/vite.config.ts",
-    "demo:build": "vite build --config demo/vite.config.ts"
+    "demo:build": "vite build --config demo/vite.config.ts",
+    "skill": "node scripts/skill.mjs"
   }
 }

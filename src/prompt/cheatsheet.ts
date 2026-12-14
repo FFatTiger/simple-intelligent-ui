@@ -16,8 +16,8 @@ export const CARD_CHEATSHEET_ZH = [
   "- 交互：`<input name=\"…\" label=\"…\" />`、`<choice name=\"…\" label=\"…\" options=\"A|B|C\" required />`（加 `multiple` 多选、`allow-custom` 允许自己写）、`<date name=\"…\" label=\"…\" />`、`<time name=\"…\" label=\"…\" />`、`<toggle name=\"…\" label=\"…\" />`，每个字段有不重复的 `name`；`<button primary submit>动作</button>` 是用户回话的地方",
   "- `tabs` 切只读内容，`carousel` 比较图片，`collage` 拼贴，`flashcards` 翻卡自测。浏览只在本地，图片和内嵌链接用 HTTPS。",
   "- 数值用 `slider`，整星评分用 `rating`，成组勾选用 `checklist`，逐题填写用 `card paged`，末尾放提交按钮。",
-  "- 改字段静默保存，下次你能看到变化。回话按钮交回整卡并定格，链接只导航。只有一道单选且无回话按钮时，点选即答。长材料用文件或页面。",
-  "完整属性、全部图标名和表单细节在技能「写卡片」（hob-cards）里。",
+  "- 改值只更新字段。回话按钮交回整卡，链接只导航。只有一道单选且无回话按钮时，点选即答。长材料用文件或页面。",
+  "用 `{n*2}` 引用同卡字段，`<calc name=\"v\" value=\"{n*2}\" />` 定义中间量。`<when test=\"{n>0}\">…</when>` 和 `<steps><step title=\"…\">…</step></steps>` 只放展示内容。曲线用 `<trend x=\"n\" from=\"0\" to=\"100\"><series value=\"{v}\" /></trend>`。",
 ].join("\n");
 
 /**
@@ -39,5 +39,6 @@ export const CARD_CHEATSHEET_EN = [
   "- Interactive controls: `<input name=\"…\" label=\"…\" />`, `<choice name=\"…\" label=\"…\" options=\"A|B|C\" required />` (add `multiple` for multi-select, `allow-custom` for custom text), `<date name=\"…\" label=\"…\" />`, `<time name=\"…\" label=\"…\" />`, `<toggle name=\"…\" label=\"…\" />` — each field needs a unique `name`; `<button primary submit>Action</button>` is how the user replies",
   "- `tabs` switch read-only panels, `carousel` compares images, `collage` groups them and `flashcards` support self-study. Browsing is local. Use HTTPS for images and embedded links.",
   "- Use `slider` for numbers, `rating` for whole stars, `checklist` for grouped checks and `card paged` for one question per page with a final submit button.",
-  "- Edits save silently. A reply button sends the whole card and freezes it. Links only navigate. A lone single choice without a reply button answers immediately. Put long material in files or pages. See the full guide for details.",
+  "Use `{n*2}` with a field or define `<calc name=\"v\" value=\"{n*2}\" />`. Keep `<when test=\"{n>0}\">…</when>` and `<steps><step title=\"…\">…</step></steps>` display-only. Plot `<trend x=\"n\" from=\"0\" to=\"100\"><series value=\"{v}\" /></trend>`.",
+  "- Edits update fields. A reply button sends the whole card. Links only navigate. A lone single choice without a reply button answers immediately. Put long material in files or pages.",
 ].join("\n");

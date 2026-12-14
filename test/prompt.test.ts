@@ -9,9 +9,9 @@ import {
   getCardGuide,
 } from "../src/prompt/index.ts";
 
-const tags = new Set("card stat badge item progress share bars trend timeline callout columns details form button input choice date time datetime toggle tabs checklist slider rating carousel collage stats flashcards".split(" "));
+const tags = new Set("card stat badge item progress share bars trend timeline callout columns details form button input choice date time datetime toggle tabs checklist slider rating carousel collage stats flashcards calc steps when".split(" "));
 const parents: Record<string, string[]> = {
-  part: ["share", "bars"], series: ["trend"], point: ["trend", "series"], event: ["timeline"], col: ["columns"],
+  step:["steps"],part: ["share", "bars"], series: ["trend"], point: ["trend", "series"], event: ["timeline"], col: ["columns"],
   summary: ["details"], option: ["choice"], tab: ["tabs"], slide: ["carousel"], flash: ["flashcards"],
 };
 
@@ -32,8 +32,8 @@ describe("simple-intelligent-ui/prompt", () => {
   });
 
   it("documents only component tags and icon names recognized by the parser", () => {
-    expect(Buffer.byteLength(CARD_CHEATSHEET_ZH)).toBeLessThanOrEqual(3151);
-    expect(Buffer.byteLength(CARD_CHEATSHEET_EN)).toBeLessThanOrEqual(2950);
+    expect(Buffer.byteLength(CARD_CHEATSHEET_ZH)).toBeLessThanOrEqual(3300);
+    expect(Buffer.byteLength(CARD_CHEATSHEET_EN)).toBeLessThanOrEqual(3300);
     for (const guide of [CARD_GUIDE_EN, CARD_GUIDE_ZH]) {
       for (const [, tag] of guide.matchAll(/<([a-z]+)[\s>]/g)) expect(tags.has(tag) || Object.hasOwn(parents, tag), tag).toBe(true);
       for (const [, icon] of guide.matchAll(/icon="([a-z]+)"/g)) expect(CARD_ICONS).toContain(icon);
@@ -44,7 +44,7 @@ describe("simple-intelligent-ui/prompt", () => {
     const snippets = Array.from(guide.matchAll(/```(?:xml|markdown)\n([\s\S]+?)```/g), m => m[1].replace(/<!--[\s\S]*?-->/g, "").trim());
     it.each(snippets)(`${locale} example %# parses as documented`, source => {
       const stack: string[] = [];
-      for (const [, slash, tag, attrs] of source.matchAll(/<(\/?)([a-z]+)([^>]*)>/g)) {
+      for (const [, slash, tag, attrs] of source.matchAll(/<(\/?)([a-z]+)((?:"[^"]*"|[^">])*)>/g)) {
         if (slash) { expect(stack.pop()).toBe(tag); continue; }
         if (parents[tag]) expect(parents[tag]).toContain(stack.at(-1));
         if (!attrs.endsWith("/")) stack.push(tag);
@@ -61,3 +61,12 @@ describe("simple-intelligent-ui/prompt", () => {
     });
   }
 });
+import {readdirSync,readFileSync} from 'node:fs'
+it('ships one bilingual skill with byte-exact guide bodies and neutral prompts',()=>{
+ const dir='skills/simple-intelligent-ui'
+ const files=readdirSync('.',{recursive:true,encoding:'utf8'}).filter(x=>!x.startsWith('node_modules/') && /(^|\/)SKILL.md$/.test(x))
+ expect(files).toEqual([`${dir}/SKILL.md`])
+ expect(readFileSync(files[0],'utf8').replace(/^---\nname: simple-intelligent-ui\ndescription: [^\n]+\n---\n\n/, '')).toBe(CARD_GUIDE_EN)
+ expect(readFileSync(`${dir}/references/zh.md`,'utf8')).toBe(CARD_GUIDE_ZH)
+ for(const text of [CARD_GUIDE_EN,CARD_GUIDE_ZH,CARD_CHEATSHEET_EN,CARD_CHEATSHEET_ZH])expect(text).not.toMatch(/hob|ask_user|send_card|web\/src/i)
+})

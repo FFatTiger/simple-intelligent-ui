@@ -8,12 +8,13 @@ Lightweight inline semantic cards for AI chat streams.
 
 **simple-intelligent-ui** lets an LLM embed structured, interactive `<card>...</card>` blocks directly inside a normal Markdown chat reply—rendering **bubble → card → bubble** in the exact order written, without tool calls or full-page code generation.
 
-- **Lightweight prompt budget (~2 KB cheatsheet)**: small and mid-sized models can write valid cards in a single turn.
+- **Lightweight prompt budget (~3 KB cheatsheet)**: small and mid-sized models can write valid cards in a single turn.
 - **Forgiving streaming parser**: cards stream progressively; unknown attributes are ignored, unclosed tags auto-close, and broken syntax degrades to plain text instead of breaking the UI or forcing retries.
-- **Two-stage chat interaction**: editing fields saves values silently (`onValuesChange`) without waking the model; pressing an action button (`onAction`) submits a snapshot of all field values and freezes the card. Cards with fields and no buttons act as live checklists; a single `<choice>` with no buttons renders directly as quick-reply buttons.
+- **Two-stage chat interaction**: editing fields can notify the host silently (`onValuesChange`) without waking the model; pressing an action button (`onAction`) submits a snapshot of all field values and lets the host freeze the card. Cards with fields and no buttons act as live checklists; a single `<choice>` with no buttons renders directly as quick-reply buttons.
+- **Bounded local calculations** let fields drive text, conditions and sampled curves. Use steps for guided reading.
 - **Mobile-first styling**: 44 px touch targets, 16 px inputs (no iOS zoom), bottom sheets for long selects, sticky first columns on wide tables, and light/dark CSS variables scoped under `.hc`.
 
-**What it is not:** a sandbox for generating arbitrary web apps, 3D scenes, maps, or reactive calculators inside chat. Use plain chat bubbles for short answers, **simple-intelligent-ui** for scannable metrics/lists/forms inside the conversation, and dedicated pages/iframes/MCP Apps for full applications.
+**What it is not:** a sandbox for generating arbitrary web apps, 3D scenes, maps, or arbitrary scripts inside chat. Use plain chat bubbles for short answers, **simple-intelligent-ui** for scannable metrics/lists/forms inside the conversation, and dedicated pages/iframes/MCP Apps for full applications.
 
 ## Installation
 
@@ -122,7 +123,73 @@ export function AssistantMessage({ text, streaming }: { text: string; streaming?
 | `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
 | `simple-intelligent-ui/react` | `CardView`, `InlineCardMessage`, bundled icons, default messages (`DEFAULT_CARD_MESSAGES`, `ZH_CARD_MESSAGES`) | `react`, `react-dom` (peer) |
 | `simple-intelligent-ui/styles.css` | Scoped card styles (`.hc`) with `--siu-*` light & dark CSS variables | None |
+| `simple-intelligent-ui/styles.layer.css` | Same styles inside `@layer siu` | None |
 | `simple-intelligent-ui/prompt` | `CARD_CHEATSHEET_EN`, `CARD_CHEATSHEET_ZH`, `CARD_GUIDE_EN`, `CARD_GUIDE_ZH`, `getCardCheatsheet`, `getCardGuide` | None |
+
+## Built-in authoring skill
+
+Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese. Both come from the same source as `getCardGuide()`. Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts`.
+
+### Local calculations and host policies
+
+```xml
+<card title="Estimate">
+  <slider name="qty" label="Quantity" default="20" />
+  <calc name="cost" value="{qty*2}" />
+  <stat label="Total" value="{cost}" />
+  <when test="{cost >= 100}">Check the volume discount.</when>
+  <trend x="qty" from="0" to="100"><series value="{cost}" /></trend>
+</card>
+```
+
+A closed card can calculate from its own named fields. Root-level `<when>` and `<steps>` hold display content. Formula output renders as text. The library runs no model-provided scripts, network queries or external hooks. Set `formulas={false}` for historical replies that use braces literally. Password inputs turn off formulas for the whole card. Apply the same `formulas` and `hiddenExtraFieldKeys` options to plaintext exports. Hiding keys affects display and copy only. Authorize and validate actions in your host.
+
+`initialValues` seeds declared, non-sensitive fields once. Record values take precedence, and a completed record uses its result. Pass an array aligned with card indices to `InlineCardMessage`. `disabledReason` disables replies while keeping edits and browsing available. With `imagePolicy="click"`, readers authorize each HTTPS image URL before loading it. The host controls requests made by its own renderers and by `renderText` outside cards. Dynamic text and gated Markdown use the built-in renderer.
+
+## Styling and overrides
+
+Choose one CSS entry for your app.
+
+- Import `simple-intelligent-ui/styles.css` for existing apps with ordinary global CSS. This keeps the original cascade priority.
+- Import `simple-intelligent-ui/styles.layer.css` for `@layer siu`. Unlayered CSS and CSS Modules override ordinary defaults. Put global resets in a lower layer. Inline styles and `!important` keep their normal cascade rules.
+- Omit both imports to supply all styling. The DOM, ARIA attributes, event handling and calculated geometry remain. Supply `.sr-only` clipping, visible keyboard focus, minimum touch areas, scroll containers, responsive card layouts and fixed positioning for menus, masks, previews and tooltips. No default CSS is injected.
+
+For Tailwind, declare layer order in the first stylesheet and include static utility classes in content scanning. Check the compiled order with older or unlayered builds.
+
+```css
+@layer theme, base, siu, components, utilities;
+@import "tailwindcss";
+@import "simple-intelligent-ui/styles.layer.css";
+[data-siu-part="button"][data-variant="primary"] { font-weight: 600; }
+```
+
+Set `--siu-*` properties on an ancestor or on a card. Public suffixes include the following groups.
+
+| Group | Suffixes |
+| --- | --- |
+| Surfaces | `bg`, `panel`, `card`, `surface`, `field`, `sel`, `line`, `border`, `divider`, `inner-line`, `inner-radius`, `inner-bg`, `input-bg` |
+| Type and dimensions | `text`, `text2`, `text3`, `user`, `utext`, `font-family`, `card-width`, `fs-xs/sm/md/base/lg/reading`, `sp-1` through `sp-9`, `r-sm/md/lg/xl/card/pill` |
+| Colors | `accent`, `ok`, `live`, `warn`, `danger`, `tint-1` through `tint-3`, `chart-0` through `chart-7` |
+| Controls | `control`, `slider-track`, `slider-fill`, `slider-thumb`, `focus` |
+| Overlays | `shadow` (color), `card-shadow` and `overlay-shadow` (full shadows), `z-menu`, `z-sheet`, `z-lightbox`, `z-tooltip` |
+| Motion | `t-fast/mid/slow`, `ease-in/out` |
+
+```tsx
+import { CardThemeProvider, CardView } from 'simple-intelligent-ui/react'
+import css from './example.module.css'
+
+<CardThemeProvider value={{
+  classNames: { tab: css.tab, primaryButton: 'rounded-xl' },
+  styles: { root: { '--siu-control': '#256355' }, tooltip: { borderRadius: 12 } }
+}}>
+  <CardView card={card} style={{ '--siu-chart-0': '#256355' }} />
+  <CardView card={card} style={{ '--siu-chart-0': '#96491d' }} />
+</CardThemeProvider>
+```
+
+`classNames` appends classes. `styles` merges keys per slot from outer provider to inner provider to instance, with `primaryButton` following `button` within each layer. Root `style` wins last. Class order alone does not determine CSS precedence. Providers can also set `messages`, `renderIcon` and `renderMarkdown`. Use `cardClassName`, `cardClassNames`, `cardStyles` and `cardStyle` on `InlineCardMessage`. Its own `className` or `style` creates a `message` wrapper.
+
+`CardSlot` covers `root`, `header`, `title`, `subtitle`, `badge`, `body`, `footer`, `actions`, `button`, `primaryButton`, `input`, `slider`, `rating`, `tabs`, `tab`, `stepper`, `callout`, `stat`, `item`, `chart`, `carousel`, `collage`, `flashcards`, `menu`, `sheet`, `lightbox` and `tooltip`. Target `data-siu-part` by slot name. Primary buttons use `button` with `data-variant="primary"`. The last four slots mount on the document body and inherit the originating card’s theme, palette, font and direction. Use their own slots for extra overrides because ancestor selectors stop at the portal boundary.
 
 ## Running the Demo Locally
 

@@ -32,3 +32,11 @@ it("disables the ambient sheen in reduced motion and avoids per-item translation
   expect(css).toContain("@media (prefers-reduced-motion:reduce){.hc .hc-stream-sheen{display:none;}");
   expect(css).not.toMatch(/hc-reveal|hc-streaming-tail|hc-skeleton-body|hc-chart-skeleton|hc-slide-skeleton/);
 });
+
+it("retains only the outer focus indicator for stepped number inputs", () => {
+  expect(css).toContain('.hc .hc-number input[type="number"]{-moz-appearance:textfield; appearance:textfield;}');
+  expect(css).toContain('::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}');
+  expect(css).toContain('.hc .hc-number .hc-input:focus-visible{outline:none;}');
+  expect(css).toContain('.hc .hc-number .hc-input:focus{box-shadow:none;}');
+  expect(css).toContain('.hc .hc-number:focus-within');
+});

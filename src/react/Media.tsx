@@ -47,6 +47,7 @@ function CardImage({ image: { src, alt }, msg, large = false, more = 0 }: { imag
 
 function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabled"> & { initial: number; trigger: HTMLElement; close: () => void }) {
   const [index, select] = useState(initial);
+  const [changed, setChanged] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const lightbox=usePortalTheme('lightbox',root,trigger,'hc-lightbox');
   useEffect(() => {
@@ -71,12 +72,13 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
     if (next === 0 || next === images.length - 1) {
       root.current?.querySelector<HTMLButtonElement>(".hc-close-preview")?.focus({ preventScroll: true });
     }
+    setChanged(true);
     select(next);
   };
   const image = images[index];
   const gate=useGate(image,msg);
   if (!image || typeof document === "undefined") return null;
-  return createPortal(<div ref={root} {...lightbox} role="dialog" aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
+  return createPortal(<div ref={root} {...lightbox} role="dialog" data-changed={changed || undefined} aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
     onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
     onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) close(); }}
     onKeyDown={e => {

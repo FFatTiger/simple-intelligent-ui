@@ -1,4 +1,4 @@
-import {InstanceTheme,useTheme,usePart,usePortalTheme,type Appearance} from './theme.js';
+import {InstanceTheme,useBeforePaint,useTheme,usePart,usePortalTheme,type Appearance} from './theme.js';
 import {flattenCard} from '../card-tree.js';
 import { rows, niceTrendTicks, type Sample } from '../sampling.js';
 import { validFieldValue, compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
@@ -1053,7 +1053,7 @@ function CardTrendView({ element }: { element: any }) {
   const rawSeries: any[] = Array.isArray(element.series) ? element.series : [];
   const series = rawSeries.filter((item) => Array.isArray(item?.points) && item.points.length);
   if (!series.length || !series.some(s=>s.points.some((p:any)=>p.value!==null))) return <div className="hc-empty">—</div>;
-  return <TrendPlot element={element} series={series} key={JSON.stringify(series)}/>;
+  return <TrendPlot element={element} series={series} />;
 }
 function TrendPlot({element,series}:{element:any;series:any[]}) {
   const part=usePart();
@@ -1474,7 +1474,7 @@ const isRow = (element: any) => element?.tag === "interactive_container" || (ele
 
 type Submit = (element?: any, formElements?: any[], directValue?: unknown, actionId?: string) => void;
 
-type ElementProps = { streaming?: boolean; blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
+type ElementProps = { edited?: boolean; streaming?: boolean; blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
   const part=usePart();
   const { isDone, keepSubmitOnDone } = props;
@@ -1530,7 +1530,8 @@ function CardElementList({ elements, ...props }: ElementProps & { elements: any[
       continue;
     }
     const element = elements[index++];
-    const definition = !props.streaming && ["tabs", "flashcards", "carousel", "collage"].includes(element.tag) ? JSON.stringify(element) : "";
+    const definition = element.tag === "when" ? element.test :
+      !props.streaming && ["tabs", "flashcards", "carousel", "collage"].includes(element.tag) ? JSON.stringify(element) : "";
     result.push(<CardElementView key={`${element.element_id ?? index}:${definition}`} element={element} {...props} />);
   }
   return <>{result}</>;
@@ -1551,6 +1552,13 @@ function actionFor(element: any, value?: unknown): Record<string, unknown> {
   else if (element.tag === "multi_select_static") action.options = Array.isArray(value) ? value : [];
   else if (value !== undefined) action.value = value;
   return action;
+}
+
+function ConditionalContent(props: ElementProps & { elements: CardElement[] }) {
+  // A visible branch already present at mount must not animate on its first edit.
+  const [enter] = useState(props.edited);
+  const content = <CardElementList {...props} />;
+  return enter ? <div className="hc-when-enter">{content}</div> : content;
 }
 
 function CardElementView({ element, ...props }: ElementProps & { element: any }) {
@@ -1583,7 +1591,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   );
   if(element[missing]) return <div className="hc-empty">—</div>;
   if(element.tag==='calc')return null;
-  if(element.tag==='when') return element[visible]?<CardElementList elements={element.elements} {...props}/>:null;
+  if (element.tag === "when") return element[visible] ? <ConditionalContent elements={element.elements} {...props} /> : null;
   if (element.tag === "markdown") return <CardMd parts={element[richText]} className="hc-md" text={cardText(element.content)} />;
   if (element.tag === "div") {
     // icon 是 Hob 的扩展：check 画成结果行（勾 + 灰字），file / doc 画成文件行
@@ -2124,9 +2132,11 @@ function CardInstance({
     if (onOpenUrl) onOpenUrl(url);
     else window.open(url, "_blank", "noopener,noreferrer");
   };
+  const [edited, setEdited] = useState(false);
   const handleSetValue = (name: string, value: unknown) => applyFieldDelta({ [name]: value });
   const applyFieldDelta = (delta: Record<string, unknown>) => {
     if (disabled || submitting.current) return;
+    setEdited(true);
     if (submitRetryRef.current || submitFailure) {
       submitRetryRef.current = null;
       setSubmitFailure(null);
@@ -2222,7 +2232,8 @@ function CardInstance({
 
   return (
     <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
-      <div ref={cardRef} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
+      <div ref={cardRef} onClickCapture={e => { e.currentTarget.dataset.interacted = "true"; }}
+        onKeyDownCapture={e => { e.currentTarget.dataset.interacted = "true"; }} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
         {sourceHeader}
         <div {...part("header","hc-head")}>
           <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
@@ -2233,7 +2244,7 @@ function CardInstance({
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
         <div {...part("body","hc-elements")}>
-          <CardElementList streaming={skeleton} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
+          <CardElementList edited={edited} streaming={skeleton} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
         </div>
         {skeleton && <div className="hc-stream-sheen" aria-hidden="true" />}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
@@ -2257,23 +2268,51 @@ function CardInstance({
   );
 }
 
+// A mounted card has no direction. Only an actual change starts panel motion.
+function useDirectionalIndex(initial: number) {
+  const [position, setPosition] = useState<{ index: number; direction?: "forward" | "back" }>({ index: initial });
+  const move = (index: number) => setPosition(old => old.index === index ? old : {
+    index, direction: index > old.index ? "forward" : "back",
+  });
+  return [position.index, move, position.direction] as const;
+}
+
 function TabViews({ element, initial, ...props }: ElementProps & { element: CardTabs;initial?:number }) {
   const part=usePart();
   const { msg, title } = useCardCtx();
   const id = useId();
   const steps=initial!==undefined;
-  const [index,select]=useState(initial??0);
+  const [index, select, direction] = useDirectionalIndex(initial ?? 0);
+  const list = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; width: number }>();
   const count = element.tabs.length;
   const active=Math.min(index,count-1);
+  useBeforePaint(() => {
+    const bar = list.current;
+    if (!bar || steps || props.streaming) return;
+    const selected = bar.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!selected) return;
+    const measure = () => {
+      const x = selected.offsetLeft, width = selected.offsetWidth;
+      setPill(old => old?.x === x && old.width === width ? old : width ? { x, width } : undefined);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    bar.querySelectorAll('[role="tab"]').forEach(tab => observer.observe(tab));
+    return () => observer.disconnect();
+  }, [active, count, props.streaming, steps]);
   function move(i:number){
     select(i);
     document.getElementById(`${id}-t${i}`)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   return <div {...part(steps?"stepper":"tabs",steps?"hc-stepper":"hc-tabs")}>
-    <div className="hc-tablist" role="tablist" data-siu-gesture="" aria-label={cardText(element.label) || title || msg("tabsLabel")}>
+    <div ref={list} className="hc-tablist" role="tablist" data-measured={pill ? true : undefined} data-siu-gesture="" aria-label={cardText(element.label) || title || msg("tabsLabel")}>
+      {pill && <span aria-hidden="true" className="hc-tab-pill" style={{ width: pill.width, transform: `translateX(${pill.x}px)` }} />}
       {element.tabs.map(({ label }, i) => <button type="button" role="tab" {...part("tab")} data-reached={steps?i<=active:undefined} key={i} id={`${id}-t${i}`}
         tabIndex={active === i ? 0 : -1} aria-selected={active === i} aria-controls={`${id}-p${i}`}
-        disabled={!props.canNavigate} onClick={() => select(i)} onFocus={e => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+        disabled={!props.canNavigate} onClick={() => move(i)} onFocus={e => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
         onKeyDown={e => {
           const next = { Home: 0, End: count - 1, ArrowRight: (i + 1) % count, ArrowLeft: (i + count - 1) % count }[e.key];
           if (next === undefined) return;
@@ -2282,7 +2321,7 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
         }}>{steps && <span>{i+1}</span>}{cardText(label)}</button>)}
     </div>
     {element.tabs.map((tab, i) => <div role="tabpanel" key={i} id={`${id}-p${i}`} tabIndex={0} aria-labelledby={`${id}-t${i}`} hidden={active !== i}>
-      {active === i && <div className="hc-elements"><CardElementList {...props} elements={tab.elements} disabled /></div>}
+      {active === i && <div className="hc-elements" data-direction={direction}><CardElementList {...props} elements={tab.elements} disabled /></div>}
     </div>)}
     {steps && <div {...part("footer","hc-step-footer")}>
       <button type="button" disabled={!active || !props.canNavigate} onClick={()=>move(active-1)}>{msg('previousStep')}</button>
@@ -2296,26 +2335,32 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
   const part=usePart();
   const { msg } = useCardCtx();
   const [marks, setMarks] = useState<boolean[]>([]);
-  const [back, flip] = useState(false);
+  const [motion, setMotion] = useState<"front" | "back" | "deal">();
+  const back = motion === "back";
   const [hint, show] = useState(false);
   const face = useRef<HTMLButtonElement>(null);
   const index = marks.length, total = element.cards.length, current = element.cards[index];
   const review = element.cards.filter((_, i) => marks[i] === false);
   const hintId = useId();
   const reviewId = useId();
-  const reset = () => { setMarks([]); flip(false); show(false); };
+  const reset = () => { setMarks([]); setMotion("deal"); show(false); };
   const mark = (known: boolean) => {
     if (!back) return;
-    setMarks([...marks, known]); flip(false); show(false);
+    setMarks([...marks, known]); setMotion("deal"); show(false);
     face.current?.focus();
   };
   return <section {...part("flashcards","hc-study")}>
     <div className="hc-between"><strong>{cardText(element.title)}</strong><span>{msg("pageOf", { page: Math.min(index + 1, total), total })}</span></div>
-    <progress value={index} max={total} aria-label={msg("summary")} />
+    <div className="hc-meter" role="progressbar" aria-valuemin={0} aria-valuenow={index} aria-valuemax={total} aria-label={msg("summary")}>
+      <div style={{ width: `${100 * index / total}%` }} />
+    </div>
     {current ? <>
-      <button ref={face} type="button" disabled={!enabled} className="hc-face" onClick={() => flip(!back)}>
-        <span aria-live="polite">{cardText(back ? current.back : current.front)}</span><small>{msg("flip")}</small>
-      </button>
+      <div className="hc-deck">
+        <button ref={face} type="button" disabled={!enabled} className="hc-face" data-motion={motion}
+          onClick={() => setMotion(back ? "front" : "back")}>
+          <span aria-live="polite">{cardText(back ? current.back : current.front)}</span><small>{msg("flip")}</small>
+        </button>
+      </div>
       {!back && current.hint && hint && <div className="hc-study-hint" id={hintId}>{cardText(current.hint)}</div>}
       {back && <div {...part("actions","hc-actions")}>{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hob-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
     </> : <div className="hc-study-summary" role="status">
@@ -2435,7 +2480,7 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
 function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
   const part=usePart();
   const { msg } = useCardCtx();
-  const [page, go] = useState(0);
+  const [page, go, direction] = useDirectionalIndex(0);
   const [attempted, attempt] = useState(false);
   const question = useRef<HTMLDivElement>(null);
   const pages = fields.slice(0, -1);
@@ -2468,7 +2513,7 @@ function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
       ev.preventDefault(); advance();
     }}>
     <span aria-live="polite" className="hc-hint">{msg("pageOf", { page: page + 1, total })}</span>
-    <div ref={question} key={page}>
+    <div ref={question} key={page} data-direction={direction}>
       <CardElementView element={current} {...props} formElements={fields} errors={issue ? { [current.name]: issue } : props.errors} />
     </div>
     {last && firstError >= 0 && firstError < page && <button type="button" className="hc-local" onClick={() => { go(firstError); attempt(true); }}>{msg("fixPage", { page: firstError + 1 })}</button>}

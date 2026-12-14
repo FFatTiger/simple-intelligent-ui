@@ -978,7 +978,11 @@
 .hc .hc-date span { white-space: nowrap; font-size: var(--_siu-fs-base); }
 .hc .hc-date-native { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .hc .hc-input:focus, .hc .hc-select:focus, .hc .hc-select-button:focus, .hc .hc-input-wrap:focus-within, .hc .hc-number:focus-within, .hc .hc-date:focus-within { box-shadow: inset 0 0 0 1.5px var(--_siu-text); }
-.hc .hc-input-wrap .hc-input:focus { box-shadow: none; }
+.hc .hc-input-wrap .hc-input:focus, .hc .hc-number .hc-input:focus { box-shadow: none; }
+.hc .hc-input-wrap .hc-input:focus-visible, .hc .hc-number .hc-input:focus-visible { outline: none; }
+.hc .hc-number input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.hc .hc-number input[type="number"]::-webkit-inner-spin-button,
+.hc .hc-number input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .hc .hc-area { min-height: 112px; resize: none; }
 .hc .hc-checker { display: flex; align-items: center; justify-content: space-between; gap: var(--_siu-sp-5); min-height: 38px; padding: var(--_siu-sp-4) var(--_siu-sp-6); border-radius: var(--_siu-r-md); background: var(--_siu-field); font-size: var(--_siu-fs-base); }
 .hc .hc-checker input { appearance: none; position: relative; width: 32px; height: 19px; margin: 0; border-radius: var(--_siu-r-pill); background: var(--_siu-text3); accent-color: var(--_siu-text); }
@@ -1306,10 +1310,11 @@
 .hc .hc-accordion-items > .hc-collapse + .hc-collapse { border-top: 1px solid var(--_siu-divider); border-radius: 0; }
 .hc .disclosure-row { min-height: 44px; }
 .hc .disclosure-label small { font-size: 12px; color: var(--_siu-text2); margin-left: 8px; font-weight: 400; }
-.hc .hc-study progress { display: block; height: 6px; width: 100%; accent-color: var(--_siu-ok); margin: 10px 0 20px; }
+.hc .hc-study .hc-meter { margin-bottom: 20px; }
+.hc .hc-deck { position: relative; isolation: isolate; }
 .hc .hc-study .hc-face { position: relative; isolation: isolate; display: grid; text-align: center; justify-items: center; align-content: center; width: 100%; padding: 32px 18px; min-height: 154px; border-radius: var(--_siu-inner-radius); border: 1px solid var(--_siu-inner-line); font-size: 18px; white-space: pre-wrap; margin-bottom: 10px; }
-.hc .hc-face::before,.hc .hc-face::after { content: ""; position: absolute; z-index: -1; inset: -6px 8px auto; height: 6px; border: 1px solid var(--_siu-inner-line); border-bottom: 0; border-radius: 10px 10px 0 0; }
-.hc .hc-face::after { inset: -11px 16px auto; }
+.hc .hc-deck::before,.hc .hc-deck::after { content: ""; position: absolute; z-index: -1; inset: -6px 8px auto; height: 6px; border: 1px solid var(--_siu-inner-line); border-bottom: 0; border-radius: 10px 10px 0 0; }
+.hc .hc-deck::after { inset: -11px 16px auto; }
 .hc .hc-face small { position: absolute; bottom: 8px; justify-self: center; font-size: 12px; color: var(--_siu-text2); }
 .hc .hc-study-controls > :last-child { margin-left: auto; }
 .hc .hc-study-hint { color: var(--_siu-text2); font-size: 13px; line-height: 1.5; padding: 4px 8px; }
@@ -1530,3 +1535,103 @@
 .hc .hc-share-bar-seg { flex:var(--_siu-flex); }
 .hc .hc-share-dot,.hc .hc-share-bar-seg,.hc .hc-trend-col,.hc-chart-tip .hc-tip-dot { background:var(--_siu-color); }
 .hc .hc-callout-text .hc-badge { max-width:100%; vertical-align:middle; }
+
+/* The selected button supplies the fallback surface until the tab strip is measured. */
+.hc .hc-tabs .hc-tablist { position: relative; }
+.hc .hc-tab-pill {
+  position: absolute; inset: 3px auto 3px 0; pointer-events: none; border-radius: 10px;
+  background: var(--hc-surface); box-shadow: 0 1px 3px var(--_siu-shadow);
+  transition: transform 200ms var(--_siu-ease-in), width 200ms var(--_siu-ease-in);
+}
+:is(.dark,[data-theme="dark"]) .hc .hc-tab-pill, .hc[data-theme="dark"] .hc-tab-pill {
+  background: color-mix(in srgb, var(--_siu-field) 90%, var(--_siu-text));
+}
+.hc .hc-tabs [role="tab"] { position: relative; transition: color 150ms ease; }
+.hc .hc-tabs [role="tab"][aria-selected="false"] { color: var(--_siu-text2); }
+.hc .hc-tabs .hc-tablist[data-measured] [role="tab"][aria-selected="true"] { background-color: transparent; }
+.hc .hc-stepper [role="tab"] {
+  transition: background-color var(--_siu-t-mid) ease, color var(--_siu-t-mid) ease,
+    border-color var(--_siu-t-mid) ease, box-shadow var(--_siu-t-mid) ease;
+}
+.hc .hc-stepper [role="tab"]::after {
+  transform: scaleY(.67); transition: transform 220ms var(--_siu-ease-in), background-color 220ms ease;
+}
+.hc .hc-stepper [role="tab"][data-reached=true]::after { transform: scaleY(1); }
+@keyframes hc-panel-in {
+  from { opacity: 0; transform: translateX(var(--_siu-offset)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.hc .hc-tabs { --_siu-shift: 10px; --_siu-panel-time: var(--_siu-t-mid); }
+.hc .hc-stepper { --_siu-shift: 12px; }
+.hc .hc-pages { --_siu-shift: 14px; }
+.hc [data-direction] {
+  --_siu-offset: var(--_siu-shift);
+  animation: hc-panel-in var(--_siu-panel-time,200ms) var(--_siu-ease-in);
+}
+.hc [data-direction="back"] { --_siu-offset: calc(-1 * var(--_siu-shift)); }
+
+/* A single live face keeps the answer out of the DOM until the user flips. */
+@keyframes hc-turn-front { from { opacity: .25; transform: perspective(900px) rotateY(-78deg) scale(.97); } }
+@keyframes hc-turn-back { from { opacity: .25; transform: perspective(900px) rotateY(78deg) scale(.97); } }
+@keyframes hc-deal { from { opacity: 0; transform: translateX(16px) scale(.985); } }
+@keyframes hc-lift { from { opacity: 0; transform: translateY(4px); } }
+.hc .hc-face { transition: scale var(--_siu-t-fast) var(--_siu-ease-in); }
+.hc .hc-face:enabled:active { scale: .985; }
+.hc .hc-face[data-motion="front"] { animation: hc-turn-front 280ms var(--_siu-ease-in); }
+.hc .hc-face[data-motion="back"] { animation: hc-turn-back 280ms var(--_siu-ease-in); }
+.hc .hc-face[data-motion="deal"], .hc .hc-study-summary { animation: hc-deal 220ms var(--_siu-ease-in); }
+.hc .hc-study-hint, .hc .hc-study > .hc-actions { animation: hc-lift 170ms var(--_siu-ease-in); }
+.hc .hc-when-enter { display: contents; }
+.hc .hc-when-enter > * { animation: hc-lift 200ms var(--_siu-ease-in); }
+.hc[data-interacted] :is(.hc-error,.hc-error-summary) { animation: hc-fade-in 160ms ease; }
+
+/* Controls and computed values. */
+.hc :is(.hc-meter,.hc-progress-track,.hc-progress-segs) > :is(div,span),
+.hc .hc-step-dot, .hc .hc-step::after {
+  transition: width 260ms var(--_siu-ease-in), background-color 220ms ease;
+}
+.hc .hc-checker input { transition: background-color var(--_siu-t-mid) ease, border-color var(--_siu-t-mid) ease; }
+.hc .hc-stars svg { fill: transparent; transition: transform 150ms var(--_siu-ease-in), color 150ms ease, fill 150ms ease; }
+.hc .hc-numeric input::-webkit-slider-thumb { transition: transform 140ms ease, box-shadow 140ms ease; }
+.hc .hc-numeric input::-moz-range-thumb { transition: transform 140ms ease, box-shadow 140ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .hc .hc-stars button:enabled:hover svg { transform: scale(1.12); }
+  .hc .hc-numeric input:enabled:hover::-webkit-slider-thumb { transform: scale(1.08); box-shadow: 0 1px 6px var(--_siu-shadow); }
+  .hc .hc-numeric input:enabled:hover::-moz-range-thumb { transform: scale(1.08); box-shadow: 0 1px 6px var(--_siu-shadow); }
+  .hc .hc-number button:enabled:hover { color: var(--_siu-text); background-color: var(--_siu-sel); }
+}
+.hc .hc-stars button:enabled:active svg { transform: scale(.92); }
+.hc .hc-numeric input:enabled:active::-webkit-slider-thumb { transform: scale(1.14); }
+.hc .hc-numeric input:enabled:active::-moz-range-thumb { transform: scale(1.14); }
+.hc :is(.hob-chip,.hob-btn,.hc-local,.hc-option-row,.hc-step-footer button,.hc-number button) {
+  transition: transform 150ms var(--_siu-ease-in), background-color 150ms ease, border-color 150ms ease,
+    color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+}
+.hc :is(.hob-chip,.hc-local,.hc-step-footer button,.hc-number button):enabled:active { transform: scale(.97); }
+.hc .hc-select-button .i { transition: transform var(--_siu-t-mid) var(--_siu-ease-in); }
+.hc .hc-select-button[aria-expanded="true"] .i { transform: rotate(180deg); }
+.hc-card-menu button, .hc .hc-bars-row, .hc .hc-share-row { transition: background-color 140ms ease; }
+.hc :is(.hc-bars-fill,.hc-share-bar-seg,.hc-trend-col) {
+  transition: width 200ms var(--_siu-ease-in), left 200ms var(--_siu-ease-in), height 200ms var(--_siu-ease-in),
+    flex-grow 200ms var(--_siu-ease-in), background-color 180ms ease, filter 180ms ease;
+}
+.hc .hc-trend-current-dot { transition: cx 180ms ease, cy 180ms ease; }
+.hc .hc-share-ring circle { transition: stroke-width 180ms ease, stroke-dasharray 200ms ease, stroke-dashoffset 200ms ease; }
+.hc-chart-tip { opacity: 0; transition: opacity var(--_siu-t-fast,120ms) ease; }
+
+/* Keep zoom inside the image crop. The lightbox lives in a portal. */
+.hc .hc-media-img { transition: opacity 200ms ease, transform 240ms var(--_siu-ease-in); }
+.hc .hc-media-img.loading { opacity: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .hc :is(.hc-tile,.hc-cover):enabled:hover .hc-media-img { transform: scale(1.02); }
+}
+.hc-lightbox { animation: hc-fade-in 180ms ease; }
+.hc-lightbox img.ready { animation: hc-popup-in 200ms var(--_siu-ease-in,ease-out); }
+.hc-lightbox[data-changed] img.ready { animation: hc-fade-in 160ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .hc-lightbox, .hc-chart-tip, .hc-card-menu, .hc-card-menu *, .hc-sheet-mask, .hc-sheet-mask * {
+    animation: none !important; transition: none !important;
+  }
+  .hc .hc-numeric input::-webkit-slider-thumb { transition: none; }
+  .hc .hc-numeric input::-moz-range-thumb { transition: none; }
+}

@@ -55,3 +55,11 @@ it("filters unsafe media and embedded links even for unvalidated cards", () => {
   expect(html).toContain("Invalid link");
   expect(html).not.toMatch(/javascript:|unsafe.test/);
 });
+
+it("starts static tab and study views without motion or a hidden answer", () => {
+  const html = renderToStaticMarkup(<InlineCardMessage text={text} />);
+  expect(html).not.toMatch(/data-motion=|data-direction=|data-measured=|hc-tab-pill|answer|<progress/);
+  expect(html).toContain('role="progressbar" aria-valuemin="0" aria-valuenow="0" aria-valuemax="2"');
+  expect(html).toContain('class="hc-deck"');
+  expect(html).toContain('aria-selected="true"');
+});

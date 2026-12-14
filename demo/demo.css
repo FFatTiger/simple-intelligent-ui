@@ -295,3 +295,6 @@ button { font: inherit; color: inherit; }
 }
 .d-host-title { letter-spacing:.025em; }
 #host .d-tiles { columns:auto; display:grid; align-items:start; gap:20px; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); }
+@media (prefers-reduced-motion: no-preference) {
+  .d-scenes button, .d-ghost, .d-picker button { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+}

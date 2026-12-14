@@ -1,7 +1,7 @@
 import {CardThemeProvider} from '../src/react/index.js';
 import {PHOTOS} from './semantic.js';
 import {getCardCheatsheet} from '../src/prompt/index.js';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useInsertionEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { parseReply, prepareCardActions, type Card, type CardActionRequest, type CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
 import { CardIcon } from "../src/react/icons.js";
@@ -146,7 +146,8 @@ function useTheme() {
     if (p === "dark" || p === "light") return p;
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
-  useEffect(() => {
+  // Apply the palette before child layout measurements can start color transitions.
+  useInsertionEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);

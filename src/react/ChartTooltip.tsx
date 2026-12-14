@@ -16,6 +16,7 @@ function ChartTooltip({ id, probe, children }: { id: string; probe: Probe; child
     el.style.left = `${clamp(probe.x - width / 2, document.documentElement.clientWidth - width, "left", "right")}px`;
     el.style.top = `${clamp(probe.y > height + 20 ? probe.y - height - 12 : probe.y + 16, innerHeight - height, "top", "bottom")}px`;
     el.style.visibility = "visible";
+    el.style.opacity = "1";
   }, [probe, children]);
   return createPortal(<div ref={ref} {...tooltip} role="tooltip" id={id}>{children}</div>, document.body);
 }

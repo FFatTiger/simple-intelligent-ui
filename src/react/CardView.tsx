@@ -1,3 +1,5 @@
+import { useChartTooltip } from "./ChartTooltip.js";
+import { safeHttps } from "../semantic.js";
 import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, Fragment, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { CardSlider, CardRating, CardChecklist, CardTabs, CardFlashcards, CardCollapsiblePanel, Card, CardActionRequest, CardElement, CardState } from "../types.js";
@@ -797,7 +799,7 @@ function CardStatView({ element }: { element: any }) {
   const note = element.note ? cardText(element.note) : "";
   const trend = Array.isArray(element.trend) ? element.trend.filter((value: unknown) => typeof value === "number") as number[] : [];
   return <div className="hc-stat">
-    <div className="hc-stat-label">{cardText(element.label)}</div>
+    <div className="hc-stat-label">{isCardIconName(element.icon) && <Icon name={element.icon} size={16} />}<span>{cardText(element.label)}</span>{element.badge && <CardBadgeView badge={element.badge} />}</div>
     <div className="hc-stat-main">
       <span className={`hc-stat-value hc-stat-${tone}`}>{cardText(element.value)}</span>
       {unit ? <span className="hc-stat-unit">{unit}</span> : null}
@@ -862,16 +864,21 @@ export const SHARE_COLORS = [
 function CardShareView({ element }: { element: any }) {
   const { msg } = useCardCtx();
   const rawItems = Array.isArray(element.items) ? element.items : [];
-  if (!rawItems.length) return null;
+
   const title = element.title ? cardText(element.title) : "";
   const unit = element.unit ? cardText(element.unit) : undefined;
   const totalLabel = element.total_label ? cardText(element.total_label) : msg("total");
   const style: "ring" | "bar" = element.style === "bar" ? "bar" : "ring";
   const { display, total, totalText } = prepareShareItems(rawItems, unit, msg("other"));
+  const probe = useChartTooltip(display.length, i => {
+    const row = display[i];
+    return <><TipDot index={i} />{row.label} · {row.valueText}{row.valueText !== row.pctText && ` (${row.pctText})`}
+      {row.mergedCount && <div>{msg("otherItems", { count: row.mergedCount })}</div>}</>;
+  });
   if (total <= 0) return null;
 
   if (style === "bar") {
-    return <div className="hc-share hc-share-bar">
+    return <div className="hc-share hc-share-bar">{probe.tip}
       {title ? <div className="hc-share-title">{title}</div> : null}
       <div className="hc-share-bar-track" role="img" aria-label={title || msg("total")}>
         {display.map((item, idx) => item.value > 0 ? (
@@ -879,14 +886,14 @@ function CardShareView({ element }: { element: any }) {
             key={idx}
             className="hc-share-bar-seg"
             style={{ flex: `${item.value} 1 0%`, background: SHARE_COLORS[idx % SHARE_COLORS.length] }}
-            title={item.valueText === item.pctText ? `${item.label} ${item.pctText}` : `${item.label} ${item.valueText}（${item.pctText}）`}
+            {...probe.mark(idx)}
           />
         ) : null)}
       </div>
       <div className="hc-share-legend">
         {display.map((item, idx) => {
           const note = item.merged && item.mergedCount ? msg("otherItems", { count: item.mergedCount }) : item.note;
-          return <div className="hc-share-row" key={idx}>
+          return <div className="hc-share-row" key={idx} {...probe.control(idx)}>
             <span className="hc-share-dot" style={{ background: SHARE_COLORS[idx % SHARE_COLORS.length] }} aria-hidden="true" />
             <div className="hc-share-info">
               <div className="hc-share-name">{item.label}</div>
@@ -907,7 +914,7 @@ function CardShareView({ element }: { element: any }) {
   const positiveCount = display.filter((item) => item.value > 0).length;
   let offset = 0;
 
-  return <div className="hc-share hc-share-ring">
+  return <div className="hc-share hc-share-ring">{probe.tip}
     {title ? <div className="hc-share-title">{title}</div> : null}
     <div className="hc-share-ring-body">
       <div className="hc-share-donut" role="img" aria-label={`${totalLabel} ${totalText}`}>
@@ -922,6 +929,7 @@ function CardShareView({ element }: { element: any }) {
             offset += segLen;
             return <circle
               key={idx}
+              {...probe.mark(idx)}
               cx="66"
               cy="66"
               r={radius}
@@ -942,7 +950,7 @@ function CardShareView({ element }: { element: any }) {
       <div className="hc-share-legend">
         {display.map((item, idx) => {
           const note = item.merged && item.mergedCount ? msg("otherItems", { count: item.mergedCount }) : item.note;
-          return <div className="hc-share-row" key={idx}>
+          return <div className="hc-share-row" key={idx} {...probe.control(idx)}>
             <span className="hc-share-dot" style={{ background: SHARE_COLORS[idx % SHARE_COLORS.length] }} aria-hidden="true" />
             <div className="hc-share-info">
               <div className="hc-share-name">{item.label}</div>
@@ -962,17 +970,17 @@ function CardShareView({ element }: { element: any }) {
 function CardBarsView({ element }: { element: any }) {
   const { msg } = useCardCtx();
   const items = Array.isArray(element.items) ? element.items : [];
-  if (!items.length) return null;
   const title = element.title ? cardText(element.title) : "";
   const unit = element.unit ? cardText(element.unit) : undefined;
   const sort = element.sort === "asc" || element.sort === "desc" ? element.sort : undefined;
   const { display, span, zeroAt } = prepareBarItems(items, unit, sort);
+  const probe = useChartTooltip(display.length, i => <><TipDot index={display[i].value < 0 ? 4 : 0} />{display[i].label} · {display[i].valueText}</>);
   if (span <= 0) return null;
   const hasNegative = display.some((item) => item.value < 0);
   return <div className="hc-bars" role="group" aria-label={title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("barChart")} (${unit})` : msg("barChart"))}>
-    {title ? <div className="hc-bars-title">{title}</div> : null}
+    {probe.tip}{title ? <div className="hc-bars-title">{title}</div> : null}
     <div className="hc-bars-list" role="list">
-      {display.map((item, index) => <div className="hc-bars-row" role="listitem" key={index}>
+      {display.map((item, index) => <div className="hc-bars-row" role="listitem" key={index} {...probe.control(index)}>
         <div className="hc-bars-head">
           <span className="hc-bars-name">{item.label}</span>
           <span className="hc-bars-value">{item.valueText}</span>
@@ -1053,6 +1061,8 @@ function CardTrendView({ element }: { element: any }) {
   const xPositions = trendXPositions(maxPoints, plotWidth, style);
   const zeroPct = ((0 - domain.min) / span) * 100;
   const showDots = maxPoints <= 12;
+  const probe = useChartTooltip(maxPoints, i => <><strong>{xLabels[i].label}</strong>{prepared.map((s, k) => <div key={k}><TipDot index={k} />{s.label} {s.points[i]?.valueText ?? "—"}</div>)}</>);
+  const nearest = (x: number) => xPositions.reduce((best, pos, i) => Math.abs(pos + gutter - x) < Math.abs(xPositions[best] + gutter - x) ? i : best, 0);
 
   const plot = style === "bar" ? <div className="hc-trend-cols" aria-hidden="true" style={{ left: gutter, width: plotWidth, top: padTop, height: plotHeight }}>
     {(domain.min < 0 && domain.max >= 0) || allZero ? <span className="hc-trend-bar-zero" style={{ bottom: `${zeroPct}%` }} /> : null}
@@ -1115,7 +1125,9 @@ function CardTrendView({ element }: { element: any }) {
   const trendLabel = title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("trendChart")} (${unit})` : msg("trendChart"));
   return <div className={`hc-trend hc-trend-${style}`} ref={ref} role="group" aria-label={trendLabel}>
     {title ? <div className="hc-trend-title">{title}</div> : null}
-    <div className="hc-trend-body" aria-hidden="true" style={{ height }}>
+    {probe.tip}
+    <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ height }}>
+      {probe.active >= 0 && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
       {plot}
       <div className="hc-trend-yaxis" style={{ width: gutter }}>
         <span ref={probeRef} className="hc-trend-probe" style={{ top: 0 }}>{widestTick}</span>
@@ -1155,15 +1167,16 @@ function CardTrendView({ element }: { element: any }) {
   </div>;
 }
 
-function CardCalloutView({ element }: { element: any }) {
-  const tone = element.tone === "warning" || element.tone === "danger" ? element.tone : "info";
-  const icon: CardIconName = tone === "info" ? "info" : "alert";
+function CardCalloutView({ element, children }: { element: any; children?: ReactNode }) {
+  const tone = ["success", "warning", "danger"].includes(element.tone) ? element.tone : "info";
+  const icon: CardIconName = tone === "info" ? "info" : tone === "success" ? "check" : "alert";
   const title = element.title ? cardText(element.title) : "";
   return <div className={`hc-callout hc-callout-${tone}`}>
     <span className="hc-callout-ic"><Icon name={icon} size={16} /></span>
     <div className="hc-callout-body">
-      {title ? <div className="hc-callout-title">{title}</div> : null}
+      {(title || element.badge) && <div className="hc-between"><div className="hc-callout-title">{title}</div>{element.badge && <CardBadgeView badge={element.badge} />}</div>}
       <CardMd className="hc-callout-text" text={cardText(element.content)} inline={!cardText(element.content).includes("\n")} />
+      {children}
     </div>
   </div>;
 }
@@ -1484,7 +1497,9 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag === "trend") return <CardTrendView element={element} />;
   if (element.tag === "bars") return <CardBarsView element={element} />;
   if (element.tag === "timeline") return <CardTimelineView element={element} />;
-  if (element.tag === "callout") return <CardCalloutView element={element} />;
+  if (element.tag === "range_bars") return <RangeView element={element} />;
+  if (element.tag === "stats") return <div className="hc-stats-grid">{element.elements.map((e: any, i: number) => <CardStatView key={i} element={e} />)}</div>;
+  if (element.tag === "callout") return <CardCalloutView element={element}>{element.button && <EmbeddedButton button={element.button} {...props} />}</CardCalloutView>;
   if (element.tag === "item") {
     const desc = element.description ? cardText(element.description) : "";
     const urlBehavior = element.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
@@ -1501,7 +1516,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
         <div className="hc-item-title">{cardText(element.title)}</div>
         {desc ? <div className="hc-item-desc">{desc}</div> : null}
       </div>
-      {element.badge ? <div className="hc-item-aside"><CardBadgeView badge={element.badge} /></div> : element.value !== undefined ? <div className="hc-item-aside"><span className="hc-item-value">{cardText(element.value)}</span></div> : element.button ? <div className="hc-item-aside" onClick={(event) => event.stopPropagation()}><CardElementView element={element.button.tag === "button" ? element.button : { ...element.button, tag: "button" }} {...props} /></div> : null}
+      {element.badge ? <div className="hc-item-aside"><CardBadgeView badge={element.badge} /></div> : element.value !== undefined ? <div className="hc-item-aside"><span className={`hc-item-value hc-stat-${element.value_tone ?? "neutral"}`}>{cardText(element.value)}</span>{element.value_sub && <small>{cardText(element.value_sub)}</small>}</div> : element.rating !== undefined ? <div className="hc-item-aside"><Score value={element.rating} /></div> : element.button ? <div className="hc-item-aside" onClick={(event) => event.stopPropagation()}><CardElementView element={element.button.tag === "button" ? element.button : { ...element.button, tag: "button" }} {...props} /></div> : null}
     </div>;
   }
   if (element.tag === "table") return <CardTableView columns={element.columns ?? []} rows={element.rows ?? []} disabled={disabled} />;
@@ -1562,13 +1577,15 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
         : element.type === "text"
           ? " hob-btn-ghost"
           : "";
+    const hint = !isDone && cardText(element.hint);
+    const wrap = (node: ReactNode) => hint ? <div className="hc-btn-wrap">{node}<small className="hc-hint" id={labelId}>{hint}</small></div> : node;
     if (btnAction.kind === "link") {
-      return <button type="button" className={`hob-btn${buttonTypeClass}`} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{cardText(element.text)}</button>;
+      return wrap(<button aria-describedby={hint ? labelId : undefined} type="button" className={`hob-btn${buttonTypeClass}`} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{cardText(element.text)}</button>);
     }
     if (isDone && !keepSubmitOnDone && element.form_action_type === "submit") return null;
     const buttonDisabled = disabled || Boolean(element.form_action_type === "submit" && formIncomplete);
     const chosen = isDone && (chosenActionId ? element.action_id === chosenActionId : chosenButton === element);
-    return <button type={element.form_action_type === "submit" ? "submit" : "button"} className={`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>;
+    return wrap(<button aria-describedby={hint ? labelId : undefined} type={element.form_action_type === "submit" ? "submit" : "button"} className={`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>);
   }
   if (interactive && field) {
     const isQuickSelect = Boolean(quickChoice && element.tag === "select_static");
@@ -2269,4 +2286,44 @@ function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
         <button type="button" className="hob-btn hob-btn-primary" disabled={props.disabled} onClick={advance}>{msg("next")}</button>}
     </div>
   </form>;
+}
+
+function EmbeddedButton({ button, ...props }: ElementProps & { button: any }) {
+  const action = cardButtonAction(button);
+  const invalid = action.kind === "link" && (!safeHttps(action.url) || button.behaviors.length !== 1 || button.form_action_type);
+  return <CardElementView element={invalid ? { ...button, invalid_url: "" } : button} {...props} openUrl={url => { if (safeHttps(url)) props.openUrl(url); }} />;
+}
+function Score({ value }: { value: number }) {
+  return <span className="hc-score"><Icon name="star" size={15} /> {value}/5</span>;
+}
+function TipDot({ index }: { index: number }) {
+  return <span className="hc-tip-dot" style={{ background: SHARE_COLORS[index % SHARE_COLORS.length] }} />;
+}
+function RangeView({ element }: { element: import("../types.js").CardRangeBars }) {
+  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const { items } = element;
+  let min = Math.min(...items.map(row => row.min)), max = Math.max(...items.map(row => row.max));
+  if (min === max) { const pad = Math.max(1, Math.abs(min) * .05); min -= pad; max += pad; }
+  const domain = tidyTrendDomain({ min, max });
+  const span = domain.max - domain.min;
+  const position = (x: number) => `${100 * (x - domain.min) / span}%`;
+  const rough = (max - min) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].find(n => n * power >= rough)! * power;
+  const length = Math.round(span / step) + 1;
+  const indices = trendLabelIndices(length, width && width < 240 ? 2 : width && width < 360 ? 3 : length);
+  const value = (i: number) => `${items[i].min}–${items[i].max} ${cardText(element.unit)}`.trim();
+  const probe = useChartTooltip(items.length, i => <><TipDot index={0} />{cardText(items[i].label)} · {value(i)}</>);
+  return <div className="hc-bars hc-range" ref={ref}>
+    {probe.tip}{element.title && <div className="hc-bars-title">{cardText(element.title)}</div>}
+    <div className="hc-bars-list">{items.map((row, i) => <div className="hc-bars-row" key={i} {...probe.control(i)}>
+      <div className="hc-bars-head"><span className="hc-bars-name">{cardText(row.label)}</span><span className="hc-bars-value">{value(i)}</span></div>
+      {row.note && <div className="hc-bars-note">{cardText(row.note)}</div>}
+      <div className="hc-bars-track">
+        {domain.min < 0 && domain.max > 0 && <span className="hc-bars-zero" style={{ left: position(0) }} />}
+        <span className={`hc-bars-fill${row.min === row.max ? " hc-range-point" : ""}`} style={{ left: position(row.min), width: `${100 * (row.max - row.min) / span}%` }} />
+      </div>
+    </div>)}</div>
+    <div className="hc-range-axis">{indices.map(i => <span key={i} style={{ left: `${i * 100 / (length - 1)}%` }}>{Number((domain.min + i * step).toPrecision(12))}</span>)}</div>
+  </div>;
 }

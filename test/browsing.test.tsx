@@ -20,3 +20,20 @@ it("does not borrow an unrelated inline record", () => {
   expect(html).not.toContain("stale");
   expect(html).toContain('disabled=""');
 });
+it("uses nice range ticks and retains the raw endpoints", () => {
+  const html = renderToStaticMarkup(<InlineCardMessage text={'<card><bars mode="range" unit="ms"><part label="A" min="3" max="9"/><part label="B" min="4" max="4"/></bars></card>'} />);
+  expect(html).toContain('left:12.5%;width:75%');
+  expect(html).toContain('hc-range-point');
+  expect(html).toContain('3–9 ms');
+  expect(html).toContain('data-siu-plot');
+});
+it("marks one action callout and removes future hints", () => {
+  const html = renderToStaticMarkup(<CardView record={{ status: "done", result: { action: {}, actionId: "act-2" }, card: { body: { elements: [1, 2].map(n => ({ tag: "callout", content: "Body", tone: "success", button: { tag: "button", action_id: `act-${n}`, text: "Choose", hint: "Future" } })) } } }} />);
+  expect(html.match(/hc-btn-chosen/g)).toHaveLength(1);
+  expect(html).not.toContain("Future");
+  expect(html).toContain("hc-callout-success");
+});
+it("renders explicit grid, static zero and an accessible hint", () => {
+  const html = renderToStaticMarkup(<InlineCardMessage text={'<card><stats><stat icon="clock" label="A" value="1" badge="ok"/><stat label="B" value="2"/></stats><item title="test" rating="0"/><button hint="go">OK</button></card>'} />);
+  for (const token of ["hc-stats-grid", "hc-score", "0/5", "aria-describedby", "go"]) expect(html).toContain(token);
+});

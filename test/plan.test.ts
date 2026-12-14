@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { compileCard, evaluateCard } from "../src/formula.js";
 import { parseFormula } from "../src/expression.js";
-import type { Card } from "../src/index.js";
+import { cardPlainText, type Card } from "../src/index.js";
 const make = (content: string): Card => ({
   body: {
     elements: [
@@ -42,4 +42,20 @@ it("keeps constants and code literal and rejects dangerous or unresolved depende
   expect(result.card.body.elements[1]).toMatchObject({ content: "3 `{n}` {3} {unknown} 2" });
   card.body.elements.push({ tag: "calc", name: "a", value: "b" }, { tag: "calc", name: "b", value: "a" });
   expect(compileCard(card).diagnostics[0].code).toBe("cycle");
+});
+it("rejects chained comparisons instead of comparing a boolean", () => {
+  for (const s of ["1 < x < 10", "x == 50 == 1", "n and 1 < x <= 10"])
+    expect(parseFormula(s), s).toMatchObject({ ok: false, code: "chained_comparison" });
+  for (const s of ["1 < x and x < 10", "a > 1 == b > 2", "(1 < x) < 10", "x > 1 ? x < 5 : x < 9", "if(x > 1, x > 2, x > 3)"])
+    expect(parseFormula(s).ok, s).toBe(true);
+  // Prose in braces is still a plain syntax failure
+  expect(parseFormula("1 < x < 10 is the range")).toMatchObject({ ok: false, code: "syntax" });
+
+  const card = make("{1 < n < 10}");
+  card.body.elements.push({ tag: "when", test: "1 < n < 10", elements: [{ tag: "markdown", content: "In range" }] });
+  const plan = compileCard(card);
+  expect(plan.diagnostics).toEqual([{ code: "chained_comparison", path: "2.test" }]);
+  const shown = cardPlainText(card, { mode: "current", values: { n: "50" } });
+  expect(shown).not.toContain("In range");
+  expect(shown).toContain("{1 < n < 10}");
 });

@@ -934,6 +934,11 @@ describe("正文里的卡片：趋势、条形、时间线的文字摘要和刻�
     expect(trendDomain([{ points: [{ value: 20 }, { value: 26 }] }])).toEqual({ min: 19.28, max: 26.72 });
     expect(trendDomain([{ points: [{ value: 5 }] }])).toEqual({ min: 4.5, max: 5.5 });
     expect(trendDomain([{ points: [] }])).toEqual({ min: 0, max: 1 });
+    // 数据不跨零时留白也不跨零：费用、数量这类曲线不该出现负刻度
+    expect(trendDomain([{ points: [{ value: 14 }, { value: 602 }] }]).min).toBe(0);
+    expect(trendDomain([{ points: [{ value: 0 }, { value: 600 }] }]).min).toBe(0);
+    expect(trendDomain([{ points: [{ value: -602 }, { value: -14 }] }]).max).toBe(0);
+    expect(trendDomain([{ points: [{ value: -10 }, { value: 10 }] }]).min).toBeLessThan(-10);
     expect(tidyTrendDomain({ min: 19.28, max: 26.72 })).toEqual({ min: 18, max: 28 });
     expect(tidyTrendDomain({ min: 948.8, max: 1271.2 })).toEqual({ min: 900, max: 1300 });
     expect(tidyTrendDomain({ min: 0, max: 6 })).toEqual({ min: 0, max: 6 });

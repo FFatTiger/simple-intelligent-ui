@@ -4,6 +4,13 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Chained comparisons such as `1 < x < 10` are rejected with a `chained_comparison` issue instead of comparing `true`/`false` with the last number, which made the range check pass for any `x`.
+- Line charts whose values are all positive (or all negative) no longer pad the axis across zero.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

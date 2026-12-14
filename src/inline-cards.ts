@@ -1061,12 +1061,12 @@ export function trendDomain(
     if (rawMin === 0 && rawMax === 0) return { min: 0, max: 1 };
     return { min: rawMin, max: rawMax };
   }
-  if (min === max) {
-    const pad = Math.abs(min) * 0.1 || 1;
-    return { min: min - pad, max: max + pad };
-  }
-  const pad = (max - min) * 0.12;
-  return { min: min - pad, max: max + pad };
+  const pad = min === max ? Math.abs(min) * 0.1 || 1 : (max - min) * 0.12;
+  // 数据不跨零时，留白也不跨零。
+  return {
+    min: min >= 0 && max > 0 ? Math.max(0, min - pad) : min - pad,
+    max: max <= 0 && min < 0 ? Math.min(0, max + pad) : max + pad,
+  };
 }
 
 /** 把刻度取成 1、2、5 乘 10 的幂这样的整数步长，上下各扩到这个步长的整数倍。 */

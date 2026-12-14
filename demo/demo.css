@@ -241,3 +241,25 @@ button { font: inherit; color: inherit; }
   .d-tile { padding: 16px; }
   .d-lang { margin-left: 0; }
 }
+.d-play .d-tabs { justify-content: safe center; overscroll-behavior-x: contain; }
+.d-play .d-tab { min-height: 40px; }
+.d-programmatic { width: min(100%, 600px); margin: 20px auto; }
+.d-programmatic .hc { width: 100%; }
+.d-tiles > .d-tile { min-width: 0; max-width: 100%; }
+.d-chat-body .hc, .d-tile-card .hc { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .d-play .d-tab,.d-tile .d-ghost,.d-chat-head .d-ghost { min-height: 44px; }
+  .d-chat-head { padding: 10px; gap: 8px; }
+  .d-user,.d-reply { padding-inline: 10px; }
+  .d-tile { padding: 12px; }
+  .d-tile header { flex-wrap: wrap; gap: 8px; }
+  .d-tile header code { overflow-wrap: anywhere; }
+}
+@media (max-width: 355px) {
+  .d-page { padding-inline: 10px; }
+  .d-play .d-tabs { margin-inline: -10px; padding-inline: 10px; }
+  .d-user,.d-reply { padding-inline: 8px; }
+  .d-chat-head .d-avatar { display: none; }
+  .d-chat-head .d-ghost { padding-inline: 8px; }
+  .d-install code { font-size: 12px; overflow-wrap: anywhere; }
+}

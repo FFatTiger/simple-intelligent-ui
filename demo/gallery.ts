@@ -31,7 +31,7 @@ export const GALLERY: GalleryItem[] = [
     id: "share",
     tag: "<share>",
     name: { en: "Share of a total", zh: "占比" },
-    desc: { en: "Donut by default, or one segmented bar with style=\"bar\".", zh: "默认是环形；style=\"bar\" 画成一条分段横条。" },
+    desc: { en: "Inspect the ring or segmented bar with a tap or arrow keys.", zh: "轻触或用方向键查看占比环和分段条的数值。" },
     src: {
       en: `<card title="Where the weekend went">
 <share unit="h" total-label="Total">
@@ -65,7 +65,7 @@ export const GALLERY: GalleryItem[] = [
     id: "trend",
     tag: "<trend>",
     name: { en: "Trend", zh: "趋势" },
-    desc: { en: "Line chart over time; style=\"bar\" and multiple <series> for comparisons.", zh: "按时间的折线；style=\"bar\" 画柱状，多个 <series> 做对比。" },
+    desc: { en: "Focus a chart and use arrow keys to compare all series at each point.", zh: "聚焦图表，按方向键查看同一时点各系列的数值。" },
     src: {
       en: `<card title="Bakery footfall">
 <trend unit="visitors" labels="Mon|Tue|Wed|Thu|Fri|Sat" values="86|74|92|101|133|168" />
@@ -87,7 +87,7 @@ export const GALLERY: GalleryItem[] = [
     id: "bars",
     tag: "<bars>",
     name: { en: "Ranking bars", zh: "条形排行" },
-    desc: { en: "Compare categories; sorts for you, handles negatives.", zh: "比较几个类别，可自动排序，负数也能画。" },
+    desc: { en: "Inspect sorted values with a tap or arrow keys.", zh: "轻触或用方向键查看排序后的数值。" },
     src: {
       en: `<card title="Book club votes">
 <bars unit="votes" sort="desc">
@@ -129,14 +129,14 @@ export const GALLERY: GalleryItem[] = [
     src: {
       en: `<card title="Trip bookings">
 <item icon="cal" title="Train to Lisbon" sub="Fri 08:12 · Seat 42A" badge="Confirmed" tone="success" />
-<item icon="key" title="Alfama guesthouse" sub="2 nights" value="€186" />
+<item icon="key" title="Alfama guesthouse" sub="2 nights" value="€186" value-sub="€93/night" value-tone="good" />
 <item icon="alert" title="Museum tickets" sub="Sold out for Saturday">
   <button action="sunday">Try Sunday</button>
 </item>
 </card>`,
       zh: `<card title="行程预订">
 <item icon="cal" title="去杭州的高铁" sub="周五 08:12 · 5 车 12F" badge="已出票" tone="success" />
-<item icon="key" title="西湖边民宿" sub="住 2 晚" value="¥860" />
+<item icon="key" title="西湖边民宿" sub="住 2 晚" value="¥860" value-sub="每晚 ¥430" value-tone="good" />
 <item icon="alert" title="博物馆门票" sub="周六已约满">
   <button action="sunday">改约周日</button>
 </item>
@@ -147,20 +147,20 @@ export const GALLERY: GalleryItem[] = [
     id: "table",
     tag: "table · <badge>",
     name: { en: "Tables and badges", zh: "表格和徽标" },
-    desc: { en: "Plain Markdown tables; badges work inline anywhere.", zh: "直接写 Markdown 表格；徽标哪里都能插。" },
+    desc: { en: "Status badges sit alongside text in Markdown cells.", zh: "直接写 Markdown 表格；徽标哪里都能插。" },
     src: {
       en: `<card title="Plant watering">
 | Plant | Every | Last | Status |
 | --- | ---: | --- | --- |
 | Monstera | 7 days | Mon | <badge tone="success">OK</badge> |
-| Fiddle fig | 10 days | 12 days ago | <badge tone="danger">Overdue</badge> |
+| Fiddle fig | 10 days | 12 days ago | <badge tone="danger">Overdue</badge> +2d |
 | Pothos | 5 days | Wed | <badge tone="warning">Tomorrow</badge> |
 </card>`,
       zh: `<card title="浇水表">
 | 植物 | 间隔 | 上次 | 状态 |
 | --- | ---: | --- | --- |
 | 龟背竹 | 7 天 | 周一 | <badge tone="success">正常</badge> |
-| 琴叶榕 | 10 天 | 12 天前 | <badge tone="danger">超时</badge> |
+| 琴叶榕 | 10 天 | 12 天前 | <badge tone="danger">超时</badge> 2 天 |
 | 绿萝 | 5 天 | 周三 | <badge tone="warning">明天</badge> |
 </card>`,
     },
@@ -197,13 +197,13 @@ export const GALLERY: GalleryItem[] = [
 <callout tone="warning" title="Lead paint possible">
 The house is from 1962. Test a chip before sanding.
 </callout>
-<callout tone="info">Primer dries in 4 hours at 20 °C.</callout>
+<callout tone="success" badge="Ready" badge-tone="success">Primer dries in 4 hours at 20 °C.</callout>
 </card>`,
       zh: `<card title="刷墙之前">
 <callout tone="warning" title="可能有含铅涂料">
 房子是 1962 年的，打磨前先取一小块检测。
 </callout>
-<callout tone="info">底漆 20 °C 下 4 小时干透。</callout>
+<callout tone="success" badge="就绪" badge-tone="success">底漆 20 °C 下 4 小时干透。</callout>
 </card>`,
     },
   },
@@ -282,7 +282,7 @@ The house is from 1962. Test a chip before sanding.
 <input name="walks" label="Walks per week" type="number" min="1" max="14" default="3" />
 <date name="start" label="Start on" default="2026-12-21" />
 <time name="at" label="Preferred time" default="07:30" />
-<toggle name="photos" label="Send me a photo after each walk" checked />
+<toggle name="photos" label="Send me a photo" hint="After each walk" checked />
 <button primary submit>Send request</button>
 </card>`,
       zh: `<card title="遛狗预约">
@@ -290,7 +290,7 @@ The house is from 1962. Test a chip before sanding.
 <input name="walks" label="每周几次" type="number" min="1" max="14" default="3" />
 <date name="start" label="从哪天开始" default="2026-12-21" />
 <time name="at" label="希望的时间" default="07:30" />
-<toggle name="photos" label="每次遛完发张照片给我" checked />
+<toggle name="photos" label="发张照片给我" hint="每次遛完后" checked />
 <button primary submit>提交预约</button>
 </card>`,
     },
@@ -302,14 +302,14 @@ The house is from 1962. Test a chip before sanding.
     desc: { en: "Primary, normal, quiet, destructive, or a plain link.", zh: "主按钮、普通、低调、危险操作，或者直接是链接。" },
     src: {
       en: `<card title="Your table at Nori, Sat 19:30">
-<button primary submit>Keep booking</button>
+<button primary submit hint="Keep your original table">Keep booking</button>
 <button>Change time</button>
 <button ghost>Add a note</button>
 <button danger>Cancel booking</button>
 <button url="https://example.com/menu">See menu</button>
 </card>`,
       zh: `<card title="周六 19:30 · 海苔小馆 4 人位">
-<button primary submit>保留预订</button>
+<button primary submit hint="保留原来的四人位">保留预订</button>
 <button>改时间</button>
 <button ghost>加备注</button>
 <button danger>取消预订</button>
@@ -332,3 +332,23 @@ The house is from 1962. Test a chip before sanding.
     },
   },
 ];
+
+import { scenes } from "./semantic.js";
+const en = scenes(false), zh = scenes(true);
+function tile(id: string, tag: string, name: string, cn: string, desc: string, description: string, body: string, content: string): GalleryItem {
+  const card = (title: string, source: string) => `<card title="${title}"${id === "paged" ? " paged" : ""}>\n${source}\n</card>`;
+  return { id, tag: `<${tag}>`, name: { en: name, zh: cn }, desc: { en: desc, zh: description }, src: { en: card(name, body), zh: card(cn, content) } };
+}
+GALLERY.push(
+  tile("tabs", "tabs", "Log levels", "日志级别", "Browse read-only panels using arrow keys.", "用方向键切换只读面板。", en.logs, zh.logs),
+  tile("checklist", "checklist", "Daily care", "每日养护", "Restore only the original checks in this group.", "只恢复这个分组的初始勾选。", en.care, zh.care),
+  tile("slider", "slider", "Brew temperature", "冲煮温度", "Half-degree increments from 80 to 100 °C.", "从 80 到 100 °C，每格半度。", en.slider, zh.slider),
+  tile("rating", "rating", "Taste test", "试饮打分", "Choose one to five stars, or clear your rating.", "选 1 至 5 星，也可以清除评分。", en.rating, zh.rating),
+  tile("carousel", "carousel", "Roast finder", "咖啡豆对比", "Swipe to compare. Only the button chooses a roast.", "横滑比较，点击按钮选款。", en.carousel, zh.carousel),
+  tile("collage", "collage", "Coffee studies", "咖啡剪影", "Open the last tile to see the hidden photos.", "点击末格查看折叠的原图。", `<collage>\n${en.photos(6)}\n</collage>`, `<collage>\n${zh.photos(6)}\n</collage>`),
+  tile("stats-grid", "stats", "Service health", "服务状态", "Group related metrics in a grid.", "在宫格里对照相关指标。", en.grid, zh.grid),
+  tile("range-bars", "bars mode=\"range\"", "Daily spread", "日间区间", "Compare ranges, including negative and equal endpoints.", "对比跨零区间和等值点。", en.range, zh.range),
+  tile("accordion", "details", "Inspection notes", "检查笔记", "Expand individual sections or the entire group.", "逐条查看或全部展开。", en.accordion, zh.accordion),
+  tile("paged", "card paged", "Practice plan", "练习计划", "One question per page, one final answer.", "每页一题，最后统一提交。", en.questions, zh.questions),
+  tile("flashcards", "flashcards", "Quick review", "翻卡自测", "Flip, mark and restart locally.", "翻面、标记和重来都在本地。", en.study, zh.study),
+);

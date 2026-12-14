@@ -17,9 +17,11 @@ function ChartTooltip({ id, probe, children }: { id: string; probe: Probe; child
     if (!el) return;
     inheritPalette(probe.target, el);
     const { width, height } = el.getBoundingClientRect();
-    const clamp = (x: number, end: number) => Math.max(8, Math.min(x, end - 8));
-    el.style.left = `${clamp(probe.x - width / 2, innerWidth - width)}px`;
-    el.style.top = `${clamp(probe.y > height + 20 ? probe.y - height - 12 : probe.y + 16, innerHeight - height)}px`;
+    const style = getComputedStyle(el);
+    const inset = (edge: string) => parseFloat(style.getPropertyValue(`--safe-${edge}`)) || 0;
+    const clamp = (x: number, end: number, start: string, finish: string) => Math.max(8 + inset(start), Math.min(x, end - 8 - inset(finish)));
+    el.style.left = `${clamp(probe.x - width / 2, document.documentElement.clientWidth - width, "left", "right")}px`;
+    el.style.top = `${clamp(probe.y > height + 20 ? probe.y - height - 12 : probe.y + 16, innerHeight - height, "top", "bottom")}px`;
     el.style.visibility = "visible";
   }, [probe, children]);
   return createPortal(<div ref={ref} className="hc-chart-tip" role="tooltip" id={id}>{children}</div>, document.body);

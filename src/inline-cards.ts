@@ -573,15 +573,12 @@ function findFenceEnd(src: string, bodyStart: number, ch: string, count: number)
 
 /** 代码块里的内容是不是只有一张 `<card>…</card>`（前后空白不算，没写 `</card>` 也算）：是就当卡片，不然照旧当代码。 */
 function cardOnlyInFence(inner: string): Block | null {
-  const m = inner.match(/^<card(\s[^>]*)?\/\s*$/i);
-  if (m) return { kind: "card", attrs: parseAttrs(m[1] ?? ""), body: "", closed: true };
-  const open = inner.match(/^<card(\s[^>]*)?>\n?([\s\S]*)$/i);
-  if (!open) return null;
-  // 卡片闭合了、后面还跟着别的东西：这个代码块装的不只是一张卡片，照旧当代码
-  if (/<\/card>[\s\S]*\S/.test(open[2]!)) return null;
-  const closed = /<\/card>\s*$/i.test(open[2]!);
-  const body = closed ? open[2]!.replace(/<\/card>\s*$/i, "") : open[2]!;
-  return { kind: "card", attrs: parseAttrs(open[1] ?? ""), body, closed };
+  const open = scanTagAt(inner, 0);
+  if (open?.name !== "card") return null;
+  if (open.selfClosing) return inner.slice(open.end).trim() ? null : { kind: "card", attrs: open.attrs, body: "", closed: true };
+  const found = findCardEnd(inner, open.end);
+  if (found.beforeNext || inner.slice(found.end).trim()) return null;
+  return { kind: "card", attrs: open.attrs, body: found.body.replace(/^\n/, ""), closed: found.closed };
 }
 
 interface Ctx {
@@ -768,10 +765,11 @@ function parseProse(md: string, ctx: Ctx): CardElement[] {
     }
     const img = line.match(IMAGE_LINE);
     if (img) {
-      if (IMAGE_URL.test(img[2]!)) { flush(); out.push({ tag: "img", src: img[2]!, alt: img[1] || "图片" }); }
+      if (safeHttps(img[2]) || /^data:image\//i.test(img[2]!)) { flush(); out.push({ tag: "img", src: img[2]!, alt: img[1] || "图片" }); }
       else {
-        issue(ctx, "invalid_image_url", `图片地址「${img[2]}」不是 https://，按普通文字显示`);
-        buf.push(line);
+        issue(ctx, "invalid_image_url", "图片地址不是 https://，仅显示说明");
+        flush();
+        out.push({ tag: "div", text: img[1] || "图片" });
       }
       continue;
     }
@@ -2249,6 +2247,12 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
     }
     seen.add(f.name!);
   }
+  ctx.depth--;
+  for (const [index, node] of raw.entries()) {
+    if (node.tag === "collapsible_panel" && node.controls && (raw[index - 1]?.tag === node.tag || raw[index + 1]?.tag !== node.tag)) {
+      issue(ctx, "ignored_controls", "controls 只对连续折叠组首项生效");
+    }
+  }
   return raw;
 }
 
@@ -2396,6 +2400,7 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   const paged = boolAttr(ctx, block.attrs ?? {}, "paged").paged;
   let elements = paged ? (closed ? pages(ctx, body, "siuPages") : []) : parseBody(body, ctx);
   if (open) while (elements.at(-1)?.tag === "img") elements.pop();
+  if (!closed && !open && paged) broken(ctx, "invalid_paging", "分页卡片未闭合");
   if (!open) {
     const problem = checkExtensions(elements);
     if (problem) {
@@ -2598,7 +2603,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
         }
         case "markdown": lines.push(t(el.content)); break;
         case "div": lines.push(t(el.text)); break;
-        case "stat": lines.push(`${t(el.label)}：${t(el.value)}${el.unit ? ` ${t(el.unit)}` : ""}${el.note ? `（${t(el.note)}）` : ""}`); break;
+        case "stat": lines.push(`${t(el.label)}：${t(el.value)}${el.unit ? ` ${t(el.unit)}` : ""}${el.note ? `（${t(el.note)}）` : ""}${el.badge ? ` [${t(el.badge.text)}]` : ""}`); break;
         case "badge": lines.push(`[${t(el.text)}]`); break;
         case "item": lines.push(`- ${t(el.title)}${el.description ? `：${t(el.description)}` : ""}${el.badge ? ` [${t(el.badge.text)}]` : el.value ? ` ${t(el.value)}${el.value_sub ? ` ${t(el.value_sub)}` : ""}` : el.rating !== undefined ? ` ★ ${el.rating}/5` : el.button ? ` ${t(el.button.text)}` : ""}`); break;
         case "progress": lines.push(`${el.label ? `${t(el.label)}：` : ""}${el.steps ? el.steps.map((s) => `${t(s.label)}${s.status === "done" ? "✓" : s.status === "current" ? "●" : "○"}`).join(" → ") : `${el.current ?? 0} / ${el.total ?? 0}`}`); break;
@@ -2638,7 +2643,14 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
         case "table": lines.push(el.columns.map((c) => t(c.display_name)).join(" | ")); for (const row of el.rows) lines.push(el.columns.map((c) => tableCellText(row[c.name])).join(" | ")); break;
         case "img": lines.push(t(el.alt)); break;
         case "hr": break;
-        case "form": visit(el.elements); break;
+        case "form":
+          if (el.paged && mode === "snapshot") {
+            for (const q of el.elements) {
+              if (isCardField(q) && (ended || !hasVal(q.name) || valOf(q.name) === "")) lines.push(`${q.tag === "checker" ? t(q.text) : t(q.label)}：______`);
+              else visit([q]);
+            }
+          } else visit(el.elements);
+          break;
         case "column_set": for (const c of el.columns) visit(c.elements); break;
         case "collapsible_panel": lines.push(typeof el.header.title === "string" ? el.header.title : t(el.header.title.content)); visit(el.elements); break;
         case "input": {
@@ -2722,6 +2734,12 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
 export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | "values" | "result">): string {
   if (record.status === "done") {
     const snapshotValues = { ...record.result?.fields, ...record.result?.values };
+    const fields: Field[] = [];
+    collect(record.card.body.elements, fields, []);
+    for (const field of fields) {
+      const label = textOf(field.label) || (field.tag === "checker" ? textOf(field.text) : "");
+      if (field.name && label && !Object.hasOwn(snapshotValues, field.name) && Object.hasOwn(snapshotValues, label)) snapshotValues[field.name] = snapshotValues[label];
+    }
     return cardPlainText(record.card, {
       mode: "snapshot",
       values: snapshotValues,
@@ -2867,6 +2885,7 @@ function pages(ctx: Ctx, body: string, name: string): CardElement[] {
   for (const { open } of tokens(body)) if (open) {
     if (!allowed.includes(open.name)) return broken(ctx, "invalid_paging", "分页只允许直接字段和最后一个提交按钮");
     if (!["button", "option"].includes(open.name) && !validName(open.attrs.name)) return broken(ctx, "invalid_field_name", "分页题目必须有有效名称");
+    if (open.name === "toggle" && !trim(attrStr(open.attrs, "label"))) return broken(ctx, "invalid_paging", "分页开关必须有题干");
     if (open.name === "button" && (!attrFlag(open.attrs, "submit") || "url" in open.attrs || "reset" in open.attrs)) return broken(ctx, "invalid_paging", "分页需要显式提交按钮");
   }
   const elements = parseBody(body, ctx);

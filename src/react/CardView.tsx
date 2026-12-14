@@ -245,7 +245,7 @@ function collectButtons(elements: readonly any[], out: any[] = []): any[] {
 function findChosenButton(elements: readonly any[], result: NonNullable<CardState["result"]>): any | undefined {
   const buttons = collectButtons(elements);
   if (typeof result.actionId === "string" && result.actionId) {
-    return buttons.find((button) => button.action_id === result.actionId);
+    return buttons.find((button) => button.action_id === result.actionId && cardButtonAction(button).kind === "action");
   }
   const matches = buttons.filter((button) => buttonMatchesResult(button, result));
   return matches.length === 1 ? matches[0] : undefined;
@@ -1447,7 +1447,8 @@ function CardElementList({ elements, ...props }: ElementProps & { elements: any[
       continue;
     }
     const element = elements[index++];
-    result.push(<CardElementView key={element.element_id ?? index} element={element} {...props} />);
+    const definition = ["tabs", "flashcards", "carousel", "collage"].includes(element.tag) ? JSON.stringify(element) : "";
+    result.push(<CardElementView key={`${element.element_id ?? index}:${definition}`} element={element} {...props} />);
   }
   return <>{result}</>;
 }
@@ -2037,7 +2038,7 @@ function CardInstance({
     }
   };
   const submit: Submit = async (element, formElements, directValue, explicitActionId) => {
-    if (disabled) return;
+    if (disabled || submitting.current) return;
     if (disableIncompleteSubmit && element?.form_action_type === "submit" && formElements && !isFormComplete(formElements, values)) return;
     const shouldValidate = !element || element.tag === "form" || element.form_action_type === "submit";
     const validation = { ...errors, ...validateElements(formElements ?? [], values, msg, shouldValidate) };
@@ -2169,7 +2170,7 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
         <span aria-live="polite">{cardText(back ? current.back : current.front)}</span><small>{msg("flip")}</small>
       </button>
       {!back && current.hint && <button type="button" className="hc-local" disabled={!enabled} aria-expanded={hint} onClick={() => show(!hint)}>{hint ? cardText(current.hint) : msg("showHint")}</button>}
-      {back && <div className="hc-actions">{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hc-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
+      {back && <div className="hc-actions">{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hob-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
     </> : <div role="status"><strong>{msg("summary")}</strong><p>{msg("known")} {marks.filter(Boolean).length} · {msg("learning")} {marks.filter(m => !m).length}</p>
       {element.cards.map((card, i) => !marks[i] && <div key={i}>{cardText(card.front)}</div>)}</div>}
     <button type="button" disabled={!enabled} className="hc-local" onClick={reset}>{msg("restart")}</button>
@@ -2320,7 +2321,8 @@ function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
 
 function EmbeddedButton({ button, ...props }: ElementProps & { button: any }) {
   const action = cardButtonAction(button);
-  const invalid = action.kind === "link" && (!safeHttps(action.url) || button.behaviors.length !== 1 || button.form_action_type);
+  const invalid = (action.kind === "link" && (!safeHttps(action.url) || button.form_action_type || button.action_id)) ||
+    button.behaviors?.length > 1 || button.behaviors?.some((b: any) => b.type === "open_url" && !safeHttps(b.default_url));
   return <CardElementView element={invalid ? { ...button, invalid_url: "" } : button} {...props} openUrl={url => { if (safeHttps(url)) props.openUrl(url); }} />;
 }
 function Score({ value }: { value: number }) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { parseReply, type Card, type CardActionRequest, type CardState } from "../src/index.js";
-import { InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
+import { parseReply, prepareCardActions, type Card, type CardActionRequest, type CardState } from "../src/index.js";
+import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
 import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH, type DemoExample } from "./examples.js";
 import { GALLERY } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
@@ -40,11 +40,11 @@ const T = {
     eventsEmpty: "Try a field or button in the chat.",
     features: [
       ["Stays a conversation", "Cards sit between paragraphs in the order the model wrote them. No tool calls, no generated app — just a reply that happens to have structure."],
-      ["Small models get it right", "The whole syntax fits in a ~2 KB cheatsheet. Unknown attributes are ignored and unclosed tags close themselves, so a sloppy card still renders."],
+      ["Small models get it right", "A bilingual reference covers the common syntax in under 3 KiB per language. Unknown attributes are ignored and unclosed tags close themselves, so a sloppy card still renders."],
       ["Interaction that respects the turn", "Changing a field just saves the value. Only a button press sends an answer back to the model — with a snapshot of the whole card."],
     ],
     galleryTitle: "Every component",
-    galleryLede: "Fourteen building blocks, each one live below. Click a button, change a field — it all works.",
+    galleryLede: "Every example below is live. Click a button, change a field — it all works.",
     showSource: "Show markup",
     hideSource: "Hide markup",
     startTitle: "Two steps to wire it up",
@@ -93,17 +93,17 @@ const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\
     eventsEmpty: "在左边的卡片里改个字段或者按个按钮试试。",
     features: [
       ["还是一段对话", "卡片按模型写的顺序夹在段落之间。不用工具调用，也不生成应用，只是一条恰好带了结构的回复。"],
-      ["小模型也写得对", "整套写法压在约 2 KB 的速查里。不认识的属性直接忽略，没闭合的标签自动补上，写得潦草也能显示。"],
+      ["小模型也写得对", "中英文速查各不到 3 KiB。不认识的属性直接忽略，没闭合的标签自动补上，写得潦草也能显示。"],
       ["交互不抢话", "改字段只是把值存下来；只有按按钮才把答案发回给模型，附上整张卡片的快照。"],
     ],
     galleryTitle: "组件一览",
-    galleryLede: "十四类组件，下面每一个都是真的在跑：按钮能按，字段能改。",
+    galleryLede: "下面每个组件都能直接体验：按钮能按，字段能改。",
     showSource: "查看写法",
     hideSource: "收起写法",
     startTitle: "两步接进你的项目",
     startBody: (c: ReactNode) => <>把速查加进系统提示词，再用 {c} 渲染回复。核心解析器没有任何依赖，也可以在服务端解析、在任何地方渲染。</>,
     guide: "看完整文档 →",
-    quick: `import { InlineCardMessage, ZH_CARD_MESSAGES } from "simple-intelligent-ui/react";
+    quick: `import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "simple-intelligent-ui/react";
 import { getCardCheatsheet } from "simple-intelligent-ui/prompt";
 import "simple-intelligent-ui/styles.css";
 
@@ -223,7 +223,11 @@ function CodeEditor({ value, onChange, label }: { value: string; onChange: (v: s
 /** Card state handling shared by the playground and the gallery tiles. */
 function useCardRecords(log?: (kind: EventEntry["kind"], payload: unknown) => void) {
   const [records, setRecords] = useState<Array<CardState | undefined>>([]);
+  const revision = useRef(0);
+  const [generation, setGeneration] = useState(0);
+  const reset = () => { setRecords([]); setGeneration(++revision.current); };
   const onAction = (req: CardActionRequest, { cardIndex, card }: { cardIndex: number; card: Card }) => {
+    if (generation !== revision.current) return;
     log?.("onAction", { cardIndex, ...req });
     setRecords((prev) => {
       const next = [...prev];
@@ -239,6 +243,7 @@ function useCardRecords(log?: (kind: EventEntry["kind"], payload: unknown) => vo
     });
   };
   const onValuesChange = (delta: Record<string, unknown>, { cardIndex, card }: { cardIndex: number; card: Card }) => {
+    if (generation !== revision.current) return;
     log?.("onValuesChange", { cardIndex, delta });
     setRecords((prev) => {
       const next = [...prev];
@@ -248,15 +253,18 @@ function useCardRecords(log?: (kind: EventEntry["kind"], payload: unknown) => vo
       return next;
     });
   };
-  return { records, setRecords, onAction, onValuesChange };
+  return { records, generation, reset, onAction, onValuesChange };
 }
 
 function Reply({ text, streaming, lang, cards }: { text: string; streaming?: boolean; lang: Lang; cards: ReturnType<typeof useCardRecords> }) {
+  const prepared = useMemo(() => parseReply(text, { streaming }).segments.filter(s => s.type === "card").map(s =>
+    s.closed && !s.interactionBroken ? { ...prepareCardActions(s.card), status: "open" as const } : undefined), [text, streaming]);
   return (
     <InlineCardMessage
+      key={cards.generation}
       text={text}
       streaming={streaming}
-      records={cards.records}
+      records={prepared.map((record, i) => cards.records[i] ?? record)}
       messages={lang === "zh" ? ZH_CARD_MESSAGES : undefined}
       onAction={cards.onAction}
       onValuesChange={cards.onValuesChange}
@@ -294,7 +302,8 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
 
   const play = (text: string) => {
     clearInterval(timer.current);
-    cards.setRecords([]);
+    cards.reset();
+    setEvents([]);
     setSource(text);
     if (!shouldStream()) return setOffset(text.length);
     let pos = 0;
@@ -334,7 +343,7 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
   const stop = () => setAuto(false);
 
   return (
-    <div className="d-play">
+    <div className="d-play" data-gallery-id={example.id} data-example-id={example.id}>
       <div className="d-tabs" role="tablist">
         {examples.map((e) => (
           <button
@@ -399,7 +408,8 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
                   stop();
                   setSource(v);
                   setOffset(v.length);
-                  cards.setRecords([]);
+                  cards.reset();
+                  setEvents([]);
                 }}
               />
               <div className="d-source-foot">
@@ -439,9 +449,9 @@ function GalleryTile({ item, s, lang }: { item: (typeof GALLERY)[number]; s: Str
   const [open, setOpen] = useState(false);
   const cards = useCardRecords();
   const src = item.src[lang];
-  useEffect(() => cards.setRecords([]), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <article className="d-tile">
+    <article className="d-tile" data-gallery-id={item.id}>
       <header>
         <div>
           <h3>{item.name[lang]}</h3>
@@ -507,8 +517,9 @@ export function App() {
         <h2>{s.galleryTitle}</h2>
         <p className="d-section-lede">{s.galleryLede}</p>
         <div className="d-tiles">
-          {GALLERY.map((item) => <GalleryTile key={item.id} item={item} s={s} lang={lang} />)}
+          {GALLERY.map((item) => <GalleryTile key={`${lang}-${item.id}`} item={item} s={s} lang={lang} />)}
         </div>
+        <ProgrammaticForm key={lang} lang={lang} />
       </section>
 
       <section className="d-start" id="start">
@@ -529,4 +540,27 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+function ProgrammaticForm({ lang }: { lang: Lang }) {
+  const zh = lang === "zh";
+  const [result, setResult] = useState<CardState["result"]>();
+  const card: Card = {
+    schema: "2.0", header: { title: zh ? "练习安排" : "Practice schedule" },
+    body: { elements: [{ tag: "form", name: "questions", paged: true, elements: [
+      { tag: "select_static", name: "q0", label: zh ? "练习内容" : "Topic", allow_custom: true, required: true, options: [
+        { text: zh ? "阅读" : "Reading", value: "A" }, { text: zh ? "口语" : "Speaking", value: "B" },
+      ] },
+      { tag: "input", name: "q1", label: zh ? "分钟数" : "Minutes", input_type: "number", min: 1, max: 90, required: true },
+      { tag: "picker_time", name: "q2", label: zh ? "开始时间" : "Start time", required: true },
+      { tag: "button", text: zh ? "提交安排" : "Submit schedule", type: "primary_filled", form_action_type: "submit" },
+    ] }] },
+  };
+  return <article className="d-tile d-programmatic" data-gallery-id="programmatic-paged">
+    <h3>{zh ? "用 JSON 定义的分页表单" : "Paged form from JSON"}</h3>
+    <p>{zh ? "本例在浏览器里保存答案，最后一题填写完整后即可提交。" : "Answers stay in this browser. Complete the final question to submit."}</p>
+    <CardView mode="form" disableIncompleteSubmit record={{ card, status: result ? "done" : "open", result }}
+      onAction={req => setResult({ action: req.action, values: req.form_value })} messages={zh ? ZH_CARD_MESSAGES : undefined} />
+    {result && <button className="d-ghost" onClick={() => setResult(undefined)}>{zh ? "重新填写" : "Start again"}</button>}
+  </article>;
 }

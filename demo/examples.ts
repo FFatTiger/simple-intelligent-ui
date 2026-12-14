@@ -273,3 +273,45 @@ export const DEMO_EXAMPLES_ZH: DemoExample[] = [
 <button url="ftp://files.example.com/raw.csv">下载 CSV</button>`,
   },
 ];
+
+import { scenes } from "./semantic.js";
+
+function semanticExamples(zh: boolean): DemoExample[] {
+  const t = (en: string, cn: string) => zh ? cn : en;
+  const { logs, care, slider, rating, range, grid, accordion, carousel, photos, questions, study } = scenes(zh);
+  const card = (title: string, body: string) => `<card title="${title}">\n${body}\n</card>`;
+  const weights = [25, 18, 14, 12, 10, 8, 6, 4, 3].map((v, i) => `<part label="${t("Zone", "区域")} ${i + 1}" value="${v}"/>`).join("\n");
+  return [
+    { id: "logs", label: t("Logs", "日志"), prompt: t("What happened at release time?", "发布时发生了什么？"),
+      reply: t("One probe timed out after the build.", "构建完成后有一次探测超时。") + "\n\n" + card(t("Release log", "发布日志"), `${logs}\n<button primary action="review">${t("Review timeout", "排查超时")}</button>`) },
+    { id: "care", label: t("Care", "养护"), prompt: t("Track the coffee machine maintenance.", "帮我记一下咖啡机养护进度。"),
+      reply: card(t("Coffee machine", "咖啡机养护"), `${care}
+<toggle name="notify" label="${t("Reminders", "养护提醒")}" hint="${t("Daily at 8 am", "每天早上 8 点")}" checked />
+<checklist title="${t("Weekly", "每周养护")}">
+  <toggle name="filter" label="${t("Inspect filter", "检查滤芯")}"/>
+  <toggle name="seal" label="${t("Check seals", "检查密封圈")}"/>
+</checklist>
+<input name="note" label="${t("Notes", "备注")}" />`) },
+    { id: "taste", label: t("Taste", "口感"), prompt: t("Can you help tune this brew?", "帮我调整一下冲煮参数。"),
+      reply: card(t("Brew preferences", "饮品偏好"), `${slider}\n${rating}\n<button primary submit action="record" hint="${t("Get a suggestion for the next brew", "提交后给出下次冲煮建议")}">${t("Save preferences", "提交偏好")}</button>`) },
+    { id: "charts", label: t("Charts", "图表"), prompt: t("Compare readings from the last shift.", "对比一下上一班的监测数据。"),
+      reply: [card(t("Change since yesterday", "较昨日变化"), `<bars unit="%"><part label="A" value="12"/><part label="B" value="-9"/><part label="C" value="4"/></bars>\n${range}`),
+        card(t("Sample distribution", "样本分布"), `<share>${weights}</share>\n<share style="bar"><part label="A" value="63"/><part label="B" value="37"/></share>`),
+        card(t("Temperature", "温度走势"), '<trend labels="08:00|10:00|12:00|14:00|16:00" unit="°C"><series label="A" values="17|18|22|21|18"/><series label="B" values="18|20|23|22|17"/></trend>')].join("\n\n") },
+    { id: "compare", label: t("Compare", "比较"), prompt: t("Which roast should I try?", "这次选哪款咖啡豆？"), reply: card(t("Four coffees", "四款咖啡豆"), carousel) },
+    { id: "photos", label: t("Photos", "图集"), prompt: t("Show me the cafe photo series.", "看看咖啡馆的几组样片。"),
+      reply: [2, 3, 4, 6].map(n => card(`${t("Coffee study", "咖啡剪影")} · ${n}`, n === 3 ? photos(n) : `<collage>\n${photos(n)}\n</collage>`)).join("\n\n") },
+    { id: "health", label: t("Health", "巡检"), prompt: t("How are the services doing?", "服务恢复了吗？"),
+      reply: t("Service is back. Two cache warnings remain.", "服务已恢复，还有两条缓存警告。") + "\n\n" + card(t("Service checks", "运行巡检"), `<stat label="${t("Nodes", "节点")}" value="8"/><stat label="${t("Regions", "区域")}" value="3"/>\n${grid}
+<item title="${t("Latency change", "耗时变化")}" value="−4.95%" value-sub="${t("17 ms faster", "减少 17 ms")}" value-tone="good"/>
+<item title="${t("Experience", "体验评分")}" rating="4.8"/>`) + "\n\n" + card(t("Follow-up", "后续检查"), `<callout tone="success" title="${t("Recovered", "主服务已恢复")}" badge="${t("OK", "正常")}" badge-tone="success">${t("All readings are back in range.", "监测值已回到目标区间。")}</callout>
+<callout tone="warning" title="${t("Check cache", "缓存仍需复核")}">${t("Two warnings remain.", "还有两条异常。")}<button action="inspect">${t("Inspect", "查看异常")}</button></callout>
+${accordion}
+<button url="https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching">${t("Caching guide", "缓存手册")}</button>`) },
+    { id: "questions", label: t("Questions", "问卷"), prompt: t("Plan a week of practice.", "帮我安排一周练习计划。"), reply: `<card title="${t("Study plan", "学习计划")}" paged>\n${questions}\n</card>` },
+    { id: "study", label: t("Study", "自测"), prompt: t("Quiz me on HTTP status codes.", "帮我复习 HTTP 状态码。"),
+      reply: card(t("Quick review", "翻卡自测"), `${study}\n<button action="more">${t("Give me another set", "再出一组题")}</button>`) },
+  ];
+}
+DEMO_EXAMPLES.push(...semanticExamples(false));
+DEMO_EXAMPLES_ZH.push(...semanticExamples(true));

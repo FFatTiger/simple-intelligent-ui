@@ -428,7 +428,7 @@ Override any `--siu-*` variable on `:root`, `.dark` / `[data-theme="dark"]`, or 
 
 | Category | Variables |
 |---|---|
-| Colors | `--siu-bg`, `--siu-panel`, `--siu-card`, `--siu-field`, `--siu-sel`, `--siu-line`, `--siu-text`, `--siu-text2`, `--siu-text3`, `--siu-user`, `--siu-utext`, `--siu-accent`, `--siu-ok`, `--siu-live`, `--siu-warn`, `--siu-danger`, `--siu-shadow` |
+| Colors | `--siu-bg`, `--siu-panel`, `--siu-card`, `--siu-field`, `--siu-track`, `--siu-sel`, `--siu-line`, `--siu-text`, `--siu-text2`, `--siu-text3`, `--siu-user`, `--siu-utext`, `--siu-accent`, `--siu-ok`, `--siu-live`, `--siu-warn`, `--siu-danger`, `--siu-shadow` |
 | Typography | `--siu-fs-xs`, `--siu-fs-sm`, `--siu-fs-md`, `--siu-fs-base`, `--siu-fs-lg` |
 | Spacing | `--siu-sp-1`, `--siu-sp-2`, `--siu-sp-3`, `--siu-sp-4`, `--siu-sp-5`, `--siu-sp-6`, `--siu-sp-7`, `--siu-sp-8`, `--siu-sp-9` |
 | Radii | `--siu-r-sm`, `--siu-r-md`, `--siu-r-lg`, `--siu-r-xl`, `--siu-r-card`, `--siu-r-pill` |

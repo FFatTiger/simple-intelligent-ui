@@ -10,3 +10,8 @@ it('uses only declared valid initial values and disables replies separately',()=
  const html=render(<CardView card={{body:{elements:[{tag:'slider',label:'N',name:'n'},{tag:'markdown',content:'result {n+2}'},{tag:'button',text:'Send'}]}}} initialValues={{n:3,x:'unknown'}} disabledReason="  Offline  "/>)
  expect(html).toContain('result 5');expect(html).not.toContain('unknown');expect(html).toContain('Offline');expect(html).toMatch(/disabled="">Send/)
 })
+import {CardThemeProvider} from '../src/react/index.js'
+it('merges provider and message slots and preserves semantic selectors',()=>{
+ const html=render(<CardThemeProvider value={{styles:{primaryButton:{color:'red'}},classNames:{root:'outer'}}}><CardThemeProvider value={{classNames:{root:'inner'}}}><InlineCardMessage text={'<card title="Hi"><button primary>Go</button></card>'} cardClassName="instance" cardStyles={{button:{color:'blue'}}} cardClassNames={{primaryButton:'cta'}} /></CardThemeProvider></CardThemeProvider>)
+ expect(html).toContain('instance outer inner');expect(html).toContain('color:blue');expect(html).toContain('hob-btn-primary cta');expect(html).toContain('data-siu-part="button" data-variant="primary"');expect(html).not.toContain('data-siu-part="message"')
+})

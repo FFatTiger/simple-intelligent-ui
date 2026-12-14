@@ -1,21 +1,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function inheritPalette(from: Element, to: HTMLElement) {
-  const styles = getComputedStyle(from);
-  for (const prop of ["--hc-surface", "--siu-z-lightbox", ...["text", "text2", "bg", "panel", "shadow", "z-sheet"].map(k => `--_siu-${k}`), ...Array.from({ length: 8 }, (_, i) => `--share-c${i}`)]) {
-    const value = styles.getPropertyValue(prop);
-    if (value) to.style.setProperty(prop, value);
-  }
-}
-
+import {usePortalTheme} from "./theme.js";
 type Probe = { index: number; target: Element; x: number; y: number };
 function ChartTooltip({ id, probe, children }: { id: string; probe: Probe; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const tooltip=usePortalTheme('tooltip',ref,probe.target,'hc-chart-tip');
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    inheritPalette(probe.target, el);
     const { width, height } = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     const inset = (edge: string) => parseFloat(style.getPropertyValue(`--safe-${edge}`)) || 0;
@@ -24,7 +17,7 @@ function ChartTooltip({ id, probe, children }: { id: string; probe: Probe; child
     el.style.top = `${clamp(probe.y > height + 20 ? probe.y - height - 12 : probe.y + 16, innerHeight - height, "top", "bottom")}px`;
     el.style.visibility = "visible";
   }, [probe, children]);
-  return createPortal(<div ref={ref} className="hc-chart-tip" role="tooltip" id={id}>{children}</div>, document.body);
+  return createPortal(<div ref={ref} {...tooltip} role="tooltip" id={id}>{children}</div>, document.body);
 }
 
 /** One active datum across the plot and legend. SVG marks never enter the tab order. */

@@ -1,3 +1,4 @@
+import {InstanceTheme,useTheme,usePart,usePortalTheme,type Appearance} from './theme.js';
 import {flattenCard} from '../card-tree.js';
 import {validFieldValue} from '../formula.js';
 import {fragments} from '../fragments.js';
@@ -63,14 +64,17 @@ function useCardCtx(): CardRenderCtx {
 }
 
 function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) {
+  const part=usePart();
   const { renderMarkdown,msg } = useCardCtx();
+  const subtitle=props.className==='qs';
+  const wrapper=subtitle?part('subtitle','qs'):{className:props.className};
   const click=useImagePolicy();
   if(click && !parts) parts=fragments(props.text);
-  if(!parts) return <>{renderMarkdown(props)}</>;
+  if(!parts) return subtitle?<span {...wrapper}>{renderMarkdown(props)}</span>:<>{renderMarkdown(props)}</>;
   const Wrapper=props.inline?'span':'div';
   let strong=false,em=false;
   const totals={strong:parts.filter(t=>t.kind==='strong').length,em:parts.filter(t=>t.kind==='em').length};
-  return <Wrapper className={props.className} style={{whiteSpace:'pre-wrap'}}>{parts.map((part,i)=>{
+  return <Wrapper {...wrapper} style={{...("style" in wrapper?wrapper.style:{}),whiteSpace:'pre-wrap'}}>{parts.map((part,i)=>{
     const {kind,text,url}=part;
     let child:ReactNode=part.source;
     if(kind==='strong' && totals.strong-- > (strong?0:1)){strong=!strong;return null}
@@ -527,6 +531,7 @@ function CardCustomInput({
   onChange?: (value: string) => void;
   onSubmit?: () => void;
 }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const placeholder = cardText(element.custom_placeholder) || msg("customPlaceholder");
   const ariaLabel = cardLabel(element) ? `${cardLabel(element)} - ${msg("customOption")}` : placeholder;
@@ -537,7 +542,7 @@ function CardCustomInput({
     return <div className="hc-inline-form hc-custom-input">
       <div className="hc-inline-input">
         <input
-          className="hc-input"
+          {...part("input","hc-input")}
           type="text"
           aria-label={ariaLabel}
           disabled={disabled}
@@ -552,7 +557,7 @@ function CardCustomInput({
     </div>;
   }
   return <input
-    className="hc-input hc-custom-input"
+    {...part("input","hc-input hc-custom-input")}
     type="text"
     aria-label={ariaLabel}
     disabled={disabled}
@@ -606,11 +611,15 @@ function CardMenuField({
   disabled: boolean;
   labelId?: string;
 }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const menu = useMenu();
   const [sheetOpen, setSheetOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const maskRef=useRef<HTMLDivElement>(null);
+  const menuPart=usePortalTheme('menu',menu.box,menu.menu?.anchor,'amenu hc-card-menu');
+  const sheetPart=usePortalTheme('sheet',maskRef,triggerRef.current,'hc-sheet-mask');
   const wasOpenRef = useRef(false);
   const restoreFocusRef = useRef(true);
   const valueId = useId();
@@ -705,7 +714,7 @@ function CardMenuField({
     <button
       ref={triggerRef}
       type="button"
-      className={`hc-select-button${disabled && displayText ? " has-value" : ""}`}
+      {...part("input",`hc-select-button${disabled && displayText ? " has-value" : ""}`)}
       disabled={disabled}
       aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
       aria-label={labelId ? undefined : title}
@@ -715,7 +724,7 @@ function CardMenuField({
         else menu.toggle(element.name || element.tag, event.currentTarget);
       }}
     >{label}<Icon name="down" size={15} /></button>
-    {menu.menu ? createPortal(<div className="amenu hc-card-menu" ref={menu.box} role="menu" aria-label={title}>
+    {menu.menu ? createPortal(<div {...menuPart} ref={menu.box} role="menu" aria-label={title}>
       {options.map((option) => {
         const active = Array.isArray(selected) ? selected.includes(option.value) : selected === option.value;
         return <button
@@ -729,7 +738,7 @@ function CardMenuField({
       })}
     </div>, document.body) : null}
     {sheetOpen ? createPortal(
-      <div className="hc-sheet-mask" role="dialog" aria-modal="true" aria-labelledby={sheetTitleId} onPointerDown={(event) => { if (event.target === event.currentTarget) closeSheet(true); }}>
+      <div ref={maskRef} {...sheetPart} role="dialog" aria-modal="true" aria-labelledby={sheetTitleId} onPointerDown={(event) => { if (event.target === event.currentTarget) closeSheet(true); }}>
         <div className="hc-sheet" ref={sheetRef}>
           <div className="hc-sheet-handle" aria-hidden="true" />
           <div className="hc-sheet-head">
@@ -770,18 +779,20 @@ function CardMenuField({
 }
 
 function CardDateControl({ element, value, onChange, disabled }: { element: any; value: unknown; onChange: (value: unknown) => void; disabled: boolean }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const text = value === undefined ? "" : String(value);
   const formatted = formatDateValue(text, msg);
   // 透明的原生日期框盖住整格：电脑上点文字区只会聚焦，要点它看不见的日历小图标才弹出，所以点哪里都直接打开选择器
-  return <span className="hc-date">{formatted ? <span>{formatted}</span> : <span className="hc-empty">{cardText(element.placeholder) || msg("selectDate")}</span>}<Icon name="cal" size={15} /><input aria-label={cardLabel(element)} className="hc-date-native" type="date" disabled={disabled} value={text} onClick={(event) => { if (disabled) return; try { event.currentTarget.showPicker(); } catch { /* 不支持或不在用户操作里：退回浏览器默认 */ } }} onChange={(event) => onChange(event.target.value)} /></span>;
+  return <span className="hc-date">{formatted ? <span>{formatted}</span> : <span className="hc-empty">{cardText(element.placeholder) || msg("selectDate")}</span>}<Icon name="cal" size={15} /><input aria-label={cardLabel(element)} {...part("input","hc-date-native")} type="date" disabled={disabled} value={text} onClick={(event) => { if (disabled) return; try { event.currentTarget.showPicker(); } catch { /* 不支持或不在用户操作里：退回浏览器默认 */ } }} onChange={(event) => onChange(event.target.value)} /></span>;
 }
 
 function CardBadgeView({ badge }: { badge: { text: unknown; tone?: string } }) {
+  const part=usePart();
   const tone = badge.tone === "success" || badge.tone === "active" || badge.tone === "warning" || badge.tone === "danger" || badge.tone === "neutral"
     ? badge.tone
     : "neutral";
-  return <span className={`hc-badge hc-badge-${tone}`}>{cardText(badge.text)}</span>;
+  return <span {...part("badge",`hc-badge hc-badge-${tone}`)}>{cardText(badge.text)}</span>;
 }
 
 function useElementWidth<T extends HTMLElement>() {
@@ -822,11 +833,12 @@ function Sparkline({ values, tone }: { values: number[]; tone: string }) {
 }
 
 function CardStatView({ element }: { element: any }) {
+  const part=usePart();
   const tone = element.tone === "good" || element.tone === "bad" ? element.tone : "neutral";
   const unit = element.unit ? cardText(element.unit) : "";
   const note = element.note ? cardText(element.note) : "";
   const trend = Array.isArray(element.trend) ? element.trend.filter((value: unknown) => typeof value === "number") as number[] : [];
-  return <div className="hc-stat">
+  return <div {...part("stat","hc-stat")}>
     <div className="hc-stat-label">{isCardIconName(element.icon) && <Icon name={element.icon} size={16} />}<span>{cardText(element.label)}</span>{element.badge && <CardBadgeView badge={element.badge} />}</div>
     <div className="hc-stat-main">
       <span className={`hc-stat-value hc-stat-${tone}`}>{cardText(element.value)}</span>
@@ -890,6 +902,7 @@ export const SHARE_COLORS = [
 ] as const;
 
 function CardShareView({ element }: { element: any }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const rawItems = Array.isArray(element.items) ? element.items : [];
 
@@ -906,7 +919,7 @@ function CardShareView({ element }: { element: any }) {
   if (total <= 0) return null;
 
   if (style === "bar") {
-    return <div className="hc-share hc-share-bar">{probe.tip}
+    return <div {...part("chart","hc-share hc-share-bar")}>{probe.tip}
       {title ? <div className="hc-share-title">{title}</div> : null}
       <div className="hc-share-bar-track" role="img" aria-label={title || msg("total")}>
         {display.map((item, idx) => item.value > 0 ? (
@@ -942,7 +955,7 @@ function CardShareView({ element }: { element: any }) {
   const positiveCount = display.filter((item) => item.value > 0).length;
   let offset = 0;
 
-  return <div className="hc-share hc-share-ring">{probe.tip}
+  return <div {...part("chart","hc-share hc-share-ring")}>{probe.tip}
     {title ? <div className="hc-share-title">{title}</div> : null}
     <div className="hc-share-ring-body">
       <div className="hc-share-donut" role="img" aria-label={`${totalLabel} ${totalText}`}>
@@ -996,6 +1009,7 @@ function CardShareView({ element }: { element: any }) {
 }
 
 function CardBarsView({ element }: { element: any }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const items = Array.isArray(element.items) ? element.items : [];
   const title = element.title ? cardText(element.title) : "";
@@ -1005,7 +1019,7 @@ function CardBarsView({ element }: { element: any }) {
   const probe = useChartTooltip(display.length, i => <><TipDot index={display[i].value < 0 ? 4 : 0} />{display[i].label} · {display[i].valueText}</>);
   if (span <= 0) return null;
   const hasNegative = display.some((item) => item.value < 0);
-  return <div className="hc-bars" role="group" aria-label={title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("barChart")} (${unit})` : msg("barChart"))}>
+  return <div {...part("chart","hc-bars")} role="group" aria-label={title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("barChart")} (${unit})` : msg("barChart"))}>
     {probe.tip}{title ? <div className="hc-bars-title">{title}</div> : null}
     <div className="hc-bars-list" role="list">
       {display.map((item, index) => <div className="hc-bars-row" role="listitem" key={index} {...probe.control(index)}>
@@ -1056,6 +1070,7 @@ function CardTrendView({ element }: { element: any }) {
   return <TrendPlot element={element} series={series} key={JSON.stringify(series)}/>;
 }
 function TrendPlot({element,series}:{element:any;series:any[]}) {
+  const part=usePart();
   const {msg}=useCardCtx();
   const samples:Sample[]|undefined=element[rows];
   const current=samples?.findIndex(r=>r.current)??-1;
@@ -1187,7 +1202,7 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
   </svg>;
 
   const trendLabel = title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("trendChart")} (${unit})` : msg("trendChart"));
-  return <div className={`hc-trend hc-trend-${style}`} ref={ref} role="group" aria-label={trendLabel}>
+  return <div {...part("chart",`hc-trend hc-trend-${style}`)} ref={ref} role="group" aria-label={trendLabel}>
     {title ? <div className="hc-trend-title">{title}</div> : null}
     {probe.tip}
     <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ height }}>
@@ -1233,13 +1248,14 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
 }
 
 function CardCalloutView({ element, children }: { element: any; children?: ReactNode }) {
+  const part=usePart();
   const tone = ["success", "warning", "danger"].includes(element.tone) ? element.tone : "info";
   const icon: CardIconName = tone === "info" ? "info" : tone === "success" ? "check" : "alert";
   const title = element.title ? cardText(element.title) : "";
   const content = cardText(element.content);
   const body = <CardMd parts={element[richText]} className="hc-callout-text" text={content} inline={!content.includes("\n")} />;
   const badge = element.badge && <CardBadgeView badge={element.badge} />;
-  return <div className={`hc-callout hc-callout-${tone}`}>
+  return <div {...part("callout",`hc-callout hc-callout-${tone}`)}>
     <span className="hc-callout-ic"><Icon name={icon} size={16} /></span>
     <div className="hc-callout-body">
       {title ? <>
@@ -1323,6 +1339,7 @@ function CardInputControl({
   onCustomSubmit?: () => void;
   labelId?: string;
 }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const [show, setShow] = useState(false);
   const text = value === undefined ? "" : String(value);
@@ -1362,7 +1379,7 @@ function CardInputControl({
             const chosen = isDone && (chosenActionId ? option.action_id === chosenActionId : active);
             return <button
               type="button"
-              className={`hob-btn${chosen ? " hc-btn-chosen" : ""}`}
+              {...part("button",`hob-btn${chosen ? " hc-btn-chosen" : ""}`,element.type==="primary_filled")}
               role="radio"
               aria-checked={active}
               disabled={disabled}
@@ -1444,17 +1461,17 @@ function CardInputControl({
   }
   if (element.tag === "overflow") return <CardMenuField element={element} value={value} fallbackValue={unmatchedValue} onChange={onChange} disabled={disabled} labelId={labelId} />;
   if (["date_picker", "picker_time", "picker_datetime"].includes(element.tag)) {
-    if (disabled && text === MASKED_VALUE) return <input className="hc-input" type="text" disabled value={MASKED_VALUE} />;
-    return element.tag === "date_picker" ? <CardDateControl element={element} value={value} onChange={onChange} disabled={disabled} /> : <input className="hc-input" type={element.tag === "picker_time" ? "time" : "datetime-local"} disabled={disabled} value={text} onChange={(event) => onChange(event.target.value)} />;
+    if (disabled && text === MASKED_VALUE) return <input {...part("input","hc-input")} type="text" disabled value={MASKED_VALUE} />;
+    return element.tag === "date_picker" ? <CardDateControl element={element} value={value} onChange={onChange} disabled={disabled} /> : <input {...part("input","hc-input")} type={element.tag === "picker_time" ? "time" : "datetime-local"} disabled={disabled} value={text} onChange={(event) => onChange(event.target.value)} />;
   }
   if (element.input_type === "number") {
-    if (disabled && text !== "" && !Number.isFinite(Number(text))) return <input className="hc-input" type="text" disabled value={text} />;
-    return <span className="hc-number"><button type="button" disabled={disabled || (element.min !== undefined && Number(value || 0) <= element.min)} onClick={() => onChange(Math.max(element.min ?? -Infinity, Number(value || 0) - 1))}>−</button><input className="hc-input" disabled={disabled} type="number" step="any" placeholder={cardText(element.placeholder)} value={text} min={element.min} max={element.max} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} /><button type="button" disabled={disabled || (element.max !== undefined && Number(value || 0) >= element.max)} onClick={() => onChange(Math.min(element.max ?? Infinity, Number(value || 0) + 1))}>＋</button></span>;
+    if (disabled && text !== "" && !Number.isFinite(Number(text))) return <input {...part("input","hc-input")} type="text" disabled value={text} />;
+    return <span className="hc-number"><button type="button" disabled={disabled || (element.min !== undefined && Number(value || 0) <= element.min)} onClick={() => onChange(Math.max(element.min ?? -Infinity, Number(value || 0) - 1))}>−</button><input {...part("input","hc-input")} disabled={disabled} type="number" step="any" placeholder={cardText(element.placeholder)} value={text} min={element.min} max={element.max} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} /><button type="button" disabled={disabled || (element.max !== undefined && Number(value || 0) >= element.max)} onClick={() => onChange(Math.min(element.max ?? Infinity, Number(value || 0) + 1))}>＋</button></span>;
   }
-  if (element.input_type === "multiline_text") return <textarea className="hc-input hc-area" disabled={disabled} value={text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} />;
+  if (element.input_type === "multiline_text") return <textarea {...part("input","hc-input hc-area")} disabled={disabled} value={text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} />;
   if (element.tag === "input" && element.name === "to" && text.includes("<") && text.endsWith(">")) return <div className="hc-input hc-recipient"><span>{text}</span><Icon name="close" size={13} /></div>;
   const password = element.input_type === "password";
-  const field = <span className="hc-input-wrap"><input className="hc-input" disabled={disabled} type={password && (disabled || !show) ? "password" : "text"} value={password && disabled && text ? MASKED_VALUE : text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} onBlur={onCommit} onKeyDown={(event) => { if (event.key !== "Enter") return; if (event.nativeEvent.isComposing) { event.preventDefault(); return; } if (onCommit) { event.preventDefault(); onCommit(); } }} />{password ? <button type="button" className="hc-eye" disabled={disabled} aria-label={msg("showPassword")} onClick={() => setShow((current) => !current)}><Icon name="eye" size={16} /></button> : null}</span>;
+  const field = <span className="hc-input-wrap"><input {...part("input","hc-input")} disabled={disabled} type={password && (disabled || !show) ? "password" : "text"} value={password && disabled && text ? MASKED_VALUE : text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} onBlur={onCommit} onKeyDown={(event) => { if (event.key !== "Enter") return; if (event.nativeEvent.isComposing) { event.preventDefault(); return; } if (onCommit) { event.preventDefault(); onCommit(); } }} />{password ? <button type="button" className="hc-eye" disabled={disabled} aria-label={msg("showPassword")} onClick={() => setShow((current) => !current)}><Icon name="eye" size={16} /></button> : null}</span>;
   // 「生成」是输入框旁边独立的按钮（效果图 1），不在输入框里面
   if (password && element.generate) return <span className="hc-input-row">{field}<button type="button" className="hc-generate" disabled={disabled} onClick={() => onChange(generatedPassword())}><Icon name="dice" size={15} />{msg("generate")}</button></span>;
   return field;
@@ -1467,6 +1484,7 @@ type Submit = (element?: any, formElements?: any[], directValue?: unknown, actio
 
 type ElementProps = { blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
+  const part=usePart();
   const { isDone, keepSubmitOnDone } = props;
   const { msg } = useCardCtx();
   const result: ReactNode[] = [];
@@ -1500,7 +1518,7 @@ function CardElementList({ elements, ...props }: ElementProps & { elements: any[
       if (!buttons.length) continue;
       // 三个以上、或字多到一行放不下的按钮：竖着排成一列，不让它们折成参差的两行
       const textLength = buttons.reduce((sum, element) => sum + String(typeof element.text === "string" ? element.text : element.text?.content ?? "").length, 0);
-      result.push(<div className={`hc-actions${buttons.length >= 3 || textLength > 20 ? " stack" : ""}`} key={`actions-${index}`}>{buttons.map((element, buttonIndex) => <CardElementView key={element.action_id ?? element.element_id ?? buttonIndex} element={element} {...props} />)}</div>);
+      result.push(<div {...part("actions",`hc-actions${buttons.length >= 3 || textLength > 20 ? " stack" : ""}`)} key={`actions-${index}`}>{buttons.map((element, buttonIndex) => <CardElementView key={element.action_id ?? element.element_id ?? buttonIndex} element={element} {...props} />)}</div>);
       continue;
     }
     if (elements[index]?.tag === "collapsible_panel") {
@@ -1540,6 +1558,7 @@ function actionFor(element: any, value?: unknown): Record<string, unknown> {
 }
 
 function CardElementView({ element, ...props }: ElementProps & { element: any }) {
+  const part=usePart();
   const { values, unmatchedValues, setValue, errors, disabled, canNavigate, isDone, keepSubmitOnDone, quickChoice, chosenButton, chosenActionId, submit, openUrl, formElements, formIncomplete, disableIncompleteSubmit } = props;
   const { msg } = useCardCtx();
   const labelId = useId();
@@ -1615,7 +1634,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
       else submit(element, formElements);
     };
     const iconName: CardIconName | undefined = typeof element.icon === "string" && isCardIconName(element.icon) ? element.icon : undefined;
-    return <div className={`hc-item${hasClick ? " hc-clickable" : ""}`} onClick={hasClick ? onItemClick : undefined}>
+    return <div {...part("item",`hc-item${hasClick ? " hc-clickable" : ""}`)} onClick={hasClick ? onItemClick : undefined}>
       {safeHttps(element.thumb) ? <ImageGroup thumb images={[{ src: element.thumb, alt: cardText(element.title) }]} msg={msg} enabled={canNavigate} /> : !click && typeof element.thumb === "string" && /^data:image\/(?:png|gif|webp|jpeg|jpg);/i.test(element.thumb) ? <img referrerPolicy="no-referrer" className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
       <div className="hc-item-main">
         <div className="hc-item-title">{cardText(element.title)}</div>
@@ -1656,7 +1675,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     }
     return <form className="hc-form" onSubmit={handleFormSubmit}><CardElementList elements={children} {...props} formElements={children} formIncomplete={incomplete} /></form>;
   }
-  if (element.tag === "column_set") return <div className="hc-columns">{(element.columns ?? []).map((column: any, index: number) => <div className="hc-column" key={index} style={typeof column.weight === "number" && column.weight > 0 ? { flex: column.weight } : undefined}><CardElementList elements={column.elements ?? []} {...props} /></div>)}</div>;
+  if (element.tag === "column_set") return <div className="hc-columns">{(element.columns ?? []).map((column: any, index: number) => <div className="hc-column" key={index} style={typeof column.weight === "number" && column.weight > 0 ? { "--_siu-weight":column.weight } as React.CSSProperties : undefined}><CardElementList elements={column.elements ?? []} {...props} /></div>)}</div>;
   if (element.tag === "collapsible_panel") return <CardCollapse title={cardText(element.header?.title)} expanded={Boolean(element.expanded)}><CardElementList elements={element.elements ?? []} {...props} /></CardCollapse>;
   // 整块可点的容器才有手型光标；只是拿它拼一行的（两行字 + 右侧小字）没有 behaviors，不像能点
   if (element.tag === "interactive_container") {
@@ -1685,12 +1704,12 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     const hint = !isDone && cardText(element.hint);
     const wrap = (node: ReactNode) => hint ? <div className="hc-btn-wrap">{node}<small className="hc-hint" id={labelId}>{hint}</small></div> : node;
     if (btnAction.kind === "link") {
-      return wrap(<button aria-describedby={hint ? labelId : undefined} type="button" className={`hob-btn${buttonTypeClass}`} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{cardText(element.text)}</button>);
+      return wrap(<button aria-describedby={hint ? labelId : undefined} type="button" {...part("button",`hob-btn${buttonTypeClass}`,element.type==="primary_filled")} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{cardText(element.text)}</button>);
     }
     if (isDone && !keepSubmitOnDone && element.form_action_type === "submit") return null;
     const buttonDisabled = disabled || props.blocked || Boolean(element.form_action_type === "submit" && formIncomplete);
     const chosen = isDone && (chosenActionId ? element.action_id === chosenActionId : chosenButton === element);
-    return wrap(<button aria-describedby={hint ? labelId : undefined} type={element.form_action_type === "submit" ? "submit" : "button"} className={`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>);
+    return wrap(<button aria-describedby={hint ? labelId : undefined} type={element.form_action_type === "submit" ? "submit" : "button"} {...part("button",`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`,element.type==="primary_filled")} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>);
   }
   if (interactive && field) {
     const isQuickSelect = Boolean(quickChoice && element.tag === "select_static");
@@ -1739,7 +1758,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   return null;
 }
 
-export interface CardViewProps {
+export interface CardViewProps extends Appearance {
   /** Shorthand: pass a parsed Card directly (defaults to an open CardState). */
   card?: Card;
   /** Stateful card record (status, values, result, feedback, version, processing). */
@@ -1786,10 +1805,13 @@ export interface CardViewProps {
 export function CardView(props: CardViewProps) {
   const { id, source } = props.record ?? {};
   const identity = id && id !== "inline" ? id : source ? `${source.itemId}-${source.cardIndex}-${source.digest}` : `local-${JSON.stringify(props.record?.card??props.card)}`;
-  return <CardInstance key={identity} {...props} />;
+  const {part,renderers}=useTheme(props);
+  const root=useRef<HTMLDivElement>(null);
+  return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root}/></InstanceTheme.Provider>;
 }
 
 function CardInstance({
+  cardRef,
   card,
   record: providedRecord,
   onValuesChange,
@@ -1808,7 +1830,8 @@ function CardInstance({
   messages,
   t: translate,
   onOpenUrl,
-}: CardViewProps) {
+}: CardViewProps & {cardRef:React.RefObject<HTMLDivElement|null>}) {
+  const part=usePart();
   const sourceCard=providedRecord?.card??card;
   const plan=useMemo(()=>compileCard(sourceCard??{body:{elements:[]}},{formulas:!skeleton && formulas!==false,hiddenExtraFieldKeys}),[sourceCard,formulas,hiddenExtraFieldKeys,skeleton]);
   readOnly=readOnly||plan.invalid;
@@ -1835,7 +1858,7 @@ function CardInstance({
   const [busy, setBusy] = useState(false);
   const [saveFailure, setSaveFailure] = useState<CardFailure | null>(null);
   const [submitFailure, setSubmitFailure] = useState<CardFailure | null>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+
   const previousCard = useRef(record.card);
   const pendingDirtyRef = useRef<Record<string, unknown>>({});
   const editSeqRef = useRef(0);
@@ -2187,17 +2210,17 @@ function CardInstance({
 
   return (
     <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
-      <div ref={cardRef} className={`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`}>
+      <div ref={cardRef} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
         {sourceHeader}
-        <div className="hc-head">
-          <div className="qt" tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
+        <div {...part("header","hc-head")}>
+          <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
           {showSubmittedBadge ? <span className="hc-badge hc-badge-success hc-done-badge">{msg("submitted")}</span> : record.card.header?.badge ? <CardBadgeView badge={record.card.header.badge} /> : null}
           {doneState?.ended ? <span className="hob-tag hc-ended-tag">{msg("ended")}</span> : null}
         </div>
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div className="hc-elements"><CardElementList blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
+        <div {...part("body","hc-elements")}><CardElementList blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}
@@ -2220,6 +2243,7 @@ function CardInstance({
 }
 
 function TabViews({ element, initial, ...props }: ElementProps & { element: CardTabs;initial?:number }) {
+  const part=usePart();
   const { msg, title } = useCardCtx();
   const id = useId();
   const steps=initial!==undefined;
@@ -2230,9 +2254,9 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
     select(i);
     document.getElementById(`${id}-t${i}`)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
-  return <div className={steps?"hc-stepper":"hc-tabs"}>
+  return <div {...part(steps?"stepper":"tabs",steps?"hc-stepper":"hc-tabs")}>
     <div className="hc-tablist" role="tablist" data-siu-gesture="" aria-label={cardText(element.label) || title || msg("tabsLabel")}>
-      {element.tabs.map(({ label }, i) => <button type="button" role="tab" data-reached={steps?i<=active:undefined} key={i} id={`${id}-t${i}`}
+      {element.tabs.map(({ label }, i) => <button type="button" role="tab" {...part("tab")} data-reached={steps?i<=active:undefined} key={i} id={`${id}-t${i}`}
         tabIndex={active === i ? 0 : -1} aria-selected={active === i} aria-controls={`${id}-p${i}`}
         disabled={!props.canNavigate} onClick={() => select(i)} onFocus={e => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
         onKeyDown={e => {
@@ -2245,7 +2269,7 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
     {element.tabs.map((tab, i) => <div role="tabpanel" key={i} id={`${id}-p${i}`} tabIndex={0} aria-labelledby={`${id}-t${i}`} hidden={active !== i}>
       {active === i && <div className="hc-elements"><CardElementList {...props} elements={tab.elements} disabled /></div>}
     </div>)}
-    {steps && <div className="hc-step-footer">
+    {steps && <div {...part("footer","hc-step-footer")}>
       <button type="button" disabled={!active || !props.canNavigate} onClick={()=>move(active-1)}>{msg('previousStep')}</button>
       <span aria-live="polite">{active+1}/{count}</span>
       <button type="button" disabled={active===count-1 || !props.canNavigate} onClick={()=>move(active+1)}>{msg('nextStep')}</button>
@@ -2254,6 +2278,7 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
 }
 
 function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const [marks, setMarks] = useState<boolean[]>([]);
   const [back, flip] = useState(false);
@@ -2269,7 +2294,7 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
     setMarks([...marks, known]); flip(false); show(false);
     face.current?.focus();
   };
-  return <section className="hc-study">
+  return <section {...part("flashcards","hc-study")}>
     <div className="hc-between"><strong>{cardText(element.title)}</strong><span>{msg("pageOf", { page: Math.min(index + 1, total), total })}</span></div>
     <progress value={index} max={total} aria-label={msg("summary")} />
     {current ? <>
@@ -2277,7 +2302,7 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
         <span aria-live="polite">{cardText(back ? current.back : current.front)}</span><small>{msg("flip")}</small>
       </button>
       {!back && current.hint && hint && <div className="hc-study-hint" id={hintId}>{cardText(current.hint)}</div>}
-      {back && <div className="hc-actions">{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hob-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
+      {back && <div {...part("actions","hc-actions")}>{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hob-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
     </> : <div className="hc-study-summary" role="status">
       <strong>{msg("summary")}</strong>
       <p>{msg("known")} {total - review.length} · {msg("learning")} {review.length}</p>
@@ -2336,6 +2361,7 @@ function Checklist({ element, ...props }: ElementProps & { element: CardChecklis
 }
 
 function NumericControl({ element: e, values, unmatchedValues, errors, setValue, disabled, isDone }: ElementProps & { element: CardSlider | CardRating }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const id = useId();
   const [hover, setHover] = useState(0);
@@ -2357,7 +2383,7 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
     control = <>
       <div className="hc-reading">{business ?? msg("empty")} {business && <small>{unit}</small>}</div>
       {isDone ? value !== undefined && <div className="hc-meter"><div style={{ width: `${100 * index / steps}%` }} /></div> :
-        <input type="range" {...aria} min={0} max={steps} step={1} disabled={disabled} value={index} aria-valuetext={`${business ?? ""} ${unit}`.trim()}
+        <input type="range" style={{"--_siu-percent":`${100*index/steps}%`} as React.CSSProperties} {...aria} min={0} max={steps} step={1} disabled={disabled} value={index} aria-valuetext={`${business ?? ""} ${unit}`.trim()}
           onChange={ev => change(scale.value(ev.target.valueAsNumber))} onKeyDown={ev => {
             const page = Math.max(1, Math.round(steps / 10));
             const next = { Home: 0, End: steps, PageUp: index + page, PageDown: index - page, ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1, ArrowDown: index - 1 }[ev.key];
@@ -2383,7 +2409,7 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
       {!isDone && value && <button type="button" className="hc-local" disabled={disabled} onClick={() => { setHover(0); change(""); focus(1); }}>{msg("clearRating")}</button>}
     </div>;
   }
-  return <div className={`hc-field hc-numeric${error ? " has-error" : ""}`}>
+  return <div {...part(e.tag,`hc-field hc-numeric${error ? " has-error" : ""}`)}>
     <span className="hc-label" id={id}><span>{cardText(e.label)}{e.required && !isDone && <b>*</b>}</span></span>
     {hint && <span id={`${id}-hint`} className="hc-hint">{hint}</span>}{control}
     {unmatchedValues[e.name] !== undefined && <CardValue value={unmatchedValues[e.name]} />}
@@ -2392,6 +2418,7 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
 }
 
 function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
+  const part=usePart();
   const { msg } = useCardCtx();
   const [page, go] = useState(0);
   const [attempted, attempt] = useState(false);
@@ -2430,7 +2457,7 @@ function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
       <CardElementView element={current} {...props} formElements={fields} errors={issue ? { [current.name]: issue } : props.errors} />
     </div>
     {last && firstError >= 0 && firstError < page && <button type="button" className="hc-local" onClick={() => { go(firstError); attempt(true); }}>{msg("fixPage", { page: firstError + 1 })}</button>}
-    <div className="hc-between">
+    <div {...part("footer","hc-between")}>
       <button type="button" className="hc-local" disabled={props.disabled || !page} onClick={() => move(page - 1)}>{msg("previous")}</button>
       {last ? <CardElementView element={fields.at(-1)} {...props} submit={advance} formElements={fields} formIncomplete={props.disableIncompleteSubmit && firstError >= 0} /> :
         <button type="button" className="hob-btn hob-btn-primary" disabled={props.disabled} onClick={advance}>{msg("next")}</button>}
@@ -2451,6 +2478,7 @@ function TipDot({ index }: { index: number }) {
   return <span className="hc-tip-dot" style={{ background: SHARE_COLORS[index % SHARE_COLORS.length] }} />;
 }
 function RangeView({ element }: { element: import("../types.js").CardRangeBars }) {
+  const part=usePart();
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const { items } = element;
   let min = Math.min(...items.map(row => row.min)), max = Math.max(...items.map(row => row.max));
@@ -2466,7 +2494,7 @@ function RangeView({ element }: { element: import("../types.js").CardRangeBars }
   const indices = rangeLabelIndices(ticks, width);
   const value = (i: number) => `${items[i].min} – ${items[i].max} ${cardText(element.unit)}`.trim();
   const probe = useChartTooltip(items.length, i => <><TipDot index={0} />{cardText(items[i].label)} · {value(i)}</>);
-  return <div className="hc-bars hc-range" ref={ref}>
+  return <div {...part("chart","hc-bars hc-range")} ref={ref}>
     {probe.tip}{element.title && <div className="hc-bars-title">{cardText(element.title)}</div>}
     <div className="hc-bars-list">{items.map((row, i) => <div className="hc-bars-row" key={i} {...probe.control(i)}>
       <div className="hc-bars-head"><span className="hc-bars-name">{cardText(row.label)}</span><span className="hc-bars-value">{value(i)}</span></div>

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { safeHttps } from "../semantic.js";
-import { inheritPalette } from "./ChartTooltip.js";
+import {usePart,usePortalTheme} from "./theme.js";
 import { CardIcon } from "./icons.js";
 import type { createMessageLookup } from "./messages.js";
 
@@ -46,9 +46,9 @@ function CardImage({ image: { src, alt }, msg, large = false, more = 0 }: { imag
 function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabled"> & { initial: number; trigger: HTMLElement; close: () => void }) {
   const [index, select] = useState(initial);
   const root = useRef<HTMLDivElement>(null);
+  const lightbox=usePortalTheme('lightbox',root,trigger,'hc-lightbox');
   useEffect(() => {
     const el = root.current!;
-    inheritPalette(trigger, el);
     const fallback = trigger.closest(".hc")?.querySelector<HTMLElement>(".qt");
     const siblings = Array.from(document.body.children).filter((e): e is HTMLElement => e !== el && e instanceof HTMLElement && !e.hasAttribute("inert"));
     const overflow = document.body.style.overflow;
@@ -74,7 +74,7 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
   const image = images[index];
   const gate=useGate(image,msg);
   if (!image || typeof document === "undefined") return null;
-  return createPortal(<div ref={root} className="hc-lightbox" role="dialog" aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
+  return createPortal(<div ref={root} {...lightbox} role="dialog" aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
     onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
     onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) close(); }}
     onKeyDown={e => {
@@ -117,13 +117,15 @@ function Preview({ images, msg, enabled, index, className, more = 0, children }:
   </>;
 }
 export function ImageGroup(props: Gallery & { thumb?: boolean }) {
+  const part=usePart();
   const count = props.images.length;
   if (count === 1) return <Preview {...props} index={0} className={props.thumb ? "hc-item-thumb" : "hc-img"} />;
-  return <div className="hc-collage" data-count={count}>{props.images.slice(0, 4).map((_, i) =>
+  return <div {...part("collage","hc-collage")} data-count={count}>{props.images.slice(0, 4).map((_, i) =>
     <Preview key={i} {...props} index={i} className="hc-tile" more={i === 3 ? count - 4 : 0} />)}</div>;
 }
 
 export function Carousel({ selected, render, ...props }: Gallery & { selected: number; render: (i: number, cover: (source: string) => ReactNode) => ReactNode }) {
+  const part=usePart();
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ index: 0, start: true, end: false });
   const { images, enabled, msg } = props;
@@ -158,7 +160,7 @@ export function Carousel({ selected, render, ...props }: Gallery & { selected: n
     observer.observe(el);
     return () => observer.disconnect();
   }, [selected, images.length]);
-  return <div className="hc-carousel">
+  return <div {...part("carousel","hc-carousel")}>
     <div ref={track} className="hc-track" data-siu-gesture="" onScroll={sync} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
       {images.map((image, i) => <div key={i} className="hc-slide">{render(i, source => <Preview {...props} index={i} className="hc-cover">
         {source && <span className="hc-credit">{source}</span>}

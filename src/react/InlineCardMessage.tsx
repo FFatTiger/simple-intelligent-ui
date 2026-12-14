@@ -1,3 +1,4 @@
+import type {CardStyle,CardStyles,CardClassNames} from "./theme.js";
 import { Fragment, type ReactNode } from "react";
 import { parseReply } from "../inline-cards.js";
 import type { Card, CardActionRequest, CardState } from "../types.js";
@@ -36,6 +37,8 @@ export interface InlineCardMessageProps {
   imagePolicy?:'auto'|'click';
   formulas?:boolean;
   hiddenExtraFieldKeys?:readonly string[];
+  className?:string;style?:CardStyle;
+  cardStyle?:CardStyle;cardStyles?:CardStyles;cardClassNames?:CardClassNames;
   cardClassName?: string;
 }
 
@@ -55,12 +58,12 @@ export function InlineCardMessage({
   messages,
   t,
   onOpenUrl,
-  initialValues,disabledReason,imagePolicy,formulas,hiddenExtraFieldKeys,cardClassName,
+  className,style,cardStyle,cardStyles,cardClassNames,initialValues,disabledReason,imagePolicy,formulas,hiddenExtraFieldKeys,cardClassName,
 }: InlineCardMessageProps) {
   const { segments } = parseReply(text, { streaming });
   let cardIndex = 0;
 
-  return (
+  const content = (
     <>
       {segments.map((segment, segIdx) => {
         if (segment.type === "text") {
@@ -83,7 +86,7 @@ export function InlineCardMessage({
             initialValues={mismatch?undefined:initialValues?.[idx]} disabledReason={disabledReason} imagePolicy={imagePolicy}
             formulas={formulas} hiddenExtraFieldKeys={hiddenExtraFieldKeys}
             skeleton={segment.streaming}
-            className={cardClassName}
+            className={cardClassName} style={cardStyle} styles={cardStyles} classNames={cardClassNames}
             renderMarkdown={renderMarkdown}
             renderIcon={renderIcon}
             messages={messages}
@@ -96,4 +99,5 @@ export function InlineCardMessage({
       })}
     </>
   );
+  return className!==undefined || style ? <div data-siu-part="message" className={className} style={style}>{content}</div>:content;
 }

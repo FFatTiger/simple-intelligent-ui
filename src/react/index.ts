@@ -30,3 +30,5 @@ export {
   isCardIconName,
 } from "./icons.js";
 export type { CardIconName } from "./icons.js";
+export {CardThemeProvider} from './theme.js'
+export type {CardTheme,CardSlot,CardStyle,CardClassNames,CardStyles} from './theme.js'

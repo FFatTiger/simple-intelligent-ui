@@ -6,7 +6,11 @@ import { T, param, type Lang, type Strings } from "./strings.js";
 
 const queue = ["live-calc", "stats", "computed-trend", "walkthrough", "logs", "study", "compare", "care"];
 const extras = SCENE_GROUPS.flatMap(group => group.scenes.map(([id]) => id)).filter(id => !queue.includes(id));
-const holdMs = 6000;
+const fxList = ["prism", "orbit", "scan", "foil", "aura"] as const;
+type StreamFx = (typeof fxList)[number];
+const initialFx: StreamFx = fxList.find(id => id === param("fx")) ?? "prism";
+const holdMs = 3000;
+const streamShare = 0.62;
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const initial = queue.concat(extras).find(id => id === param("example"));
 const streamOnLoad = !motion.matches && param("still") !== "1" && (!location.hash || location.hash === "#top");
@@ -77,7 +81,7 @@ function useStream(initialText: string, lang: Lang, animate: boolean) {
   const [source, setSource] = useState(initialText);
   const [offset, setOffset] = useState(animate && !motion.matches ? 0 : initialText.length);
   const [events, setEvents] = useState<EventEntry[]>([]);
-  const [holdFrom, setHoldFrom] = useState(animate && !motion.matches ? 0.42 : 0);
+  const [holdFrom, setHoldFrom] = useState(animate && !motion.matches ? streamShare : 0);
   const sourceRef = useRef(source);
   sourceRef.current = source;
   const seq = useRef(0);
@@ -97,11 +101,11 @@ function useStream(initialText: string, lang: Lang, animate: boolean) {
       setOffset(text.length);
       return;
     }
-    setHoldFrom(0.42);
+    setHoldFrom(streamShare);
     setOffset(0);
     const offsets = playbackOffsets(text, language);
     const start = performance.now();
-    const duration = Math.min(4400, Math.max(2800, offsets.length * 76));
+    const duration = Math.min(6400, Math.max(4200, offsets.length * 108));
     let previous = 0;
     function tick(now: number) {
       // The first animation frame can be timestamped before this render started.
@@ -217,7 +221,7 @@ function useStreamVeil(replyRef: { current: HTMLDivElement | null }, streaming: 
         fadeTimer.current = window.setTimeout(() => {
           fading.current = false;
           setVeil(EMPTY_VEIL);
-        }, 780);
+        }, 920);
       }
       if (!box) return { ...prev, active: false };
       return {
@@ -266,6 +270,7 @@ function useStreamVeil(replyRef: { current: HTMLDivElement | null }, streaming: 
 export function Playground({ lang }: { lang: Lang }) {
   const s = T[lang];
   const [scene, setScene] = useState({ id: initial ?? queue[0], serial: 0 });
+  const [fx, setFx] = useState<StreamFx>(initialFx);
   const [panel, setPanel] = useState<Panel>(() => param("source") === "1" ? "source" : null);
   const [auto, setAuto] = useState(() => streamOnLoad && !initial && !panel);
   const [cursor, setCursor] = useState(() => Math.max(0, queue.indexOf(scene.id)));
@@ -363,13 +368,18 @@ export function Playground({ lang }: { lang: Lang }) {
     dotButtons.current[target]?.focus({ preventScroll: true });
   }
 
+  function selectFx(nextFx: StreamFx) {
+    setFx(nextFx);
+    reset(source, true, lang);
+  }
+
   function renderFill(fillKey: string) {
     if (streaming) {
       return (
         <span
           key={fillKey}
           className="d-dot-fill is-streaming"
-          style={{ transform: `scaleX(${Math.max(0.06, (percent / 100) * 0.42)})` }}
+          style={{ transform: `scaleX(${Math.max(0.06, (percent / 100) * streamShare)})` }}
         />
       );
     }
@@ -385,27 +395,31 @@ export function Playground({ lang }: { lang: Lang }) {
     return <span key={fillKey} className="d-dot-fill" style={{ transform: "scaleX(1)" }} />;
   }
 
+  const veilStyle = {
+    top: veil.top,
+    left: veil.left,
+    width: veil.width,
+    height: veil.height,
+    borderRadius: veil.radius,
+    "--d-vr": veil.radius,
+  } as CSSProperties;
+
   return (
-    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto} data-streaming={streaming}>
+    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto} data-streaming={streaming} data-fx={fx}>
       <div className="d-stage-wrap" ref={stage}>
         <div key={`${lang}-${scene.serial}`} className="d-conversation">
           <p className="d-user">{example.prompt}</p>
           <div ref={replyRef} className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
             onFocusCapture={pause} onInputCapture={pause} onKeyDownCapture={pause}>
+            {veil.mounted && (
+              <div className={`d-stream-bloom d-fx-${fx}`} data-active={veil.active} aria-hidden="true" style={veilStyle} />
+            )}
             <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
             {veil.mounted && (
-              <div
-                className="d-stream-veil"
-                data-active={veil.active}
-                aria-hidden="true"
-                style={{
-                  top: veil.top,
-                  left: veil.left,
-                  width: veil.width,
-                  height: veil.height,
-                  borderRadius: veil.radius,
-                }}
-              />
+              <div className={`d-stream-veil d-fx-${fx}`} data-active={veil.active} aria-hidden="true" style={veilStyle}>
+                <span className="d-veil-inner" />
+                <span className="d-veil-rim" />
+              </div>
             )}
           </div>
         </div>
@@ -494,6 +508,22 @@ export function Playground({ lang }: { lang: Lang }) {
           onClick={() => setPanel(panel === "queue" ? null : "queue")}>
           {s.queue}<i className="d-arrow" />
         </button>
+      </div>
+
+      <div className="d-fx-bar" role="group" aria-label={s.fxLabel}>
+        <span className="d-fx-label">{s.fxLabel}</span>
+        {fxList.map((id, i) => (
+          <button
+            key={id}
+            type="button"
+            className="d-fx-chip"
+            aria-pressed={fx === id}
+            onClick={() => selectFx(id)}
+          >
+            <i className={`d-fx-swatch d-fx-swatch-${id}`} aria-hidden="true" />
+            {s.fxNames[i]}
+          </button>
+        ))}
       </div>
 
       <div className="d-fold" id="queue" inert={panel !== "queue"}><div>

@@ -1,3 +1,9 @@
+@property --d-ang {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 :root {
   color-scheme: light;
   --d-bg: #f7f7f6;
@@ -111,56 +117,320 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   --siu-border: 1px solid var(--d-line);
   --siu-card-shadow: 0 12px 32px -12px rgb(0 0 0 / .45);
 }
-/* Replace the unmounted card-internal sheen with a persistent neutral veil that fades out gently when done. */
+/* Persistent multi-effect streaming light layers that survive CardView's stream->closed remount
+ * and dissolve smoothly over 0.85s when generation finishes. */
 .d-play .hc-stream-sheen { display: none; }
+.d-reply > :not(.d-stream-bloom):not(.d-stream-veil) { position: relative; z-index: 1; }
+.d-stream-bloom,
 .d-stream-veil {
   position: absolute;
-  overflow: hidden;
   pointer-events: none;
-  z-index: 4;
   opacity: 0;
-  box-shadow: inset 0 0 0 1px rgb(24 24 26 / 6%);
-  transition: opacity .72s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .85s cubic-bezier(.22, 1, .36, 1);
 }
-.d-stream-veil[data-active="true"] {
-  opacity: 1;
-  transition: opacity .28s ease-out;
+.d-stream-bloom { z-index: 0; }
+.d-stream-veil { z-index: 4; overflow: visible; }
+.d-stream-bloom[data-active="true"] { opacity: 1; transition: opacity .36s ease-out; }
+.d-stream-veil[data-active="true"] { opacity: 1; transition: opacity .3s ease-out; }
+.d-veil-inner { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.d-veil-rim {
+  position: absolute;
+  inset: -1px;
+  border-radius: calc(var(--d-vr, 14px) + 1px);
+  padding: 1.75px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
-.dark .d-stream-veil {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+@keyframes d-spin {
+  from { --d-ang: 0deg; }
+  to { --d-ang: 360deg; }
 }
-.d-stream-veil::before {
+@keyframes d-sheen-sweep {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(105%); }
+}
+@keyframes d-scan-drop {
+  0% { transform: translateY(-100%); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+@keyframes d-aura-a {
+  0% { transform: translate(-12%, -10%) scale(1); }
+  50% { transform: translate(16%, 12%) scale(1.12); }
+  100% { transform: translate(-4%, 18%) scale(.96); }
+}
+@keyframes d-aura-b {
+  0% { transform: translate(14%, 14%) scale(1.04); }
+  50% { transform: translate(-16%, -8%) scale(.94); }
+  100% { transform: translate(8%, -14%) scale(1.1); }
+}
+
+/* 1. Prism rim: Apple-Intelligence-style iridescent fluid border + soft backlight bloom */
+.d-stream-veil.d-fx-prism .d-veil-rim {
+  background: conic-gradient(
+    from var(--d-ang),
+    #f29368, #e66da2, #8c78f5, #47a3f3, #42bfa1, #f29368
+  );
+  animation: d-spin 4.4s linear infinite;
+}
+.d-stream-veil.d-fx-prism .d-veil-inner {
+  box-shadow: inset 0 0 20px -6px rgb(140 120 245 / 12%);
+}
+.dark .d-stream-veil.d-fx-prism .d-veil-inner {
+  box-shadow: inset 0 0 24px -6px rgb(125 211 252 / 14%);
+}
+.d-stream-bloom.d-fx-prism::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--d-vr, 14px) + 4px);
+  background: conic-gradient(
+    from var(--d-ang),
+    #f29368, #e66da2, #8c78f5, #47a3f3, #42bfa1, #f29368
+  );
+  filter: blur(18px);
+  opacity: .24;
+  animation: d-spin 4.4s linear infinite;
+}
+.dark .d-stream-bloom.d-fx-prism::before { opacity: .34; }
+
+/* 2. Orbit beam: twin precision comets gliding smoothly around the card border */
+.d-stream-veil.d-fx-orbit .d-veil-rim {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--d-ang),
+    transparent 0deg 46deg,
+    rgb(24 24 26 / 10%) 60deg,
+    #f97316 82deg,
+    #18181a 90deg,
+    transparent 96deg 226deg,
+    rgb(99 102 241 / 12%) 242deg,
+    #6366f1 266deg,
+    transparent 274deg 360deg
+  );
+  animation: d-spin 3.6s linear infinite;
+}
+.dark .d-stream-veil.d-fx-orbit .d-veil-rim {
+  background: conic-gradient(
+    from var(--d-ang),
+    transparent 0deg 46deg,
+    rgb(255 255 255 / 12%) 60deg,
+    #7dd3fc 82deg,
+    #ffffff 90deg,
+    transparent 96deg 226deg,
+    rgb(167 139 250 / 12%) 242deg,
+    #c4b5fd 266deg,
+    transparent 274deg 360deg
+  );
+}
+.d-stream-bloom.d-fx-orbit::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: calc(var(--d-vr, 14px) + 2px);
+  background: conic-gradient(
+    from var(--d-ang),
+    transparent 0deg 54deg,
+    #f97316 84deg,
+    transparent 98deg 234deg,
+    #6366f1 264deg,
+    transparent 278deg 360deg
+  );
+  filter: blur(11px);
+  opacity: .28;
+  animation: d-spin 3.6s linear infinite;
+}
+.dark .d-stream-bloom.d-fx-orbit::before {
+  background: conic-gradient(
+    from var(--d-ang),
+    transparent 0deg 54deg,
+    #7dd3fc 84deg,
+    transparent 98deg 234deg,
+    #a78bfa 264deg,
+    transparent 278deg 360deg
+  );
+  opacity: .42;
+}
+
+/* 3. Optical scan: top-to-bottom luminous scanline matching the downward card growth */
+.d-stream-bloom.d-fx-scan { display: none; }
+.d-stream-veil.d-fx-scan .d-veil-rim {
+  padding: 1px;
+  background: linear-gradient(180deg, rgb(99 102 241 / 22%), rgb(56 189 248 / 26%), rgb(99 102 241 / 12%));
+}
+.dark .d-stream-veil.d-fx-scan .d-veil-rim {
+  background: linear-gradient(180deg, rgb(125 211 252 / 24%), rgb(129 140 248 / 28%), rgb(125 211 252 / 14%));
+}
+.d-stream-veil.d-fx-scan .d-veil-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      transparent 0%,
+      transparent 58%,
+      rgb(79 102 214 / 4%) 76%,
+      rgb(56 152 236 / 12%) 97.5%,
+      transparent 100%
+    );
+  mix-blend-mode: multiply;
+  animation: d-scan-drop 2.8s cubic-bezier(.42, 0, .24, 1) infinite;
+}
+.d-stream-veil.d-fx-scan .d-veil-inner::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgb(24 24 26 / 2.2%) 36%,
-    rgb(24 24 26 / 7.8%) 49%,
-    rgb(24 24 26 / 2.2%) 62%,
-    transparent 78%
+    180deg,
+    transparent calc(98.5% - 1.5px),
+    rgb(99 102 241 / 62%) 98.5%,
+    transparent 100%
+  );
+  -webkit-mask: linear-gradient(90deg, transparent 4%, #000 28%, #000 72%, transparent 96%);
+  mask: linear-gradient(90deg, transparent 4%, #000 28%, #000 72%, transparent 96%);
+  animation: d-scan-drop 2.8s cubic-bezier(.42, 0, .24, 1) infinite;
+}
+.dark .d-stream-veil.d-fx-scan .d-veil-inner::before {
+  background:
+    linear-gradient(180deg,
+      transparent 0%,
+      transparent 58%,
+      rgb(96 165 250 / 7%) 76%,
+      rgb(125 211 252 / 20%) 97.5%,
+      transparent 100%
+    );
+  mix-blend-mode: normal;
+}
+.dark .d-stream-veil.d-fx-scan .d-veil-inner::after {
+  background: linear-gradient(
+    180deg,
+    transparent calc(98.5% - 1.5px),
+    rgb(186 230 253 / 85%) 98.5%,
+    transparent 100%
+  );
+}
+
+/* 4. Glass foil: holographic prism diagonal refraction gliding across the card face */
+.d-stream-bloom.d-fx-foil { display: none; }
+.d-stream-veil.d-fx-foil .d-veil-rim {
+  padding: 1.25px;
+  background: linear-gradient(135deg, rgb(244 114 182 / 26%), rgb(251 191 36 / 22%), rgb(56 189 248 / 30%), rgb(139 92 246 / 26%));
+}
+.dark .d-stream-veil.d-fx-foil .d-veil-rim {
+  background: linear-gradient(135deg, rgb(244 114 182 / 32%), rgb(251 191 36 / 24%), rgb(125 211 252 / 38%), rgb(167 139 250 / 32%));
+}
+.d-stream-veil.d-fx-foil .d-veil-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 16%,
+    rgb(244 114 182 / 9.5%) 31%,
+    rgb(251 191 36 / 11%) 42%,
+    rgb(56 189 248 / 13.5%) 51%,
+    rgb(139 92 246 / 11%) 61%,
+    rgb(52 211 153 / 7.5%) 71%,
+    transparent 85%
   );
   mix-blend-mode: multiply;
-  transform: translateX(-100%);
-  animation: d-sheen-sweep 2.6s cubic-bezier(.38, 0, .24, 1) infinite;
+  transform: translateX(-105%);
+  animation: d-sheen-sweep 3s cubic-bezier(.38, 0, .22, 1) infinite;
 }
-.dark .d-stream-veil::before {
+.d-stream-veil.d-fx-foil .d-veil-inner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgb(255 255 255 / 2.2%) 36%,
-    rgb(255 255 255 / 7.5%) 50%,
-    rgb(255 255 255 / 2.2%) 64%,
-    transparent 80%
+    112deg,
+    transparent 47%,
+    rgb(255 255 255 / 78%) 50.5%,
+    transparent 54%
+  );
+  transform: translateX(-105%);
+  animation: d-sheen-sweep 3s cubic-bezier(.38, 0, .22, 1) infinite;
+}
+.dark .d-stream-veil.d-fx-foil .d-veil-inner::before {
+  background: linear-gradient(
+    112deg,
+    transparent 16%,
+    rgb(244 114 182 / 9%) 31%,
+    rgb(251 191 36 / 8%) 42%,
+    rgb(125 211 252 / 14%) 51%,
+    rgb(167 139 250 / 11%) 61%,
+    rgb(110 231 183 / 7%) 71%,
+    transparent 85%
   );
   mix-blend-mode: normal;
 }
-@keyframes d-sheen-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(100%); }
+.dark .d-stream-veil.d-fx-foil .d-veil-inner::after {
+  background: linear-gradient(
+    112deg,
+    transparent 47.5%,
+    rgb(255 255 255 / 26%) 50.5%,
+    transparent 53.5%
+  );
 }
+
+/* 5. Ambient aura: drifting pastel mesh clouds breathing softly along the card edges */
+.d-stream-veil.d-fx-aura .d-veil-rim {
+  padding: 1.25px;
+  background: linear-gradient(120deg, rgb(245 158 108 / 28%), rgb(139 124 246 / 26%), rgb(76 168 245 / 28%));
+}
+.d-stream-veil.d-fx-aura .d-veil-inner {
+  -webkit-mask: radial-gradient(ellipse 72% 68% at 50% 50%, rgb(0 0 0 / 28%) 0%, #000 100%);
+  mask: radial-gradient(ellipse 72% 68% at 50% 50%, rgb(0 0 0 / 28%) 0%, #000 100%);
+}
+.d-stream-veil.d-fx-aura .d-veil-inner::before,
+.d-stream-veil.d-fx-aura .d-veil-inner::after {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  mix-blend-mode: multiply;
+}
+.d-stream-veil.d-fx-aura .d-veil-inner::before {
+  background:
+    radial-gradient(46% 42% at 24% 24%, rgb(249 148 96 / 19%), transparent 70%),
+    radial-gradient(44% 42% at 78% 28%, rgb(139 124 246 / 17%), transparent 70%);
+  animation: d-aura-a 5.4s ease-in-out infinite alternate;
+}
+.d-stream-veil.d-fx-aura .d-veil-inner::after {
+  background:
+    radial-gradient(48% 44% at 76% 80%, rgb(56 189 248 / 18%), transparent 70%),
+    radial-gradient(42% 40% at 22% 78%, rgb(236 112 168 / 15%), transparent 70%);
+  animation: d-aura-b 5.8s ease-in-out infinite alternate;
+}
+.dark .d-stream-veil.d-fx-aura .d-veil-inner::before,
+.dark .d-stream-veil.d-fx-aura .d-veil-inner::after {
+  mix-blend-mode: screen;
+}
+.dark .d-stream-veil.d-fx-aura .d-veil-inner::before {
+  background:
+    radial-gradient(46% 42% at 24% 24%, rgb(249 148 96 / 22%), transparent 70%),
+    radial-gradient(44% 42% at 78% 28%, rgb(156 138 255 / 22%), transparent 70%);
+}
+.dark .d-stream-veil.d-fx-aura .d-veil-inner::after {
+  background:
+    radial-gradient(48% 44% at 76% 80%, rgb(86 204 242 / 20%), transparent 70%),
+    radial-gradient(42% 40% at 22% 78%, rgb(244 128 180 / 18%), transparent 70%);
+}
+.d-stream-bloom.d-fx-aura::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: calc(var(--d-vr, 14px) + 6px);
+  background: linear-gradient(125deg, #f29368, #a78bfa, #38bdf8);
+  filter: blur(22px);
+  opacity: .2;
+  animation: d-aura-a 5.6s ease-in-out infinite alternate;
+}
+.dark .d-stream-bloom.d-fx-aura::before { opacity: .28; }
+
 @media (prefers-reduced-motion: reduce) {
+  .d-stream-bloom,
   .d-stream-veil { display: none; }
 }
 .d-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: #40946f; }
@@ -177,7 +447,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   line-height: 1.5;
 }
 .dark .d-user { background: #232327; }
-.d-reply { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-wrap: anywhere; }
+.d-reply { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-wrap: anywhere; }
 .d-text p + p { margin-top: 10px; }
 .d-text:empty { display: none; }
 .d-reply[aria-busy="true"] > .d-text:last-child > :last-child::after, .d-reply[aria-busy="true"]:empty::after {
@@ -331,6 +601,49 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   background: color-mix(in srgb, var(--d-text) 7%, transparent);
   color: var(--d-text);
 }
+.d-fx-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+}
+.d-fx-label {
+  color: var(--d-text-3);
+  margin-right: 4px;
+}
+.d-fx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--d-line);
+  background: color-mix(in srgb, var(--d-surface) 75%, transparent);
+  color: var(--d-text-2);
+  white-space: nowrap;
+  transition: background-color .16s, border-color .16s, color .16s;
+}
+.d-fx-chip[aria-pressed="true"] {
+  background: var(--d-text);
+  border-color: var(--d-text);
+  color: var(--d-bg);
+  font-weight: 500;
+}
+.d-fx-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.d-fx-swatch-prism { background: conic-gradient(#f29368, #e66da2, #8c78f5, #47a3f3, #42bfa1, #f29368); }
+.d-fx-swatch-orbit { background: linear-gradient(135deg, #f97316, #6366f1); }
+.d-fx-swatch-scan { background: linear-gradient(180deg, #93c5fd, #6366f1); }
+.d-fx-swatch-foil { background: linear-gradient(125deg, #f472b6, #fbbf24, #38bdf8, #a78bfa); }
+.d-fx-swatch-aura { background: radial-gradient(circle at 35% 35%, #f99460, #a78bfa 60%, #38bdf8); }
 .d-arrow { display: inline-block; margin: -3px 2px 0 4px; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.2px 1.2px 0; transform: rotate(45deg); }
 [aria-expanded="true"] .d-arrow { transform: translateY(2px) rotate(225deg); }
 .d-fold { display: grid; grid-template-rows: 1fr; }
@@ -436,6 +749,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
     transform: translateX(-50%) translateY(0);
   }
   .d-stage-meta button:hover, .d-icon:hover, .d-copy:hover { background: var(--d-line); color: var(--d-text); }
+  .d-fx-chip:not([aria-pressed="true"]):hover { border-color: var(--d-line-2); color: var(--d-text); background: var(--d-surface); }
   .d-queue button:not([aria-current]):hover { background: var(--d-bg); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -451,7 +765,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   .d-play-toggle, .d-stage-meta button, .d-queue button, .d-copy { transition: background-color .16s, color .16s, opacity .16s; }
   .d-arrow { transition: transform .2s; }
   @keyframes reveal { from { opacity: 0; transform: translateY(5px); } }
-  @keyframes banner-fill { from { transform: scaleX(var(--d-from, .42)); } to { transform: scaleX(1); } }
+  @keyframes banner-fill { from { transform: scaleX(var(--d-from, .62)); } to { transform: scaleX(1); } }
   @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--d-live) 35%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
   @keyframes blink { 50% { opacity: .12; } }
 }

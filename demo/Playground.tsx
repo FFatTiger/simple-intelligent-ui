@@ -6,7 +6,7 @@ import { T, param, type Lang, type Strings } from "./strings.js";
 
 const queue = ["live-calc", "stats", "computed-trend", "walkthrough", "logs", "study", "compare", "care"];
 const extras = SCENE_GROUPS.flatMap(group => group.scenes.map(([id]) => id)).filter(id => !queue.includes(id));
-const holdMs = 4500;
+const holdMs = 6000;
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const initial = queue.concat(extras).find(id => id === param("example"));
 const streamOnLoad = !motion.matches && param("still") !== "1" && (!location.hash || location.hash === "#top");
@@ -101,7 +101,7 @@ function useStream(initialText: string, lang: Lang, animate: boolean) {
     setOffset(0);
     const offsets = playbackOffsets(text, language);
     const start = performance.now();
-    const duration = Math.min(3000, Math.max(2000, offsets.length * 50));
+    const duration = Math.min(4400, Math.max(2800, offsets.length * 76));
     let previous = 0;
     function tick(now: number) {
       // The first animation frame can be timestamped before this render started.
@@ -217,7 +217,7 @@ function useStreamVeil(replyRef: { current: HTMLDivElement | null }, streaming: 
         fadeTimer.current = window.setTimeout(() => {
           fading.current = false;
           setVeil(EMPTY_VEIL);
-        }, 640);
+        }, 780);
       }
       if (!box) return { ...prev, active: false };
       return {

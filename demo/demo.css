@@ -120,11 +120,11 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   z-index: 4;
   opacity: 0;
   box-shadow: inset 0 0 0 1px rgb(24 24 26 / 6%);
-  transition: opacity .58s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .72s cubic-bezier(.22, 1, .36, 1);
 }
 .d-stream-veil[data-active="true"] {
   opacity: 1;
-  transition: opacity .22s ease-out;
+  transition: opacity .28s ease-out;
 }
 .dark .d-stream-veil {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
@@ -143,7 +143,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   );
   mix-blend-mode: multiply;
   transform: translateX(-100%);
-  animation: d-sheen-sweep 1.85s cubic-bezier(.38, 0, .24, 1) infinite;
+  animation: d-sheen-sweep 2.6s cubic-bezier(.38, 0, .24, 1) infinite;
 }
 .dark .d-stream-veil::before {
   background: linear-gradient(
@@ -441,12 +441,12 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .d-bar { transition: border-color .2s; }
-  .d-dot-track { transition: width .34s cubic-bezier(.22, 1, .36, 1), background-color .18s ease; }
-  .d-dot-fill.is-streaming { transition: transform .11s linear; }
+  .d-dot-track { transition: width .42s cubic-bezier(.22, 1, .36, 1), background-color .22s ease; }
+  .d-dot-fill.is-streaming { transition: transform .16s linear; }
   .d-dot-fill.is-holding { animation: banner-fill linear forwards; }
-  .d-dot.is-live, .d-queue .d-dot { animation: pulse 1.6s ease-out infinite; }
-  .d-reply[aria-busy="true"] > .d-text:last-child > :last-child::after, .d-reply[aria-busy="true"]:empty::after { animation: blink .85s ease-in-out infinite; }
-  .d-conversation, .d-snippet { animation: reveal .22s ease-out; }
+  .d-dot.is-live, .d-queue .d-dot { animation: pulse 2.2s ease-out infinite; }
+  .d-reply[aria-busy="true"] > .d-text:last-child > :last-child::after, .d-reply[aria-busy="true"]:empty::after { animation: blink 1s ease-in-out infinite; }
+  .d-conversation, .d-snippet { animation: reveal .32s cubic-bezier(.22, 1, .36, 1); }
   .d-fold, .d-directory { transition: grid-template-rows .24s ease, visibility .24s; }
   .d-play-toggle, .d-stage-meta button, .d-queue button, .d-copy { transition: background-color .16s, color .16s, opacity .16s; }
   .d-arrow { transition: transform .2s; }

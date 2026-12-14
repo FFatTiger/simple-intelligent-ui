@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { parseReply } from "../src/index.js";
 import { playbackOffsets, SCENE_GROUPS, type DemoExample } from "./examples.js";
 import { Reply, useCardRecords, type EventEntry } from "./reply.js";
@@ -129,6 +129,140 @@ function useStream(initialText: string, lang: Lang, animate: boolean) {
   return { source, offset, cards, events, holdFrom, setHoldFrom, reset, finish };
 }
 
+interface VeilBox {
+  mounted: boolean;
+  active: boolean;
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  radius: string;
+}
+
+const EMPTY_VEIL: VeilBox = { mounted: false, active: false, top: 0, left: 0, width: 0, height: 0, radius: "14px" };
+
+/** Persistent sheen overlay that survives CardView's stream->closed remount and dissolves gently when done. */
+function useStreamVeil(replyRef: { current: HTMLDivElement | null }, streaming: boolean, offset: number, sceneKey: string) {
+  const [veil, setVeil] = useState<VeilBox>(EMPTY_VEIL);
+  const fadeTimer = useRef(0);
+  const enterFrame = useRef(0);
+  const fading = useRef(false);
+  const prevScene = useRef(sceneKey);
+
+  const measure = useCallback(() => {
+    const host = replyRef.current;
+    const card = host?.querySelector<HTMLElement>(".hc");
+    if (!host || !card) return null;
+    const hr = host.getBoundingClientRect();
+    const cr = card.getBoundingClientRect();
+    return {
+      cardStreaming: card.getAttribute("data-streaming") === "true",
+      top: cr.top - hr.top,
+      left: cr.left - hr.left,
+      width: cr.width,
+      height: cr.height,
+      radius: getComputedStyle(card).borderRadius || "14px",
+    };
+  }, [replyRef]);
+
+  useLayoutEffect(() => {
+    cancelAnimationFrame(enterFrame.current);
+    const resetScene = prevScene.current !== sceneKey;
+    if (resetScene) {
+      prevScene.current = sceneKey;
+      fading.current = false;
+      clearTimeout(fadeTimer.current);
+    }
+    if (motion.matches) {
+      fading.current = false;
+      clearTimeout(fadeTimer.current);
+      setVeil(EMPTY_VEIL);
+      return;
+    }
+
+    const box = measure();
+    if (streaming && box?.cardStreaming) {
+      fading.current = false;
+      clearTimeout(fadeTimer.current);
+      setVeil((prev) => {
+        const wasMounted = !resetScene && prev.mounted;
+        const next: VeilBox = {
+          mounted: true,
+          active: wasMounted,
+          top: box.top,
+          left: box.left,
+          width: box.width,
+          height: box.height,
+          radius: box.radius,
+        };
+        if (!wasMounted) {
+          enterFrame.current = requestAnimationFrame(() => {
+            setVeil((cur) => (cur.mounted ? { ...cur, active: true } : cur));
+          });
+        }
+        return next;
+      });
+      return;
+    }
+
+    if (resetScene) {
+      setVeil(EMPTY_VEIL);
+      return;
+    }
+
+    setVeil((prev) => {
+      if (!prev.mounted) return prev;
+      if (!fading.current) {
+        fading.current = true;
+        fadeTimer.current = window.setTimeout(() => {
+          fading.current = false;
+          setVeil(EMPTY_VEIL);
+        }, 640);
+      }
+      if (!box) return { ...prev, active: false };
+      return {
+        mounted: true,
+        active: false,
+        top: box.top,
+        left: box.left,
+        width: box.width,
+        height: box.height,
+        radius: box.radius,
+      };
+    });
+  }, [streaming, offset, sceneKey, measure]);
+
+  useEffect(() => {
+    if (!veil.mounted || !replyRef.current) return;
+    const update = () => {
+      const box = measure();
+      if (!box) return;
+      setVeil((prev) => {
+        if (!prev.mounted) return prev;
+        if (
+          Math.abs(prev.top - box.top) < 0.5 &&
+          Math.abs(prev.left - box.left) < 0.5 &&
+          Math.abs(prev.width - box.width) < 0.5 &&
+          Math.abs(prev.height - box.height) < 0.5
+        ) return prev;
+        return { ...prev, top: box.top, left: box.left, width: box.width, height: box.height, radius: box.radius };
+      });
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(replyRef.current);
+    const card = replyRef.current.querySelector<HTMLElement>(".hc");
+    if (card) ro.observe(card);
+    return () => ro.disconnect();
+  }, [veil.mounted, offset, measure, replyRef]);
+
+  useEffect(() => () => {
+    clearTimeout(fadeTimer.current);
+    cancelAnimationFrame(enterFrame.current);
+  }, []);
+
+  return veil;
+}
+
 export function Playground({ lang }: { lang: Lang }) {
   const s = T[lang];
   const [scene, setScene] = useState({ id: initial ?? queue[0], serial: 0 });
@@ -140,6 +274,7 @@ export function Playground({ lang }: { lang: Lang }) {
   const index = queue.indexOf(example.id);
 
   const stage = useRef<HTMLDivElement>(null);
+  const replyRef = useRef<HTMLDivElement>(null);
   const sourceButton = useRef<HTMLButtonElement>(null);
   const queueButton = useRef<HTMLButtonElement>(null);
   const dotButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -158,6 +293,7 @@ export function Playground({ lang }: { lang: Lang }) {
   const percent = streaming && source.length ? Math.floor(offset / source.length * 100) : 100;
   const holding = auto && !streaming && !panel;
   const pause = useCallback(() => setAuto(false), []);
+  const veil = useStreamVeil(replyRef, streaming, offset, `${lang}-${scene.serial}-${cards.generation}`);
 
   const choose = useCallback((id: string) => {
     // A one-off scene borrows a turn without consuming the next entry in the loop.
@@ -254,9 +390,23 @@ export function Playground({ lang }: { lang: Lang }) {
       <div className="d-stage-wrap" ref={stage}>
         <div key={`${lang}-${scene.serial}`} className="d-conversation">
           <p className="d-user">{example.prompt}</p>
-          <div className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
+          <div ref={replyRef} className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
             onFocusCapture={pause} onInputCapture={pause} onKeyDownCapture={pause}>
             <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
+            {veil.mounted && (
+              <div
+                className="d-stream-veil"
+                data-active={veil.active}
+                aria-hidden="true"
+                style={{
+                  top: veil.top,
+                  left: veil.left,
+                  width: veil.width,
+                  height: veil.height,
+                  borderRadius: veil.radius,
+                }}
+              />
+            )}
           </div>
         </div>
       </div>

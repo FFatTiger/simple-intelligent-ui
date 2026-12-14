@@ -1,4 +1,4 @@
-import { useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
 import { GALLERY } from "./gallery.js";
@@ -11,29 +11,129 @@ import { T, param, type Lang, type Strings } from "./strings.js";
 const REPO = "https://github.com/FFatTiger/simple-intelligent-ui";
 const NPM = "https://www.npmjs.com/package/simple-intelligent-ui";
 const INSTALL = "npm i simple-intelligent-ui";
+const THEME_KEY = "siu-demo-theme";
+const LANG_KEY = "siu-demo-lang";
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string | null): boolean {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getSystemTheme(): "light" | "dark" {
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function clearQueryParam(name: string) {
+  if (!param(name)) return;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete(name);
+    window.history.replaceState(window.history.state, "", url);
+  } catch {}
+}
+
+function applyThemeToDom(theme: "light" | "dark") {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.classList.toggle("dark", theme === "dark");
+}
 
 function useTheme() {
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    return param("theme") === "dark" ? "dark" : "light";
+  const [override, setOverride] = useState<"light" | "dark" | null>(() => {
+    const p = param("theme");
+    if (p === "dark" || p === "light") return p;
+    const saved = readStorage(THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+    return null;
   });
-  // Apply the palette before child layout measurements can start color transitions.
-  useInsertionEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.classList.toggle("dark", theme === "dark");
+  const [sys, setSys] = useState<"light" | "dark">(getSystemTheme);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const syncSystem = (matches: boolean) => {
+      const next: "light" | "dark" = matches ? "dark" : "light";
+      setSys(next);
+      // If system changes to match a previous manual override, resume following system.
+      setOverride((prev) => {
+        if (prev && prev === next && !param("theme")) {
+          writeStorage(THEME_KEY, null);
+          return null;
+        }
+        return prev;
+      });
+    };
+    const onChange = (e: MediaQueryListEvent) => syncSystem(e.matches);
+    const onVisible = () => { if (!document.hidden) setSys(getSystemTheme()); };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== THEME_KEY) return;
+      setOverride(e.newValue === "dark" || e.newValue === "light" ? e.newValue : null);
+    };
+    if (typeof mq.addEventListener === "function") mq.addEventListener("change", onChange);
+    else mq.addListener(onChange);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      if (typeof mq.removeEventListener === "function") mq.removeEventListener("change", onChange);
+      else mq.removeListener(onChange);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  const theme: "light" | "dark" = override ?? sys;
+
+  useLayoutEffect(() => {
+    applyThemeToDom(theme);
   }, [theme]);
-  return [theme, () => setTheme((t) => (t === "light" ? "dark" : "light"))] as const;
+
+  const toggleTheme = useCallback(() => {
+    const next: "light" | "dark" = theme === "dark" ? "light" : "dark";
+    const currentSys = getSystemTheme();
+    applyThemeToDom(next);
+    setSys(currentSys);
+    if (next === currentSys) {
+      setOverride(null);
+      writeStorage(THEME_KEY, null);
+    } else {
+      setOverride(next);
+      writeStorage(THEME_KEY, next);
+    }
+    clearQueryParam("theme");
+  }, [theme]);
+
+  return [theme, toggleTheme] as const;
 }
 
 function useLang() {
-  const [lang, setLang] = useState<Lang>(() => {
+  const [lang, setLangState] = useState<Lang>(() => {
     const p = param("lang");
     if (p === "zh" || p === "en") return p;
+    const saved = readStorage(LANG_KEY);
+    if (saved === "zh" || saved === "en") return saved;
     return navigator.language?.toLowerCase().startsWith("zh") ? "zh" : "en";
   });
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
     document.title = lang === "zh" ? "simple-intelligent-ui · 让卡片在对话中生长" : "simple-intelligent-ui — cards that live inside the chat";
   }, [lang]);
+  const setLang = useCallback((next: Lang) => {
+    setLangState(next);
+    writeStorage(LANG_KEY, next);
+    clearQueryParam("lang");
+  }, []);
   return [lang, setLang] as const;
 }
 
@@ -125,7 +225,7 @@ function Navigation({ lang, setLang, dark, toggleTheme }: {
         if (open && e.key === "Escape") { setOpen(false); toggle.current?.focus(); }
       }}>
         <a className="d-brand" href="#top" onClick={() => setOpen(false)}><Logo />simple-intelligent-ui</a>
-        <button className="d-icon d-menu" aria-label={s.menu} aria-expanded={open} aria-controls="sections"
+        <button type="button" className="d-icon d-menu" aria-label={s.menu} aria-expanded={open} aria-controls="sections"
           onClick={() => setOpen(!open)} ref={toggle}>
           <svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
             <path d={open ? "M4 4l12 12M16 4 4 16" : "M2 6.5h16M2 13.5h16"} />
@@ -137,11 +237,11 @@ function Navigation({ lang, setLang, dark, toggleTheme }: {
         </div>
         <div className="d-settings">
           <div className="d-lang" role="group" aria-label="Language">
-            <button aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>中</button>
+            <button type="button" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>中</button>
             <span aria-hidden="true">/</span>
-            <button aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
+            <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
           </div>
-          <button className="d-icon" onClick={toggleTheme} aria-label={dark ? s.light : s.dark}>
+          <button type="button" className="d-icon" onClick={toggleTheme} aria-pressed={dark} aria-label={dark ? s.light : s.dark} title={dark ? s.light : s.dark}>
             <ThemeIcon dark={dark} />
           </button>
           <a className="d-repo" href={REPO} aria-label="GitHub"><span>GitHub</span>

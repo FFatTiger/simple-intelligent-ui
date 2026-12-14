@@ -6,6 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>simple-intelligent-ui — Cards that grow in chat</title>
     <meta name="description" content="Let your model drop a <card> into an ordinary Markdown reply. Streams in place; the conversation stays a conversation." />
+    <script>
+      (() => {
+        try {
+          const q = new URLSearchParams(location.search).get("theme");
+          const saved = localStorage.getItem("siu-demo-theme");
+          const sys = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          const theme = q === "dark" || q === "light" ? q : saved === "dark" || saved === "light" ? saved : sys;
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle("dark", theme === "dark");
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

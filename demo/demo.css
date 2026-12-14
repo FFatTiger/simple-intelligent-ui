@@ -26,7 +26,8 @@
   -webkit-font-smoothing: antialiased;
   scroll-padding-top: 56px;
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root.dark {
   color-scheme: dark;
   --d-bg: #111112;
   --d-surface: #1c1c20;
@@ -40,7 +41,24 @@
   --d-string: #a3c4b8;
   --d-live: #83c9b4;
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --d-bg: #111112;
+    --d-surface: #1c1c20;
+    --d-stage: #17171a;
+    --d-line: rgba(255, 255, 255, .09);
+    --d-line-2: rgba(255, 255, 255, .17);
+    --d-text: #ececed;
+    --d-text-2: #9c9ca3;
+    --d-text-3: #6f6f77;
+    --d-code-bg: #18181b;
+    --d-string: #a3c4b8;
+    --d-live: #83c9b4;
+  }
+}
 *, *::before, *::after { box-sizing: border-box; }
+body { background: var(--d-bg); color: var(--d-text); }
 body, :where(h1, h2, h3, p, pre) { margin: 0; }
 :where(a, button) { color: inherit; }
 :where(button) { padding: 0; background: none; font: inherit; border: 0; text-align: inherit; cursor: pointer; }
@@ -72,8 +90,8 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 .d-nav-links a[aria-current], .d-lang [aria-pressed="true"] { font-weight: 600; }
 .d-settings { gap: 20px; margin-left: auto; }
 .d-lang, .d-mode { gap: 7px; color: var(--d-text-3); font-size: 13px; }
-.d-icon, .d-copy { display: grid; place-items: center; height: 34px; width: 30px; border-radius: 8px; }
-.d-icon svg { width: 18px; height: 18px; }
+.d-icon, .d-copy { display: grid; place-items: center; height: 34px; width: 34px; border-radius: 8px; }
+.d-icon svg, .d-copy svg { width: 18px; height: 18px; pointer-events: none; }
 .d-menu, .d-repo svg { display: none; }
 
 /* A single live conversation. Long replies remain in normal document flow. */
@@ -93,72 +111,57 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   --siu-border: 1px solid var(--d-line);
   --siu-card-shadow: 0 12px 32px -12px rgb(0 0 0 / .45);
 }
-.d-play .hc[data-streaming="true"] {
-  --siu-border: 1px solid color-mix(in srgb, var(--d-live) 52%, var(--d-line));
-  --siu-card-shadow:
-    0 0 0 2px color-mix(in srgb, var(--d-live) 15%, transparent),
-    0 10px 30px -10px color-mix(in srgb, var(--d-live) 30%, rgb(0 0 0 / .09));
+/* Replace the unmounted card-internal sheen with a persistent neutral veil that fades out gently when done. */
+.d-play .hc-stream-sheen { display: none; }
+.d-stream-veil {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  box-shadow: inset 0 0 0 1px rgb(24 24 26 / 6%);
+  transition: opacity .58s cubic-bezier(.22, 1, .36, 1);
 }
-.dark .d-play .hc[data-streaming="true"] {
-  --siu-border: 1px solid color-mix(in srgb, var(--d-live) 48%, var(--d-line));
-  --siu-card-shadow:
-    0 0 0 2px color-mix(in srgb, var(--d-live) 16%, transparent),
-    0 14px 36px -10px color-mix(in srgb, var(--d-live) 28%, rgb(0 0 0 / .5));
+.d-stream-veil[data-active="true"] {
+  opacity: 1;
+  transition: opacity .22s ease-out;
 }
-/* Strengthen streaming sheen in light mode where 5% gray blends into pure white.
- * multiply keeps dark text razor-sharp while letting the pure white card surface gleam through the core. */
-.d-play .hc[data-streaming="true"] .hc-stream-sheen::before {
-  background: linear-gradient(
-    108deg,
-    transparent 12%,
-    color-mix(in srgb, var(--d-live) 6%, transparent) 28%,
-    color-mix(in srgb, var(--d-live) 14%, transparent) 44%,
-    transparent 51%,
-    color-mix(in srgb, var(--d-live) 10%, transparent) 58%,
-    color-mix(in srgb, var(--d-live) 4%, transparent) 72%,
-    transparent 86%
-  );
-  mix-blend-mode: multiply;
-  animation-duration: 1.4s;
-  animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+.dark .d-stream-veil {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
 }
-.dark .d-play .hc[data-streaming="true"] .hc-stream-sheen::before {
-  background: linear-gradient(
-    108deg,
-    transparent 10%,
-    rgb(255 255 255 / 4%) 32%,
-    color-mix(in srgb, var(--d-live) 14%, rgb(255 255 255 / 11%)) 50%,
-    rgb(255 255 255 / 4%) 68%,
-    transparent 88%
-  );
-  mix-blend-mode: normal;
-  animation-duration: 1.4s;
-  animation-timing-function: cubic-bezier(.4, 0, .2, 1);
-}
-.d-play .hc[data-streaming="true"] .hc-stream-sheen::after {
+.d-stream-veil::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
+  inset: 0;
   background: linear-gradient(
-    90deg,
-    transparent 4%,
-    color-mix(in srgb, var(--d-live) 34%, transparent) 24%,
-    color-mix(in srgb, var(--d-live) 92%, #fff) 50%,
-    color-mix(in srgb, var(--d-live) 34%, transparent) 76%,
-    transparent 96%
+    110deg,
+    transparent 20%,
+    rgb(24 24 26 / 2.2%) 36%,
+    rgb(24 24 26 / 7.8%) 49%,
+    rgb(24 24 26 / 2.2%) 62%,
+    transparent 78%
   );
-  animation: hc-sheen 1.4s cubic-bezier(.4, 0, .2, 1) infinite;
+  mix-blend-mode: multiply;
+  transform: translateX(-100%);
+  animation: d-sheen-sweep 1.85s cubic-bezier(.38, 0, .24, 1) infinite;
 }
-.dark .d-play .hc[data-streaming="true"] .hc-stream-sheen::after {
+.dark .d-stream-veil::before {
   background: linear-gradient(
-    90deg,
-    transparent 4%,
-    color-mix(in srgb, var(--d-live) 30%, transparent) 24%,
-    color-mix(in srgb, var(--d-live) 75%, #fff) 50%,
-    color-mix(in srgb, var(--d-live) 30%, transparent) 76%,
-    transparent 96%
+    110deg,
+    transparent 20%,
+    rgb(255 255 255 / 2.2%) 36%,
+    rgb(255 255 255 / 7.5%) 50%,
+    rgb(255 255 255 / 2.2%) 64%,
+    transparent 80%
   );
+  mix-blend-mode: normal;
+}
+@keyframes d-sheen-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-stream-veil { display: none; }
 }
 .d-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: #40946f; }
 .dark .d-dot { background: #72c89f; }
@@ -174,7 +177,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   line-height: 1.5;
 }
 .dark .d-user { background: #232327; }
-.d-reply { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-wrap: anywhere; }
+.d-reply { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow-wrap: anywhere; }
 .d-text p + p { margin-top: 10px; }
 .d-text:empty { display: none; }
 .d-reply[aria-busy="true"] > .d-text:last-child > :last-child::after, .d-reply[aria-busy="true"]:empty::after {
@@ -438,9 +441,6 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .d-bar { transition: border-color .2s; }
-  .d-play .hc { transition: border-color .35s ease, box-shadow .35s ease; }
-  .d-play .hc[data-streaming="true"] { animation: stream-halo 1.6s ease-in-out infinite; }
-  .dark .d-play .hc[data-streaming="true"] { animation-name: stream-halo-dark; }
   .d-dot-track { transition: width .34s cubic-bezier(.22, 1, .36, 1), background-color .18s ease; }
   .d-dot-fill.is-streaming { transition: transform .11s linear; }
   .d-dot-fill.is-holding { animation: banner-fill linear forwards; }
@@ -452,30 +452,6 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   .d-arrow { transition: transform .2s; }
   @keyframes reveal { from { opacity: 0; transform: translateY(5px); } }
   @keyframes banner-fill { from { transform: scaleX(var(--d-from, .42)); } to { transform: scaleX(1); } }
-  @keyframes stream-halo {
-    0%, 100% {
-      box-shadow:
-        0 0 0 1px color-mix(in srgb, var(--d-live) 16%, transparent),
-        0 4px 16px -6px color-mix(in srgb, var(--d-live) 20%, rgb(0 0 0 / .08));
-    }
-    50% {
-      box-shadow:
-        0 0 0 4px color-mix(in srgb, var(--d-live) 18%, transparent),
-        0 14px 36px -8px color-mix(in srgb, var(--d-live) 38%, rgb(0 0 0 / .10));
-    }
-  }
-  @keyframes stream-halo-dark {
-    0%, 100% {
-      box-shadow:
-        0 0 0 1px color-mix(in srgb, var(--d-live) 16%, transparent),
-        0 10px 28px -10px color-mix(in srgb, var(--d-live) 18%, rgb(0 0 0 / .45));
-    }
-    50% {
-      box-shadow:
-        0 0 0 4px color-mix(in srgb, var(--d-live) 20%, transparent),
-        0 16px 40px -8px color-mix(in srgb, var(--d-live) 34%, rgb(0 0 0 / .55));
-    }
-  }
   @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--d-live) 35%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
   @keyframes blink { 50% { opacity: .12; } }
 }
@@ -510,6 +486,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 }
 @media (max-width: 580px) {
   .d-wrap { padding-inline: 16px; }
+  .d-icon, .d-copy { width: 30px; }
   .d-brand { gap: 6px; font-size: 14px; }
   .d-repo { display: grid; width: 30px; height: 36px; place-items: center; }
   .d-repo svg { display: block; }

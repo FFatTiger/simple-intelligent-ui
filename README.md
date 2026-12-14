@@ -4,6 +4,11 @@ Lightweight inline semantic cards for AI chat streams.
 
 [Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-streaming-dark.webp">
+  <img src="docs/media/hero-streaming-light.webp" alt="Progressive streaming card with live local calculations, conditional callout, and reactive curve tooltip">
+</picture>
+
 ## What it is (and is not)
 
 **simple-intelligent-ui** lets an LLM embed structured, interactive `<card>...</card>` blocks directly inside a normal Markdown chat reply—rendering **bubble → card → bubble** in the exact order written, without tool calls or full-page code generation.
@@ -213,6 +218,20 @@ npm run demo:build
 ```
 
 ## Component Catalog & Examples
+
+Interactive tabs, guided steps, self-study flashcards, and comparison carousels in motion:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/interactions-dark.webp">
+  <img src="docs/media/interactions-light.webp" alt="Interactive card components in motion: tabs, guided steps, 3D flashcards, and comparison carousel">
+</picture>
+
+Overview of metric grids, range bars, share charts, choice forms, photo collages, and dual-theme host styling with click-to-load images:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/components-dark.webp">
+  <img src="docs/media/components-light.webp" alt="Overview of semantic card components including metrics grid, range bars, share ring, choices, collage, and custom host themes">
+</picture>
 
 ### Display Components
 

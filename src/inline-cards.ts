@@ -1,3 +1,5 @@
+import { compileCard, defaults, evaluateCard, staticCard, visible, unavailable, type Policy } from './formula.js';
+import { findClosingBrace } from './expression.js';
 /**
  * 回复正文里的卡片：`<card …>…</card>`，里面是 Markdown 加组件标签（写法规格见票 408 的 syntax.md）。
  * 服务端在回复写完时用它切出卡片、给交互卡片建记录、把写法问题告诉模型；网页用它把一条回复按顺序显示成「气泡 → 卡片 → 气泡」。
@@ -149,6 +151,7 @@ const CALLOUT_TONES: Record<string, CardCalloutTone> = {
 
 /** `<card>` 和各组件认识的属性；别的忽略并记一条，帮模型下次写对。 */
 const KNOWN_ATTRS: Record<string, Set<string>> = {
+  when:new Set(['test']),calc:new Set(['name','value']),steps:new Set(['current','initial']),step:new Set(['title']),
   card: new Set(["title", "subtitle", "badge", "tone", "badge-tone", "paged"]),
   stat: new Set(["label", "value", "note", "unit", "tone", "trend", "icon", "badge", "badge-tone"]),
   badge: new Set(["tone", "text"]),
@@ -156,8 +159,8 @@ const KNOWN_ATTRS: Record<string, Set<string>> = {
   progress: new Set(["label", "steps", "current", "value", "total", "unit"]),
   share: new Set(["title", "unit", "total-label", "style"]),
   part: new Set(["label", "value", "sub", "note", "description"]),
-  trend: new Set(["title", "unit", "style", "type", "labels", "values", "label"]),
-  series: new Set(["label", "name", "title", "values", "unit", "labels"]),
+  trend: new Set(["x","from","to","points","title", "unit", "style", "type", "labels", "values", "label"]),
+  series: new Set(["value","label", "name", "title", "values", "unit", "labels"]),
   point: new Set(["label", "name", "value", "series", "unit"]),
   bars: new Set(["title", "unit", "sort", "order", "labels", "mode"]),
   timeline: new Set(["title"]),
@@ -673,8 +676,25 @@ function stripInline(s: string): string {
   return s.replace(/\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`|\*(.+?)\*/g, (_m, a: string | undefined, b: string | undefined, c: string | undefined, d: string | undefined) => a ?? b ?? c ?? d ?? "").trim();
 }
 
+function formulaSource(raw?:string) {
+  const s=raw?.trim();
+  if(s?.startsWith('{') && findClosingBrace(s,0)===s.length-1) return s.slice(1,-1);
+}
+function splitOutside(s:string,sep:RegExp) {
+  const parts:string[]=[];
+  let start=0,quote='';
+  for(let i=0;i<s.length;i++) {
+    const c=s[i];
+    if(c==='\\'){i++;continue}
+    if(quote){if(c===quote) quote='';continue}
+    if(c==='"'||c==='`'||(c==="'" && !/\w/.test(s[i-1]??''))){quote=c;continue}
+    if(c==='{'){const end=findClosingBrace(s,i);if(end<0)break;i=end;continue}
+    if(sep.test(c)){parts.push(s.slice(start,i).trim());start=i+1}
+  }
+  parts.push(s.slice(start).trim());return parts;
+}
 function splitCells(line: string): string[] {
-  return line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+  return splitOutside(line.trim().replace(/^\||\|$/g, ""), /\|/);
 }
 
 /** 表格单元格：文字、徽标（可混写）都行；整格只有一颗徽标就给徽标，混写按先后排。 */
@@ -702,7 +722,7 @@ function tableCell(raw: string, ctx: Ctx): string | CardBadge | CardTextWithBadg
         }
         if (label) {
           flushText();
-          parts.push({ tag: "badge", text: label, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "badge") });
+          parts.push({ tag: "badge", text: label, ...(formulaSource(attrStr(open.attrs,'tone'))!==undefined?{tone_formula:formulaSource(attrStr(open.attrs,'tone'))}:{tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "badge")}) });
         } else {
           // 空的徽标当没写
           out += "";
@@ -1221,10 +1241,10 @@ function trendStyle(ctx: Ctx, raw: string | undefined): CardTrendStyle {
 const splitTrendList = (raw: string | undefined): string[] => {
   const trimmed = raw?.trim();
   if (!trimmed) return [];
-  if (/[|｜;；]/.test(trimmed)) return trimmed.split(/[|｜;；]/).map((item) => item.trim());
+  const parts=splitOutside(trimmed,/[|｜;；]/); if(parts.length>1) return parts;
   // 整串就是一个带千分位的数（如 1,240）时不拆
   if (/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(trimmed)) return [trimmed];
-  return trimmed.split(/[,，]/).map((item) => item.trim());
+  return splitOutside(trimmed,/[,，]/);
 };
 
 interface RawTrendEntry { label?: string; token: string }
@@ -1349,6 +1369,8 @@ function trendElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | 
         built.push({ label, value: null });
         return;
       }
+      const f=formulaSource(entry.token);
+      if(f!==undefined){ built.push({label,value:null,value_formula:f}); return; }
       const parsed = parseNumericToken(entry.token);
       if (!parsed) bad.push(`${label}=${entry.token}`);
       else built.push({ label, value: parsed.num, ...(parsed.raw ? { raw_value: parsed.raw } : {}) });
@@ -1434,13 +1456,15 @@ function barsElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | u
   const items: CardBarItem[] = [];
   for (const part of parts) {
     const label = part.label || "—";
+    const f=formulaSource(part.rawVal);
+    if(f!==undefined){items.push({label,value:0,value_formula:f,...(part.note?{note:part.note}:{})});continue}
     const parsed = parseNumericToken(part.rawVal);
     if (!parsed) bad.push(`${label}=${part.rawVal ?? "（空）"}`);
     else items.push({ label, value: parsed.num, ...(parsed.raw ? { raw_value: parsed.raw } : {}), ...(part.note ? { note: part.note } : {}) });
   }
   const span = items.reduce((sum, item) => sum + Math.abs(item.value), 0);
   const tooFew = !ctx.streaming && items.length < 2;
-  if (bad.length || span === 0 || tooFew) {
+  if (bad.length || (span === 0 && !items.some(i=>i.value_formula)) || tooFew) {
     if (bad.length) issue(ctx, "bars_invalid_values", `<bars> 里有不是数字的值（${bad.join("、")}），没法画条形图，已按条目列出；value 请填数字`);
     else if (span === 0) issue(ctx, "bars_invalid_values", `<bars> 各项都是 0，没法比大小，已按条目列出；请填有差别的数值`);
     const els: CardElement[] = [];
@@ -1625,7 +1649,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
         return { inner: "", next: open.end };
       };
 
-      if (ATOMIC.has(open.name) || (open.name === "form" && attrFlag(open.attrs, "paged")) ||
+      if (ATOMIC.has(open.name) || (open.name==="trend" && ["x","from","to","points"].some(k=>k in open.attrs)) || (open.name === "form" && attrFlag(open.attrs, "paged")) ||
           (open.name === "bars" && open.attrs.mode === "range")) {
         flushProse();
         const found = readAtomic(body, open);
@@ -1667,7 +1691,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           } else {
             const trend = statTrend(ctx, attrStr(open.attrs, "trend"));
             const glyph = icon(ctx, attrStr(open.attrs, "icon"));
-            push({ tag: "stat", label, value, ...(glyph ? { icon: glyph } : {}), ...badgeAttrs(ctx, open), ...(unit ? { unit } : {}), ...(note ? { note } : {}), tone: statTone(ctx, attrStr(open.attrs, "tone")), ...(trend ? { trend } : {}) });
+            push({ tag: "stat", label, value, ...(glyph ? { icon: glyph } : {}), ...badgeAttrs(ctx, open), ...(unit ? { unit } : {}), ...(note ? { note } : {}), ...(formulaSource(attrStr(open.attrs,'tone'))!==undefined?{tone_formula:formulaSource(attrStr(open.attrs,'tone'))}:{tone: statTone(ctx, attrStr(open.attrs, "tone"))}), ...(trend ? { trend } : {}) });
           }
           i = next;
           continue;
@@ -1678,7 +1702,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           unknownAttrs(ctx, "badge", open.attrs);
           const label = trim(inner) ?? trim(attrStr(open.attrs, "text"));
           if (!label) issue(ctx, "empty_badge", "<badge> 没写文字，已忽略");
-          else push({ tag: "badge", text: label, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "badge") });
+          else push({ tag: "badge", text: label, ...(formulaSource(attrStr(open.attrs,'tone'))!==undefined?{tone_formula:formulaSource(attrStr(open.attrs,'tone'))}:{tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "badge")}) });
           i = next;
           continue;
         }
@@ -1764,6 +1788,13 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const steps = splitPipe(attrStr(open.attrs, "steps"));
           const value = attrNum(open.attrs, "value");
           const total = attrNum(open.attrs, "total");
+          const cf=formulaSource(attrStr(open.attrs,'current','value')),tf=formulaSource(attrStr(open.attrs,'total'));
+          if(cf!==undefined||tf!==undefined) {
+            if(('current' in open.attrs && 'value' in open.attrs) || (steps.length && 'total' in open.attrs)) broken(ctx,'invalid_progress','进度数据源冲突');
+            else push({tag:'progress',label,...optionalText(open.attrs,'unit'),...(cf!==undefined?{current_formula:cf}:{current:attrNum(open.attrs,'current')??value}),
+              ...(steps.length?{steps:steps.map(label=>({label,status:'todo' as const}))}:tf!==undefined?{total_formula:tf}:{total})});
+            i=next;continue;
+          }
           if (steps.length) {
             const rawCurrent = trim(attrStr(open.attrs, "current")) ?? "1";
             let current = Number(rawCurrent);
@@ -1944,6 +1975,8 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           let sum = 0;
           for (const part of parts) {
             const label = part.label || "—";
+            const f=formulaSource(part.rawVal);
+            if(f!==undefined){parsedItems.push({label,value:0,value_formula:f,...(part.note?{note:part.note}:{})});continue}
             const parsedNum = parseShareNumber(part.rawVal);
             if (!parsedNum) {
               badNonNumeric.push(`${label}=${part.rawVal ?? "（空）"}`);
@@ -1959,7 +1992,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
               });
             }
           }
-          if (badNonNumeric.length || badNegative.length || sum <= 0) {
+          if (badNonNumeric.length || badNegative.length || (sum <= 0 && !parsedItems.some(i=>i.value_formula))) {
             if (badNegative.length) {
               issue(ctx, "share_invalid_values", `<share> 里有负数（${badNegative.join("、")}），占比不能是负数，已按条目列出；请填非负数字`);
             } else if (badNonNumeric.length) {
@@ -2380,7 +2413,16 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   if (!closed && !open) issue(ctx, "unclosed_card", block.beforeNext ? "上一张卡片缺少 </card>，已在新卡片前补上" : "卡片缺少结束标签 </card>，已补到回复结尾");
   unknownAttrs(ctx, "card", block.attrs ?? {});
   let body = block.body ?? "";
-  if (open) body = trimPartialTag(body);
+  if((block.raw?.length??0)>MAX_CARD_BYTES || new TextEncoder().encode(block.raw??'').length>MAX_CARD_BYTES){
+    broken(ctx,'limit_exceeded','卡片超出 100 KiB');
+    return {type:'card',card:{body:{elements:[{tag:'div',text:'…'}]}},issues:ctx.issues,streaming:open,closed,interactionBroken:true,digest:inlineCardDigest(block.raw??'')};
+  }
+  if (open) {
+    body = trimPartialTag(body);
+    for(let j=0;j<body.length;j++) if(body[j]==='{'){const end=findClosingBrace(body,j);if(end<0){body=body.slice(0,j);break} j=end;}
+    const last=body.lastIndexOf('\n')+1;
+    if(/^\s*(?:\||!\[)/.test(body.slice(last)))body=body.slice(0,last);
+  }
   let title = trim(attrStr(block.attrs ?? {}, "title"));
   let subtitle = trim(attrStr(block.attrs ?? {}, "subtitle"));
   if (!title) {
@@ -2401,11 +2443,11 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   let elements = paged ? (closed ? pages(ctx, body, "siuPages") : []) : parseBody(body, ctx);
   if (open) while (elements.at(-1)?.tag === "img") elements.pop();
   if (!closed && !open && paged) broken(ctx, "invalid_paging", "分页卡片未闭合");
-  if (!open) {
+  {
     const problem = checkExtensions(elements);
     if (problem) {
       broken(ctx, problem.code, `${problem.path} 不符合卡片结构约束`);
-      if (problem.code === "limit_exceeded") elements = [{ tag: "div", text: "…" }];
+      if (problem.code === "limit_exceeded" || elements.some(e=>["steps","when","calc"].includes(e.tag))) elements = [{ tag: "div", text: "…" }];
     }
   }
   finalizeForm(ctx, elements, true);
@@ -2419,6 +2461,11 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     broken(ctx, "limit_exceeded", "卡片超出 100 KiB 或 200 个组件");
     delete card.header;
     card.body.elements = [{ tag: "div", text: "…" }];
+  }
+  if(!open && !ctx.interactionBroken) {
+    const plan=compileCard(card);
+    for(const d of plan.diagnostics) issue(ctx,d.code,d.path,d.code==='cycle'?'warning':'error');
+    if(plan.invalid)ctx.interactionBroken=true;
   }
   if (!open && cardNeedsRecord(card)) {
     if (!closed) {
@@ -2784,7 +2831,7 @@ export function replyHistoryText(source: string): string {
 }
 
 // Scan complete tokens once, skipping literal Markdown and quoted attributes.
-const ATOMIC = new Set(["tabs", "tab", "stats", "checklist", "carousel", "slide", "collage", "flashcards", "flash"]);
+const ATOMIC = new Set(["calc","steps","step","when","tabs", "tab", "stats", "checklist", "carousel", "slide", "collage", "flashcards", "flash"]);
 type Token = { start: number; end: number; name: string; open?: ScannedTag; partial?: boolean };
 function* tokens(source: string, start = 0): Generator<Token> {
   const code = new CodeTracker(source);
@@ -2896,6 +2943,15 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
   unknownAttrs(ctx, name, attrs);
   const title = optionalText(attrs, "title");
   const invalid = () => broken(ctx, "invalid_nesting", `<${name}> 子项、数量或层级不正确`);
+  if (name==='calc') {
+    const value=formulaSource(attrStr(attrs,'value'));
+    return parent.selfClosing && value ? [{tag:'calc',name:attrStr(attrs,'name')??'',value}] : invalid();
+  }
+  if (name==='when') {
+    const test=formulaSource(attrStr(attrs,'test'));
+    return test ? [{tag:'when',test,elements:displayBody(body,ctx)}] : invalid();
+  }
+  if(name==='step') return invalid();
   if (name === "form") return pages(ctx, body, trim(attrStr(attrs, "name")) ?? "siuPages");
   if (name === "collage") {
     const images = [];
@@ -2911,7 +2967,7 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
     }
     return images.length >= 2 ? [{ tag: "collage", images }] : invalid();
   }
-  const expected: Record<string, string> = { checklist: "toggle", tabs: "tab", flashcards: "flash", stats: "stat", carousel: "slide", bars: "part" };
+  const expected: Record<string, string> = { steps:"step",trend:"series",checklist: "toggle", tabs: "tab", flashcards: "flash", stats: "stat", carousel: "slide", bars: "part" };
   const children: { open: ScannedTag; inner: string }[] = [];
   let pos = 0;
   while (pos < body.length) {
@@ -2919,10 +2975,20 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
     const open = scanTagAt(body, pos);
     if (!open || open.name !== expected[name] || children.length >= 30) return invalid();
     const found = readAtomic(body, open);
-    if (!found.closed || (found.inner.trim() && !["tab", "slide"].includes(open.name))) return invalid();
+    if (!found.closed || (found.inner.trim() && !["tab", "slide", "step"].includes(open.name))) return invalid();
     if (!["toggle", "stat", "part"].includes(open.name)) unknownAttrs(ctx, open.name, open.attrs);
     children.push({ open, inner: found.inner });
     pos = found.end;
+  }
+  if(name==='steps') {
+    if('initial' in attrs && 'current' in attrs)return invalid();
+    return [{tag:'steps',initial_step:Number(attrStr(attrs,'initial','current')??1),steps:children.map(c=>({title:attrStr(c.open.attrs,'title')??'',elements:displayBody(c.inner,ctx)}))}];
+  }
+  if(name==='trend') {
+    if('values' in attrs||'labels' in attrs||children.some(c=>!c.open.selfClosing || 'values' in c.open.attrs||'labels' in c.open.attrs)) return invalid();
+    const endpoint=(s?:string)=>formulaSource(s)??(s?.trim() && Number.isFinite(Number(s))?Number(s):undefined);
+    return [{tag:'trend',...title,...optionalText(attrs,'unit'),style:trendStyle(ctx,attrStr(attrs,'style')),series:[],x_field:attrStr(attrs,'x'),x_from:endpoint(attrStr(attrs,'from')),x_to:endpoint(attrStr(attrs,'to')),x_points:Number(attrStr(attrs,'points')??40),
+      formula_series:children.map(c=>({...optionalText(c.open.attrs,'label'),value:formulaSource(attrStr(c.open.attrs,'value'))??''}))}];
   }
   if (name === "checklist") {
     ctx.strictNames = true;
@@ -2993,4 +3059,11 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
     items.push({ label, min, max, ...(note ? { note } : {}) });
   }
   return [{ tag: "range_bars", ...title, ...optionalText(attrs, "unit"), items }];
+}
+
+function displayBody(source:string,ctx:Ctx):import('./types.js').CardDisplay[] {
+  const allowed=new Set(['badge','stat','stats','progress','share','trend','series','point','bars','part','timeline','event','item','callout','br']);
+  for(const t of tokens(source)) if(!allowed.has(t.name) || t.open && ['url','thumb','action','controls'].some(k=>k in t.open!.attrs)) return broken(ctx,'invalid_nesting','只允许展示内容');
+  const children=parseBody(source,ctx);
+  return children as import('./types.js').CardDisplay[];
 }

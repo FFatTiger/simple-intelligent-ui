@@ -1,3 +1,4 @@
+import { compileCard } from "./formula.js";
 import type {
   Card,
   CardActionDescriptor,
@@ -162,6 +163,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
   if (idError) return idError;
   if (extensions.includes(tag) || (tag === "callout" && value.button)) {
     const node = value as CardElement;
+    if(node.tag==="steps") context.elementCount+=node.steps.length;
     if (node.tag === "tabs") context.elementCount += node.tabs.length;
     if (node.tag === "carousel") context.elementCount += node.slides.length;
     if (node.tag === "flashcards") context.elementCount += node.cards.length;
@@ -334,6 +336,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       if (error) return error;
     }
     const hasSteps = value.steps !== undefined;
+    if(!hasSteps && (value.current_formula||value.total_formula) && (value.current_formula||Number.isFinite(value.current)) && (value.total_formula||Number.isFinite(value.total)))return value as CardElement;
     const hasCount = value.current !== undefined || value.total !== undefined;
     if (hasSteps === hasCount) return failure(path, "要么写 steps（几个步骤各走到哪），要么写 current 和 total（8 / 12 这样的计数）");
     if (hasSteps) {
@@ -392,7 +395,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       }
       sum += item.value;
     }
-    if (sum <= 0) return failure(path, "各项的 value 之和必须大于 0");
+    if (sum <= 0 && !value.items.some((i:any)=>i.value_formula)) return failure(path, "各项的 value 之和必须大于 0");
     return value as CardElement;
   }
   if (tag === "trend") {
@@ -401,6 +404,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       if (error) return error;
     }
     if (value.style !== undefined && value.style !== "line" && value.style !== "bar") return failure(path, "的 style 只能是 line 或 bar");
+    if(value.x_field) return value as CardElement;
     if (!Array.isArray(value.series) || !value.series.length) return typeFailure(path, "series");
     let pointCount = 0;
     let validCount = 0;
@@ -420,7 +424,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
         if (point.value !== null && (typeof point.value !== "number" || !Number.isFinite(point.value))) return typeFailure(pointPath, "value");
         if (point.raw_value !== undefined && typeof point.raw_value !== "string") return typeFailure(pointPath, "raw_value");
         pointCount += 1;
-        if (point.value !== null) validCount += 1;
+        if (point.value !== null || point.value_formula) validCount += 1;
       }
     }
     if (pointCount < 3 || validCount < 1) return failure(path, "至少要 3 个数据点才画趋势图（一两个点用条目或一句话说清）");
@@ -447,7 +451,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       }
       span += Math.abs(item.value);
     }
-    if (span === 0) return failure(path, "各项都是 0，没法比大小");
+    if (span === 0 && !value.items.some((i:any)=>i.value_formula)) return failure(path, "各项都是 0，没法比大小");
     return value as CardElement;
   }
   if (tag === "timeline") {
@@ -599,6 +603,9 @@ export function validateCard(input: unknown, options: { mode?: CardValidationMod
     return failure("卡片", "不能有 input_type 为 password 的输入框：密码这类值要交给插件的卡片，不经过你。");
   }
   const card = { ...input, body: { ...input.body, elements: children.elements } } as Card;
+  const plan=compileCard(card);
+  const error=plan.diagnostics.find(d=>d.code!=='cycle');
+  if(error || plan.invalid) return failure(error?.path??'body',error?.code??'invalid_card');
   const value: ValidatedCard = {
     card,
     title: cardTitle(card),

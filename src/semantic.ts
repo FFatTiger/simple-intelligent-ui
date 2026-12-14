@@ -1,3 +1,4 @@
+import { isValidFormulaIdentifier } from "./expression.js";
 import { FIELD_TAGS } from "./card-tree.js";
 import { decimal, sliderScale, checkNumericFieldValue } from "./numeric-fields.js";
 
@@ -7,7 +8,7 @@ export const CARD_ICONS = [
 ] as const;
 export const MAX_CARD_BYTES = 100 * 1024;
 export const MAX_CARD_ELEMENTS = 200;
-export const extensions = ["tabs", "carousel", "collage", "flashcards", "stats", "checklist", "range_bars", "slider", "rating"];
+export const extensions = ["calc", "steps", "when", "tabs", "carousel", "collage", "flashcards", "stats", "checklist", "range_bars", "slider", "rating"];
 const display = new Set(["markdown", "div", "hr", "img", "table", "badge", "stat", "stats", "progress", "share", "trend", "bars", "range_bars", "timeline", "item", "callout"]);
 
 export function safeHttps(value: unknown): value is string {
@@ -37,6 +38,18 @@ const cell = (v: unknown) => v == null || ["string", "number", "boolean"].includ
  * Old leaf formats still go through validateElement in validate.ts. */
 export function checkExtensions(elements: unknown[], plugin = false) {
   let count = 0;
+  const calcNames = new Set<string>(), reserved = new Set<string>(), numericFields = new Set<string>();
+  const axes: string[] = [];
+  const formula = (x:unknown) => typeof x === 'string' && !!x.trim();
+  function inert(x:any):boolean {
+    if (typeof x === 'string') return !/(?:https?:|www\.|mailto:|\]\s*\(|!\[|<\/?(?:a\b|img|button|input)|\S+@\S+\.\w)/i.test(x);
+    if (!x || typeof x !== 'object') return true;
+    return Object.entries(x).every(([k,v])=> !['button','behaviors','action_id','url','src','thumb','href','controls','form_action_type'].includes(k) && inert(v));
+  }
+  function displayOnly(items:any) {
+    return Array.isArray(items) && items.length>0 && items.length<=24 && items.every(v=>isDisplay(v) && v.tag!=='img' && inert(v) &&
+      (v.tag!=='table' || (Array.isArray(v.rows) && v.rows.every((r:any)=>object(r) && Object.values(r).every(x=>typeof x!=='boolean' && cell(x))))));
+  }
   const names = new Map<string, boolean>();
   const ids = new Set<string>();
   const fail = (path: string, code = "invalid_nesting") => ({ path, code });
@@ -66,13 +79,60 @@ export function checkExtensions(elements: unknown[], plugin = false) {
     if (!object(v)) return;
     const tag = v.tag;
     const root = !parent;
+    if ('className' in v || 'class' in v || (v.style!==undefined && !['share','trend'].includes(tag))) return fail(path);
+    if (tag==='form' || FIELD_TAGS.has(tag)) reserved.add(v.name);
+    if (tag==='slider'||tag==='rating'||(tag==='input' && v.input_type==='number')) numericFields.add(v.name);
+    if (tag==='calc') {
+      if (!root || !only(v,'tag name value element_id') || typeof v.name!=='string' || !isValidFormulaIdentifier(v.name) || calcNames.has(v.name) || !formula(v.value)) return fail(path,'invalid_calc');
+      calcNames.add(v.name);return;
+    }
+    if (tag==='when') {
+      if (!root || !only(v,'tag test elements element_id') || !formula(v.test) || !displayOnly(v.elements)) return fail(path);
+      return list(v.elements,path+'.elements','when',depth+1);
+    }
+    if (tag==='steps') {
+      if (!root || !only(v,'tag steps initial_step element_id') || !Array.isArray(v.steps) || v.steps.length<2 || v.steps.length>10 ||
+          (v.initial_step!==undefined && (!Number.isInteger(v.initial_step)||v.initial_step<1||v.initial_step>v.steps.length))) return fail(path);
+      for (const [i,step] of v.steps.entries()) {
+        if(++count>200) return fail(path,'limit_exceeded');
+        if(!object(step)||!only(step,'title elements')||!short(step.title)||!displayOnly(step.elements)) return fail(path);
+        const error=list(step.elements,`${path}.steps[${i}].elements`,'step',depth+2);
+        if(error) return error;
+      }
+      return;
+    }
+    if(tag==='step') return fail(path);
+    for (const key of ['tone','current','total']) if (v[key+'_formula']!==undefined && (v[key]!==undefined || !formula(v[key+'_formula']) ||
+        (key==='tone' ? !['stat','badge'].includes(tag) : tag!=='progress'))) return fail(path);
+    if(tag==='trend') {
+      if(!Array.isArray(v.series)) return fail(path);
+      if(['x_field','x_from','x_to','x_points','formula_series'].some(k=>k in v)) {
+        const {x_field:x,x_from:a,x_to:b,x_points:n=40,formula_series:series}=v;
+        if(v.series.length || typeof x!=='string' || !isValidFormulaIdentifier(x) || !Number.isInteger(n) || n<2 || n>100 ||
+           ![a,b].every(k=>formula(k)||(Number.isFinite(k)&&Math.abs(k)<=1e9)) || (typeof a==='number'&&typeof b==='number'&&a>=b) ||
+           !Array.isArray(series)||!series.length||series.length>3||series.some(f=>!object(f)||!only(f,'label value')||!formula(f.value)||(f.label!==undefined&&!short(f.label)))) return fail(path,'invalid_domain');
+        axes.push(x);
+      }
+    }
+    const data=tag==='trend' ? (v.formula_series??v.series) : tag==='timeline'?v.events:tag==='progress'?v.steps:['bars','share'].includes(tag)?v.items:undefined;
+    if(Array.isArray(data)) {
+      count+=data.length;
+      for(const d of data) {
+        if(!object(d)) return fail(path);
+        const values=tag==='trend' && !v.formula_series?d.points:[d];
+        if(!Array.isArray(values)) return fail(path);
+        if(values===d.points) count+=values.length;
+        if(count>200) return fail(path,'limit_exceeded');
+        for(const x of values) if(!object(x)||(x.value_formula!==undefined && (!formula(x.value_formula)|| x.raw_value!==undefined || (x.value!==undefined && x.value!==0 && x.value!==null)))) return fail(path);
+      }
+    }
     const paged = tag === "form" && v.paged === true;
     const action = tag === "callout" && v.button !== undefined;
     const numeric = tag === "slider" || tag === "rating";
     const field = numeric || parent === "checklist" || parent === "paged";
     if ((extensions.includes(tag) || paged || action || v.controls !== undefined || (tag === "collapsible_panel" && v.subtitle !== undefined)) && depth > 4) return fail(path, "limit_exceeded");
     if (["tabs", "carousel", "collage", "flashcards"].includes(tag) && !root) return fail(path);
-    if (tag === "stats" && !root && parent !== "tab") return fail(path);
+    if (tag === "stats" && !root && !["tab","step","when"].includes(parent)) return fail(path);
     if (tag === "checklist" && !root && !(parent === "form" && depth === 2)) return fail(path);
     if ((numeric || action) && !root && !(depth === 2 && ["form", "paged", "collapsible_panel"].includes(parent))) return fail(path);
     if (plugin && (numeric || tag === "checklist") && parent !== "form") return fail(path);
@@ -109,7 +169,7 @@ export function checkExtensions(elements: unknown[], plugin = false) {
     if (tag === "form" && v.paged !== undefined && typeof v.paged !== "boolean") return fail(path + ".paged", "invalid_paging");
     if (paged) {
       const pages = v.elements;
-      if (!root || elements.at(-1) !== v || !elements.slice(0, -1).every(e => isDisplay(e as Obj)) || !Array.isArray(pages) || pages.length < 3 || pages.length > 21 || !short(v.name)) return fail(path, "invalid_paging");
+      if (!root || elements.at(-1) !== v || !elements.slice(0, -1).every(e => (e as Obj).tag==="calc" || isDisplay(e as Obj)) || !Array.isArray(pages) || pages.length < 3 || pages.length > 21 || !short(v.name)) return fail(path, "invalid_paging");
       const last = pages.at(-1);
       if (last?.form_action_type !== "submit" || embedded(last, path) || pages.slice(0, -1).some((q: any) => !FIELD_TAGS.has(q?.tag) || q.tag === "overflow" || q.input_type === "password" || q.name === v.name || q.behaviors !== undefined)) return fail(path, "invalid_paging");
     }
@@ -172,5 +232,8 @@ export function checkExtensions(elements: unknown[], plugin = false) {
       if (error) return error;
     }
   }
-  return list(elements, "body.elements", "", 1);
+  const problem=list(elements,"body.elements","",1);
+  if(problem) return problem;
+  if([...calcNames].some(n=>reserved.has(n))) return fail('body','invalid_calc');
+  if(axes.some(n=>!numericFields.has(n))) return fail('body','invalid_domain');
 }

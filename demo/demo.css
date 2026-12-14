@@ -59,10 +59,10 @@ button { font: inherit; color: inherit; }
 .d-logo { width: 22px; height: 22px; color: var(--d-text); flex: none; }
 .d-nav-links { display: flex; align-items: center; gap: 4px; }
 .d-nav-links a { padding: 8px 12px; border-radius: 999px; font-size: 14px; color: var(--d-text-2); text-decoration: none; }
-.d-nav-links a:hover { color: var(--d-text); background: var(--d-sunk); }
+@media (hover: hover) { .d-nav-links a:hover { color: var(--d-text); background: var(--d-sunk); } }
 .d-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border: 1px solid var(--d-line); border-radius: 999px; background: var(--d-surface); cursor: pointer; }
 .d-icon svg { width: 17px; height: 17px; }
-.d-icon:hover { border-color: var(--d-line-2); }
+@media (hover: hover) { .d-icon:hover { border-color: var(--d-line-2); } }
 
 /* hero */
 .d-hero { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 52px; align-items: center; padding: 40px 0 96px; }
@@ -76,15 +76,15 @@ button { font: inherit; color: inherit; }
 .d-install > span { color: var(--d-text-3); font-family: ui-monospace, Menlo, monospace; }
 .d-install code { font-size: 14px; }
 .d-copy { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--d-sunk); font-size: 12.5px; color: var(--d-text-2); cursor: pointer; }
-.d-copy:hover { color: var(--d-text); }
+@media (hover: hover) { .d-copy:hover { color: var(--d-text); } }
 .d-btn { display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 12px; background: var(--d-user); color: var(--d-user-fg); font-weight: 550; font-size: 15px; text-decoration: none; }
-.d-btn:hover { opacity: 0.88; }
+@media (hover: hover) { .d-btn:hover { opacity: 0.88; } }
 
 /* playground */
 .d-play { min-width: 0; text-align: left; }
 .d-tabs { display: flex; gap: 2px; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 14px; scrollbar-width: none; }
 .d-tab { position: relative; flex: none; overflow: hidden; height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 999px; background: transparent; font-size: 13.5px; color: var(--d-text-2); cursor: pointer; }
-.d-tab:hover { color: var(--d-text); }
+@media (hover: hover) { .d-tab:hover { color: var(--d-text); } }
 .d-tab.holding::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--d-amber); transform-origin: left; animation: d-hold var(--hold) linear forwards; }
 @keyframes d-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .d-tab[aria-selected="true"] { border-color: var(--d-line); background: var(--d-surface); color: var(--d-text); box-shadow: 0 1px 2px rgba(20, 19, 17, 0.05); }
@@ -99,7 +99,7 @@ button { font: inherit; color: inherit; }
 .d-chat-title strong { font-size: 14px; font-weight: 600; }
 .d-chat-title span { font-size: 12px; color: var(--d-text-3); }
 .d-ghost { height: 32px; padding: 0 12px; border: 1px solid var(--d-line); border-radius: 999px; background: transparent; font-size: 13px; color: var(--d-text-2); cursor: pointer; }
-.d-ghost:hover:not(:disabled) { color: var(--d-text); border-color: var(--d-line-2); }
+@media (hover: hover) { .d-ghost:hover:not(:disabled) { color: var(--d-text); border-color: var(--d-line-2); } }
 .d-ghost:disabled { opacity: 0.45; cursor: default; }
 
 .d-chat-body { flex: 1; overflow-y: auto; padding: 28px 0 24px; scrollbar-width: thin; }
@@ -118,7 +118,7 @@ button { font: inherit; color: inherit; }
 .d-side { position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; width: min(440px, 100%); min-height: 0; border-left: 1px solid var(--d-line); background: var(--d-surface); box-shadow: -24px 0 48px -28px rgba(20, 19, 17, 0.35); transform: translateX(102%); visibility: hidden; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.28s; }
 .d-side.open { transform: none; visibility: visible; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .d-close { margin-left: auto; align-self: center; width: 32px; height: 32px; border: 0; border-radius: 999px; background: none; font-size: 20px; line-height: 1; color: var(--d-text-3); cursor: pointer; }
-.d-close:hover { background: var(--d-sunk); color: var(--d-text); }
+@media (hover: hover) { .d-close:hover { background: var(--d-sunk); color: var(--d-text); } }
 .d-code-btn span { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
 .d-code-btn[aria-expanded="true"] { background: var(--d-user); border-color: var(--d-user); color: var(--d-user-fg); }
 .d-side-tabs { display: flex; align-items: flex-end; gap: 4px; height: 64px; padding: 0 12px; border-bottom: 1px solid var(--d-line); flex: none; }
@@ -183,7 +183,7 @@ button { font: inherit; color: inherit; }
 .d-start h2 { margin: 0 0 14px; font-size: 32px; letter-spacing: -0.03em; font-weight: 650; }
 .d-start p { margin: 0 0 18px; font-size: 15.5px; line-height: 1.65; color: var(--d-text-2); }
 .d-link { font-size: 15px; font-weight: 550; text-decoration: none; border-bottom: 1px solid var(--d-line-2); }
-.d-link:hover { border-color: var(--d-text); }
+@media (hover: hover) { .d-link:hover { border-color: var(--d-text); } }
 .d-code { border-radius: 16px; background: var(--d-code-bg); color: var(--d-code-fg); overflow: hidden; box-shadow: var(--d-frame-shadow); }
 .d-code-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 10px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 12.5px; color: #8f8b84; }
 .d-code .d-copy { background: rgba(255, 255, 255, 0.08); color: #c9c5bc; }
@@ -205,7 +205,7 @@ button { font: inherit; color: inherit; }
 
 .d-foot { display: flex; justify-content: space-between; padding: 28px 0 40px; border-top: 1px solid var(--d-line); font-size: 13px; color: var(--d-text-3); }
 .d-foot a { text-decoration: none; }
-.d-foot a:hover { color: var(--d-text); }
+@media (hover: hover) { .d-foot a:hover { color: var(--d-text); } }
 
 @media (max-width: 980px) {
   .d-hero { grid-template-columns: 1fr; gap: 36px; text-align: center; }
@@ -243,6 +243,9 @@ button { font: inherit; color: inherit; }
 }
 .d-play .d-tabs { justify-content: safe center; overscroll-behavior-x: contain; }
 .d-play .d-tab { min-height: 40px; }
+@media (min-width: 981px) {
+  .d-play .d-tabs { flex-wrap: wrap; justify-content: flex-start; row-gap: 4px; }
+}
 .d-programmatic { width: min(100%, 600px); margin: 20px auto; }
 .d-programmatic .hc { width: 100%; }
 .d-tiles > .d-tile { min-width: 0; max-width: 100%; }

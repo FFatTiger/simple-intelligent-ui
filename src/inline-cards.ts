@@ -2587,7 +2587,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
         case "flashcards": if (el.title) lines.push(t(el.title)); lines.push(...el.cards.map(c => t(c.front))); break;
         case "range_bars":
           if (el.title) lines.push(t(el.title));
-          for (const row of el.items) lines.push(`${t(row.label)} ${row.min}–${row.max} ${t(el.unit)} ${t(row.note)}`.trim());
+          for (const row of el.items) lines.push(`${t(row.label)} ${row.min} – ${row.max} ${t(el.unit)} ${t(row.note)}`.trim());
           break;
         case "slider": case "rating": {
           const value = hasVal(el.name) ? valOf(el.name) : mode === "snapshot" ? undefined : el.default_value ?? (el.tag === "slider" ? el.min ?? 0 : "");

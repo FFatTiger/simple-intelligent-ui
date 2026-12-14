@@ -9,15 +9,23 @@ type Message = ReturnType<typeof createMessageLookup>;
 type Image = { src: string; alt: string };
 type Gallery = { images: Image[]; msg: Message; enabled: boolean };
 
-function CardImage({ image: { src, alt }, msg, large = false }: { image: Image; msg: Message; large?: boolean }) {
+function CardImage({ image: { src, alt }, msg, large = false, more = 0 }: { image: Image; msg: Message; large?: boolean; more?: number }) {
   const [status, set] = useState<"loading" | "ready" | "failed">("loading");
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (ref.current?.complete && ref.current.naturalWidth > 0) set("ready");
   }, []);
-  if (status === "failed" || !safeHttps(src)) return <span className="hc-img-error"><CardIcon name="image" size={20} />{msg("imageFailed")} {alt}</span>;
-  return <img ref={ref} className={`hc-media-img ${status}`} src={src} alt={alt} referrerPolicy="no-referrer"
-    loading={large ? "eager" : "lazy"} decoding="async" onLoad={() => set("ready")} onError={() => set("failed")} />;
+  const count = more > 0 && <span className="hc-img-more">+{more}</span>;
+  if (status === "failed" || !safeHttps(src)) {
+    const error = <span className="hc-img-error"><CardIcon name="image" size={20} />{msg("imageFailed")}{!more && ` ${alt}`}</span>;
+    // Keep the entire tile clickable, but reserve a separate row for the count.
+    return more ? <span className="hc-img-failure" title={alt}>{error}{count}</span> : error;
+  }
+  return <>
+    <img ref={ref} className={`hc-media-img ${status}`} src={src} alt={alt} referrerPolicy="no-referrer"
+      loading={large ? "eager" : "lazy"} decoding="async" onLoad={() => set("ready")} onError={() => set("failed")} />
+    {count}
+  </>;
 }
 
 function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabled"> & { initial: number; trigger: HTMLElement; close: () => void }) {
@@ -31,14 +39,23 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     siblings.forEach(e => e.setAttribute("inert", ""));
-    el.querySelector("button")?.focus();
+    el.querySelector("button")?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = overflow;
       siblings.forEach(e => e.removeAttribute("inert"));
       (trigger.isConnected ? trigger : fallback)?.focus({ preventScroll: true });
     };
   }, [trigger]);
-  const move = (delta: number) => select(i => Math.max(0, Math.min(images.length - 1, i + delta)));
+  const move = (delta: number) => {
+    const next = index + delta;
+    if (next < 0 || next >= images.length) return;
+    // Transfer focus before disabling an endpoint arrow, or Escape and Tab
+    // will be sent to the document instead of the dialog.
+    if (next === 0 || next === images.length - 1) {
+      root.current?.querySelector<HTMLButtonElement>(".hc-close-preview")?.focus({ preventScroll: true });
+    }
+    select(next);
+  };
   const image = images[index];
   if (!image || typeof document === "undefined") return null;
   return createPortal(<div ref={root} className="hc-lightbox" role="dialog" aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
@@ -75,8 +92,8 @@ function Preview({ images, msg, enabled, index, className, more = 0, children }:
     <button type="button" className={`hc-preview ${className}`} disabled={!enabled || !safeHttps(images[start]?.src)}
       aria-label={more ? msg("moreImages", { count: more }) : `${msg("viewImage")} · ${image.alt}`} aria-haspopup="dialog"
       onClick={e => { e.stopPropagation(); if (safeHttps(images[start]?.src)) open(e.currentTarget); }}>
-      <CardImage image={image} key={image.src} msg={msg} />
-      {children}{more > 0 && <span className="hc-img-more">+{more}</span>}
+      <CardImage image={image} key={image.src} msg={msg} more={more} />
+      {children}
     </button>
     {trigger && <Lightbox images={images} initial={start} msg={msg} trigger={trigger} close={() => open(null)} />}
   </>;

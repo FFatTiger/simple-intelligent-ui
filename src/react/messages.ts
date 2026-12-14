@@ -25,6 +25,7 @@ export interface CardMessages {
   learning?: string;
   restart?: string;
   summary?: string;
+  reviewAgain?: string;
   empty: string;
   on: string;
   off: string;
@@ -90,6 +91,7 @@ export const DEFAULT_CARD_MESSAGES: Required<CardMessages> = {
   learning: "Review",
   restart: "Start again",
   summary: "Round summary",
+  reviewAgain: "Review again",
   empty: "(not filled)",
   on: "On",
   off: "Off",
@@ -155,6 +157,7 @@ export const ZH_CARD_MESSAGES: Required<CardMessages> = {
   learning: "不熟",
   restart: "再来一轮",
   summary: "本轮小结",
+  reviewAgain: "需要再看",
   empty: "（没填）",
   on: "开",
   off: "关",

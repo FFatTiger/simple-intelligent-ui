@@ -1,4 +1,5 @@
 import { Carousel, ImageGroup } from "./Media.js";
+import { rangeLabelIndices } from "./range-axis.js";
 import { useChartTooltip } from "./ChartTooltip.js";
 import { safeHttps } from "../semantic.js";
 import { createPortal } from "react-dom";
@@ -1172,11 +1173,16 @@ function CardCalloutView({ element, children }: { element: any; children?: React
   const tone = ["success", "warning", "danger"].includes(element.tone) ? element.tone : "info";
   const icon: CardIconName = tone === "info" ? "info" : tone === "success" ? "check" : "alert";
   const title = element.title ? cardText(element.title) : "";
+  const content = cardText(element.content);
+  const body = <CardMd className="hc-callout-text" text={content} inline={!content.includes("\n")} />;
+  const badge = element.badge && <CardBadgeView badge={element.badge} />;
   return <div className={`hc-callout hc-callout-${tone}`}>
     <span className="hc-callout-ic"><Icon name={icon} size={16} /></span>
     <div className="hc-callout-body">
-      {(title || element.badge) && <div className="hc-between"><div className="hc-callout-title">{title}</div>{element.badge && <CardBadgeView badge={element.badge} />}</div>}
-      <CardMd className="hc-callout-text" text={cardText(element.content)} inline={!cardText(element.content).includes("\n")} />
+      {title ? <>
+        <div className="hc-callout-line"><div className="hc-callout-title">{title}</div>{badge}</div>
+        {content && body}
+      </> : <div className="hc-callout-line">{body}{badge}</div>}
       {children}
     </div>
   </div>;
@@ -2156,6 +2162,9 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
   const [hint, show] = useState(false);
   const face = useRef<HTMLButtonElement>(null);
   const index = marks.length, total = element.cards.length, current = element.cards[index];
+  const review = element.cards.filter((_, i) => marks[i] === false);
+  const hintId = useId();
+  const reviewId = useId();
   const reset = () => { setMarks([]); flip(false); show(false); };
   const mark = (known: boolean) => {
     if (!back) return;
@@ -2169,11 +2178,21 @@ function Study({ element, enabled }: { element: CardFlashcards; enabled: boolean
       <button ref={face} type="button" disabled={!enabled} className="hc-face" onClick={() => flip(!back)}>
         <span aria-live="polite">{cardText(back ? current.back : current.front)}</span><small>{msg("flip")}</small>
       </button>
-      {!back && current.hint && <button type="button" className="hc-local" disabled={!enabled} aria-expanded={hint} onClick={() => show(!hint)}>{hint ? cardText(current.hint) : msg("showHint")}</button>}
+      {!back && current.hint && hint && <div className="hc-study-hint" id={hintId}>{cardText(current.hint)}</div>}
       {back && <div className="hc-actions">{[false, true].map(k => <button type="button" key={String(k)} disabled={!enabled} className="hob-btn" onClick={() => mark(k)}>{msg(k ? "known" : "learning")}</button>)}</div>}
-    </> : <div role="status"><strong>{msg("summary")}</strong><p>{msg("known")} {marks.filter(Boolean).length} · {msg("learning")} {marks.filter(m => !m).length}</p>
-      {element.cards.map((card, i) => !marks[i] && <div key={i}>{cardText(card.front)}</div>)}</div>}
-    <button type="button" disabled={!enabled} className="hc-local" onClick={reset}>{msg("restart")}</button>
+    </> : <div className="hc-study-summary" role="status">
+      <strong>{msg("summary")}</strong>
+      <p>{msg("known")} {total - review.length} · {msg("learning")} {review.length}</p>
+      {review.length > 0 && <>
+        <strong id={reviewId}>{msg("reviewAgain")}</strong>
+        <ul aria-labelledby={reviewId}>{review.map((card, i) => <li key={i}>{cardText(card.front)}</li>)}</ul>
+      </>}
+    </div>}
+    <div className="hc-between hc-study-controls">
+      {!back && current?.hint && <button type="button" className="hc-local" disabled={!enabled} aria-expanded={hint}
+        aria-controls={hint ? hintId : undefined} onClick={() => show(!hint)}>{msg("showHint")}</button>}
+      <button type="button" disabled={!enabled} className="hc-local" onClick={reset}>{msg("restart")}</button>
+    </div>
   </section>;
 }
 
@@ -2188,11 +2207,13 @@ function PanelGroup({ panels, ...props }: ElementProps & { panels: CardCollapsib
   }, [failed, props.errors]);
   return <div className="hc-accordion">
     {panels.length > 1 && panels[0].controls && <button type="button" disabled={!props.canNavigate} className="hc-local" onClick={() => setOpen(panels.map(() => !all))}>{msg(all ? "collapseAll" : "expandAll")}</button>}
-    {panels.map((p, i) => <CardDisclosure key={p.element_id ?? i} className="hc-collapse" open={open[i]} disabled={!props.canNavigate}
-      label={<>{cardText(p.header.title)}{p.subtitle && <small>{cardText(p.subtitle)}</small>}</>} keepMounted
-      onToggle={() => setOpen(open.map((v, j) => j === i ? !v : v))}>
-      <div className="hc-collapse-body"><CardElementList elements={p.elements} {...props} /></div>
-    </CardDisclosure>)}
+    <div className="hc-accordion-items">
+      {panels.map((p, i) => <CardDisclosure key={p.element_id ?? i} className="hc-collapse" open={open[i]} disabled={!props.canNavigate}
+        label={<>{cardText(p.header.title)}{p.subtitle && <small>{cardText(p.subtitle)}</small>}</>} keepMounted
+        onToggle={() => setOpen(open.map((v, j) => j === i ? !v : v))}>
+        <div className="hc-collapse-body"><CardElementList elements={p.elements} {...props} /></div>
+      </CardDisclosure>)}
+    </div>
   </div>;
 }
 
@@ -2248,13 +2269,13 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
     </>;
   } else {
     const focus = (n: number) => group.current?.querySelectorAll("button")[n - 1]?.focus();
-    control = <div className="hc-between">
-      <div {...(!isDone ? { ...aria, role: "radiogroup" } : {})} ref={group} className="hc-stars" onMouseLeave={() => setHover(0)}>
+    control = <div className="hc-between hc-rating">
+      <div {...(!isDone ? { ...aria, role: "radiogroup" } : {})} ref={group} className="hc-stars" onPointerLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map(n => {
           const star = <span aria-hidden="true" className={n <= (hover || value || 0) ? "filled" : ""}><Icon name="star" size={24} /></span>;
           return isDone ? <Fragment key={n}>{star}</Fragment> : <button type="button" key={n} role="radio" aria-checked={value === n}
             aria-label={msg("stars", { count: n })} disabled={disabled} tabIndex={(value ?? 1) === n ? 0 : -1}
-            onMouseEnter={() => !disabled && setHover(n)} onClick={() => change(n)} onKeyDown={ev => {
+            onPointerEnter={ev => { if (!disabled && ev.pointerType === "mouse") setHover(n); }} onClick={() => change(n)} onKeyDown={ev => {
               const next = { Home: 1, End: 5, ArrowRight: n % 5 + 1, ArrowDown: n % 5 + 1, ArrowLeft: (n + 3) % 5 + 1, ArrowUp: (n + 3) % 5 + 1 }[ev.key];
               if (next) { ev.preventDefault(); setHover(0); change(next); focus(next); }
             }}>{star}</button>;
@@ -2343,8 +2364,9 @@ function RangeView({ element }: { element: import("../types.js").CardRangeBars }
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].find(n => n * power >= rough)! * power;
   const length = Math.round(span / step) + 1;
-  const indices = trendLabelIndices(length, width && width < 240 ? 2 : width && width < 360 ? 3 : length);
-  const value = (i: number) => `${items[i].min}–${items[i].max} ${cardText(element.unit)}`.trim();
+  const ticks = Array.from({ length }, (_, i) => Number((domain.min + i * step).toPrecision(12)));
+  const indices = rangeLabelIndices(ticks, width);
+  const value = (i: number) => `${items[i].min} – ${items[i].max} ${cardText(element.unit)}`.trim();
   const probe = useChartTooltip(items.length, i => <><TipDot index={0} />{cardText(items[i].label)} · {value(i)}</>);
   return <div className="hc-bars hc-range" ref={ref}>
     {probe.tip}{element.title && <div className="hc-bars-title">{cardText(element.title)}</div>}
@@ -2356,6 +2378,7 @@ function RangeView({ element }: { element: import("../types.js").CardRangeBars }
         <span className={`hc-bars-fill${row.min === row.max ? " hc-range-point" : ""}`} style={{ left: position(row.min), width: `${100 * (row.max - row.min) / span}%` }} />
       </div>
     </div>)}</div>
-    <div className="hc-range-axis">{indices.map(i => <span key={i} style={{ left: `${i * 100 / (length - 1)}%` }}>{Number((domain.min + i * step).toPrecision(12))}</span>)}</div>
+    <div className="hc-range-axis">{indices.map(i => <span key={i}
+      style={i === length - 1 ? { right: 0 } : { left: `${i * 100 / (length - 1)}%` }}>{ticks[i]}</span>)}</div>
   </div>;
 }

@@ -24,7 +24,7 @@ it("uses nice range ticks and retains the raw endpoints", () => {
   const html = renderToStaticMarkup(<InlineCardMessage text={'<card><bars mode="range" unit="ms"><part label="A" min="3" max="9"/><part label="B" min="4" max="4"/></bars></card>'} />);
   expect(html).toContain('left:12.5%;width:75%');
   expect(html).toContain('hc-range-point');
-  expect(html).toContain('3–9 ms');
+  expect(html).toContain('3 – 9 ms');
   expect(html).toContain('data-siu-plot');
 });
 it("marks one action callout and removes future hints", () => {

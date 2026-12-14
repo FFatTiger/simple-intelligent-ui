@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { parseReply } from "../src/index.js";
 import { playbackOffsets, SCENE_GROUPS, type DemoExample } from "./examples.js";
 import { Reply, useCardRecords, type EventEntry } from "./reply.js";
-import { FX_LIST, StreamFxLayer, type StreamFx } from "./StreamFx.js";
+import { StreamFxLayer } from "./StreamFx.js";
 import { T, param, type Lang, type Strings } from "./strings.js";
 
 const queue = ["live-calc", "stats", "computed-trend", "walkthrough", "logs", "study", "compare", "care"];
 const extras = SCENE_GROUPS.flatMap(group => group.scenes.map(([id]) => id)).filter(id => !queue.includes(id));
-const initialFx: StreamFx = FX_LIST.find(id => id === param("fx")) ?? "cyber-orbit";
 const holdMs = 3000;
 const streamShare = 0.62;
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -135,7 +134,6 @@ function useStream(initialText: string, lang: Lang, animate: boolean) {
 export function Playground({ lang }: { lang: Lang }) {
   const s = T[lang];
   const [scene, setScene] = useState({ id: initial ?? queue[0], serial: 0 });
-  const [fx, setFx] = useState<StreamFx>(initialFx);
   const [reduced, setReduced] = useState(() => motion.matches);
   const [panel, setPanel] = useState<Panel>(() => param("source") === "1" ? "source" : null);
   const [auto, setAuto] = useState(() => streamOnLoad && !initial && !panel);
@@ -145,7 +143,6 @@ export function Playground({ lang }: { lang: Lang }) {
   const index = queue.indexOf(example.id);
 
   const stage = useRef<HTMLDivElement>(null);
-  const replyRef = useRef<HTMLDivElement>(null);
   const sourceButton = useRef<HTMLButtonElement>(null);
   const queueButton = useRef<HTMLButtonElement>(null);
   const dotButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -239,11 +236,6 @@ export function Playground({ lang }: { lang: Lang }) {
     dotButtons.current[target]?.focus({ preventScroll: true });
   }
 
-  function selectFx(nextFx: StreamFx) {
-    setFx(nextFx);
-    reset(source, true, lang);
-  }
-
   function renderFill(fillKey: string) {
     if (streaming) {
       return (
@@ -267,20 +259,14 @@ export function Playground({ lang }: { lang: Lang }) {
   }
 
   return (
-    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto} data-streaming={streaming} data-fx={fx}>
+    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto} data-streaming={streaming}>
       <div className="d-stage-wrap" ref={stage}>
         <div key={`${lang}-${scene.serial}`} className="d-conversation">
           <p className="d-user">{example.prompt}</p>
-          <div ref={replyRef} className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
+          <div className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
             onFocusCapture={pause} onInputCapture={pause} onKeyDownCapture={pause}>
             <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
-            <StreamFxLayer
-              replyRef={replyRef}
-              streaming={streaming}
-              fx={fx}
-              sceneKey={`${lang}-${scene.serial}-${cards.generation}`}
-              reducedMotion={reduced}
-            />
+            {!reduced && <StreamFxLayer key={cards.generation} />}
           </div>
         </div>
       </div>
@@ -368,22 +354,6 @@ export function Playground({ lang }: { lang: Lang }) {
           onClick={() => setPanel(panel === "queue" ? null : "queue")}>
           {s.queue}<i className="d-arrow" />
         </button>
-      </div>
-
-      <div className="d-fx-bar" role="group" aria-label={s.fxLabel}>
-        <span className="d-fx-label">{s.fxLabel}</span>
-        {FX_LIST.map((id, i) => (
-          <button
-            key={id}
-            type="button"
-            className="d-fx-chip"
-            aria-pressed={fx === id}
-            onClick={() => selectFx(id)}
-          >
-            <i className={`d-fx-swatch d-fx-swatch-${id}`} aria-hidden="true" />
-            {s.fxNames[i]}
-          </button>
-        ))}
       </div>
 
       <div className="d-fold" id="queue" inert={panel !== "queue"}><div>

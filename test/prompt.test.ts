@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CARD_ICONS, parseReply } from "../src/index.ts";
+import { CARD_ICONS, parseReply, classifyCard, cardSegmentCanActivate, validateCard } from "../src/index.ts";
 import {
   CARD_CHEATSHEET_EN,
   CARD_CHEATSHEET_ZH,
@@ -10,14 +9,11 @@ import {
   getCardGuide,
 } from "../src/prompt/index.ts";
 
-function parserTags(source: string): string[] {
-  return [...new Set([...source.matchAll(/case "([a-z]+)":/g)].map((m) => m[1]!))].sort();
-}
-
-function guideTags(text: string): string[] {
-  const skip = new Set(["card", "summary", "col", "option"]);
-  return [...new Set([...text.matchAll(/<([a-z]+)[\s>]/g)].map((m) => m[1]!).filter((tag) => !skip.has(tag)))].sort();
-}
+const tags = new Set("card stat badge item progress share bars trend timeline callout columns details form button input choice date time datetime toggle tabs checklist slider rating carousel collage stats flashcards".split(" "));
+const parents: Record<string, string[]> = {
+  part: ["share", "bars"], series: ["trend"], point: ["trend", "series"], event: ["timeline"], col: ["columns"],
+  summary: ["details"], option: ["choice"], tab: ["tabs"], slide: ["carousel"], flash: ["flashcards"],
+};
 
 describe("simple-intelligent-ui/prompt", () => {
   it("returns zh and en cheatsheets and guides via helpers", () => {
@@ -36,17 +32,32 @@ describe("simple-intelligent-ui/prompt", () => {
   });
 
   it("documents only component tags and icon names recognized by the parser", () => {
-    const parserSource = readFileSync(new URL("../src/inline-cards.ts", import.meta.url), "utf8");
-    const known = parserTags(parserSource);
-    for (const [label, guide] of [["zh", CARD_GUIDE_ZH], ["en", CARD_GUIDE_EN]] as const) {
-      for (const tag of guideTags(guide)) {
-        expect(known, `${label} guide mentions <${tag}> not in parser`).toContain(tag);
-      }
-      for (const match of guide.matchAll(/icon="([a-z]+)"/g)) {
-        expect(CARD_ICONS, `${label} guide mentions icon="${match[1]}"`).toContain(match[1]);
-      }
+    expect(Buffer.byteLength(CARD_CHEATSHEET_ZH)).toBeLessThanOrEqual(3151);
+    expect(Buffer.byteLength(CARD_CHEATSHEET_EN)).toBeLessThanOrEqual(2950);
+    for (const guide of [CARD_GUIDE_EN, CARD_GUIDE_ZH]) {
+      for (const [, tag] of guide.matchAll(/<([a-z]+)[\s>]/g)) expect(tags.has(tag) || Object.hasOwn(parents, tag), tag).toBe(true);
+      for (const [, icon] of guide.matchAll(/icon="([a-z]+)"/g)) expect(CARD_ICONS).toContain(icon);
     }
-    const sample = parseReply('<card title="Smoke"><stat label="A" value="1" /></card>');
-    expect(sample.issues).toEqual([]);
+    expect(parseReply("<card><madeup/></card>").issues[0].code).toBe("unknown_tag");
   });
+  for (const [locale, guide] of [["zh", CARD_GUIDE_ZH], ["en", CARD_GUIDE_EN]]) {
+    const snippets = Array.from(guide.matchAll(/```(?:xml|markdown)\n([\s\S]+?)```/g), m => m[1].replace(/<!--[\s\S]*?-->/g, "").trim());
+    it.each(snippets)(`${locale} example %# parses as documented`, source => {
+      const stack: string[] = [];
+      for (const [, slash, tag, attrs] of source.matchAll(/<(\/?)([a-z]+)([^>]*)>/g)) {
+        if (slash) { expect(stack.pop()).toBe(tag); continue; }
+        if (parents[tag]) expect(parents[tag]).toContain(stack.at(-1));
+        if (!attrs.endsWith("/")) stack.push(tag);
+      }
+      const parsed = parseReply(source.includes("<card") ? source : `<card>\n${source}\n</card>`);
+      expect(parsed.issues, source).toEqual([]);
+      const cards = parsed.segments.filter(s => s.type === "card");
+      expect(cards.length).toBeGreaterThan(0);
+      for (const segment of cards) {
+        expect(cardSegmentCanActivate(segment)).toBe(true);
+        expect(validateCard(segment.card)).toMatchObject({ ok: true });
+        expect(["display", "live", "question", "quick_choice"]).toContain(classifyCard(segment.card));
+      }
+    });
+  }
 });

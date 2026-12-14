@@ -1,5 +1,5 @@
 /**
- * 卡片完整手册（中文原稿）：与 hob-cards 技能正文逐字一致。
+ * 卡片完整手册（中文原稿）：可供宿主集成。
  */
 export const CARD_GUIDE_ZH = `# 写卡片
 
@@ -89,7 +89,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 | \`value\` | 否 | 右侧数字或短值 |
 | 子 \`<button>\` | 否 | 右侧一个按钮 |
 
-**右侧只能放一样：\`badge\`、\`value\`、子 \`<button>\` 三选一。** 两样都写时只显示第一样。
+**右侧只能放一样：\`badge\`、\`value\`、子 \`<button>\`、\`rating\` 四选一。** 两样都写时只显示第一样。
 
 可用 \`icon\`（对应 \`web/src/icons.tsx\`）：速查里的 8 个最常用：\`check\`、\`alert\`、\`clock\`、\`user\`、\`doc\`、\`file\`、\`star\`、\`info\`；其余：\`folder\`、\`table\`、\`code\`、\`globe\`、\`mail\`、\`cal\`、\`bell\`、\`lock\`、\`key\`、\`server\`、\`chart\`、\`tasks\`、\`image\`、\`dl\`、\`retry\`、\`book\`、\`term\`、\`bulb\`、\`layers\`、\`archive\`、\`storage\`、\`backup\`。不在表里的名字会被忽略。
 
@@ -243,7 +243,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 </callout>
 \`\`\`
 
-\`tone\`：\`info\`（默认）、\`warning\`（提醒）、\`danger\`（风险）；\`title\` 可选。正文里可以写 Markdown。
+\`tone\`：\`info\`（默认）、\`success\`（成功）、\`warning\`（提醒）、\`danger\`（风险）；\`title\` 可选。正文里可以写 Markdown。
 
 ### 表格、分割线、图片
 
@@ -361,6 +361,102 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 一张卡片最多一个 \`primary\`；按钮文字写成明确的动作（「锁定这家」「确认报名」），不写「确定」「好的」。
 
+## 切换、查看和回答
+
+把新增容器放在卡片根级。新结构最深 4 层，整卡最多 200 个节点、100 KiB。tab、slide、flash、区间 part 和内嵌按钮也计数。字段与动作不完整时卡片会转为只读。布尔属性可裸写，用 true/1 开启，false/0 关闭。
+
+### 只读视图和自测
+
+\`\`\`xml
+<card title="进度记录">
+<tabs label="范围">
+  <tab label="全部"><item title="已完成" value="6"/><item title="待办" value="2"/></tab>
+  <tab label="待办"><item title="核对原文"/><item title="确认时间"/></tab>
+</tabs>
+</card>
+<card title="复习">
+<flashcards title="词义">
+  <flash front="current" back="当前的" hint="与时间有关"/>
+  <flash front="previous" back="先前的"/>
+</flashcards>
+</card>
+\`\`\`
+
+- tabs 写 2–6 个 label 各异的 tab，各写 1–24 个静态块。直接写出各面板的 Markdown、表格、指标、图表或无动作的条目和提示框。字段、按钮放在面板外，面板内不放折叠、布局或其他切换容器。
+- flashcards 放 2–30 个 flash。front 和 back 各限 500 字。hint 可选，最多 160 字。切换、翻面、标记和重来都在本地，不交回答案。
+
+### 勾选、数值和分页
+
+\`\`\`xml
+<card title="准备工作">
+<checklist title="已完成">
+  <toggle name="read" label="读原文" checked/>
+  <toggle name="verify" label="核对数字" hint="对照原表"/>
+</checklist>
+<toggle name="notify" label="提醒我"/>
+</card>
+<card title="调整" paged>
+<choice name="kind" label="类别" options="A|B" allow-custom required/>
+<slider name="amount" label="用量" min="0" max="10" step="0.5" unit="g" default="2"/>
+<rating name="result" label="评分" required/>
+<button primary submit action="save" hint="提交后生成建议">保存偏好</button>
+</card>
+\`\`\`
+
+| 写法 | 取值和行为 |
+|---|---|
+| checklist | 2–30 个直接 toggle，需 name 和 label。恢复初始勾选只恢复本组的 checked，reset="false" 隐藏恢复按钮。普通开关不联动，单项退为开关。也可放进普通表单。 |
+| slider | 默认 min=0、max=100、step=1。max 和 default 要落在以 min 为起点的 1–10000 格刻度上。缺省取 min。unit 仅供显示。十进制绝对值最多 10⁹，最多 6 位小数，错位不会取整。 |
+| rating | 1–5 整星。default 可省略，未评或清除后为空串，required 时提交前要评分。两种数值输入都交回数字，可直接放在卡片、普通表单或折叠项内。 |
+| card paged | 2–20 道直接题，末尾一个显式 submit 回话按钮。支持上面的字段和 input、date、time、datetime、toggle。每题有题干。翻页保值，末页一次提交。普通长表单保持原布局。 |
+
+分页也可用末尾唯一的 \`<form name="survey" paged>\`，前面可写只读说明。两种分页写法选一种。新字段 name 为 1–64 字，全卡唯一，避开表单名、首尾空白、控制字符、__proto__、prototype、constructor 和 __custom 后缀。toggle、button、slider、rating 可加简短 hint。用户按回话按钮会交回整卡并定格，链接只导航。
+
+### 比较、状态和范围
+
+\`\`\`xml
+<card title="检查">
+<stats layout="grid">
+  <stat label="通过" value="12" icon="check" badge="完成" badge-tone="success"/>
+  <stat label="耗时" value="3" unit="s" icon="clock"/>
+</stats>
+<item title="变化" value="−4%" value-sub="少 1 秒" value-tone="good"/>
+<item title="体验" rating="4.8"/>
+<bars mode="range" unit="ms">
+  <part label="上午" min="3" max="9" sub="120 次"/>
+  <part label="下午" min="4" max="7"/>
+</bars>
+<details controls subtitle="3 条"><summary>日志</summary>全部完成。</details>
+<details><summary>下一步</summary>复核。</details>
+<callout tone="success" title="完成" badge="通过" badge-tone="success">已恢复。
+<button action="inspect">查看详情</button>
+</callout>
+</card>
+\`\`\`
+
+- stats 只包 2–6 个 stat，layout 仅 grid，可省。也可放在 tab。裸 stat 仍横排。icon 用上面的图标名。badge-tone 与标题徽标同义。value-sub 和 value-tone 依赖 value，颜色取 good、bad 或 neutral。条目右侧冲突按 badge、value、button、rating 顺序保留一项。
+- callout 可在正文末尾放一个直接按钮。连续 details 自动成组，首项 controls 提供全部展开和收起，open 默认关闭。
+- 区间 bars 用 2–30 个 part。端点精度同 slider，min ≤ max。等值画点，错误区间退文字，省去 sort 和 value。图表自动显示探测值。
+
+### 图片
+
+\`\`\`xml
+<card title="款式">
+<carousel title="比较">
+  <slide title="轻便" cover="https://example.org/a.jpg" alt="正面" source="图册" subtitle="小号" value="¥80" rating="4.5" badge="新" points="轻|薄">
+    <button action="pick">选这款</button>
+  </slide>
+  <slide title="经典" cover="https://example.org/b.jpg"><button url="https://example.org/b">看详情</button></slide>
+</carousel>
+<collage>
+![正面](https://example.org/front.jpg)
+![背面](https://example.org/back.jpg)
+</collage>
+</card>
+\`\`\`
+
+carousel 放 2–10 个 slide。title 和 cover 必填，alt 默认标题。source 最多 32 字。points 用竖线分 1–3 条，每条最多 80 字。末尾可放一个按钮。slide 和 item 的静态 rating 是 0–5，最多一位小数。collage 放 2–12 行单独的图片。连续图片自动拼贴，用独立的 --- 隔开可逐张展示。灯箱和滑动只在本地。图片和内嵌链接用完整 HTTPS 地址，省去账户信息。无效链接不可点，链接不要混写 action 或 submit。
+
 ## 什么时候写卡片
 
 - 先看信息形状：有能单独认出、看状态或接着操作的东西，或几样东西要按同样几个方面比，才做成卡片；一句话能说清的，就是一句话。
@@ -448,7 +544,7 @@ A list of peer objects: orders, files, candidates, checklist items. Consecutive 
 | \`value\` | No | Trailing short value or metric |
 | Child \`<button>\` | No | Trailing action button |
 
-**Use only one trailing slot per item: \`badge\`, \`value\`, or a child \`<button>\`.**
+**Use only one trailing slot per item: \`badge\`, \`value\`, \`rating\`, or a child \`<button>\`.**
 
 Available \`icon\` names: common 8 — \`check\`, \`alert\`, \`clock\`, \`user\`, \`doc\`, \`file\`, \`star\`, \`info\`; full set also includes \`folder\`, \`table\`, \`code\`, \`globe\`, \`mail\`, \`cal\`, \`bell\`, \`lock\`, \`key\`, \`server\`, \`chart\`, \`tasks\`, \`image\`, \`dl\`, \`retry\`, \`book\`, \`term\`, \`bulb\`, \`layers\`, \`archive\`, \`storage\`, \`backup\`. Unknown names are ignored.
 
@@ -540,7 +636,7 @@ Deleting the archive permanently removes records older than 30 days.
 </callout>
 \`\`\`
 
-\`tone\`: \`info\` (default), \`warning\`, \`danger\`; \`title\` optional; body supports Markdown.
+\`tone\`: \`info\` (default), \`success\`, \`warning\`, \`danger\`. \`title\` optional; body supports Markdown.
 
 ### Tables, Dividers, Images
 
@@ -628,6 +724,104 @@ Consecutive buttons group into a footer action bar. Clicking a non-\`url\` butto
 | \`action\` | Action name returned in the callback payload |
 
 Use at most one \`primary\` button per card and write explicit action labels ("Confirm booking", not "OK").
+
+## Switching, viewing and answering
+
+Place new containers at the card root. New structures allow four levels within the card budget of 200 nodes and 100 KiB. Count tabs, slides, flash entries, range parts and embedded buttons too. Incomplete interactions can make a card read-only. A bare boolean or true/1 enables it. Use false/0 to turn it off.
+
+### Read-only views and practice
+
+\`\`\`xml
+<card title="Progress">
+<tabs label="Scope">
+  <tab label="All"><item title="Done" value="6"/><item title="Pending" value="2"/></tab>
+  <tab label="Pending"><item title="Check source"/><item title="Confirm time"/></tab>
+</tabs>
+</card>
+<card title="Practice">
+<flashcards title="Meaning">
+  <flash front="current" back="of the present" hint="Time"/>
+  <flash front="previous" back="earlier"/>
+</flashcards>
+</card>
+\`\`\`
+
+- tabs takes 2–6 distinctly labelled tab entries with 1–24 static blocks each. Write each view explicitly using Markdown, tables, metrics, charts, passive items or callouts. Keep fields and buttons outside tabs. Omit disclosures, layout containers and nested tabs.
+- flashcards takes 2–30 flash entries. Each front and back is at most 500 characters. Optional hints allow 160 characters. Switching, flipping, marking and restarting stay local.
+
+### Checks, values and pages
+
+\`\`\`xml
+<card title="Preparation">
+<checklist title="Done">
+  <toggle name="read" label="Read source" checked/>
+  <toggle name="verify" label="Check numbers" hint="See source table"/>
+</checklist>
+<toggle name="notify" label="Remind me"/>
+</card>
+<card title="Adjust" paged>
+<choice name="kind" label="Category" options="A|B" allow-custom required/>
+<slider name="amount" label="Amount" min="0" max="10" step="0.5" unit="g" default="2"/>
+<rating name="result" label="Rating" required/>
+<button primary submit action="save" hint="Get suggestions after submitting">Save preferences</button>
+</card>
+\`\`\`
+
+| Syntax | Values and behavior |
+|---|---|
+| checklist | 2–30 direct toggles with name and label. Restore returns this group to its original checked values. reset="false" hides it. A single entry falls back to an independent toggle. A normal form may contain a checklist. |
+| slider | Defaults to min=0, max=100, step=1. Use 1–10000 equal steps. Align max and default to ticks starting at min. The initial value defaults to min. Unit is display-only. Use decimals up to 10⁹ in magnitude with up to six decimal places. Off-grid values are rejected. |
+| rating | 1–5 whole stars with optional default. Empty or cleared ratings use the empty string. Required ratings need a score before submission. Both numeric fields send numbers and may also appear in normal forms or disclosures. |
+| card paged | 2–20 direct labelled questions followed by one explicit submit reply button. Use the fields above or input, date, time, datetime and toggle. Paging retains values and submits once at the end. Ordinary forms keep their layout. |
+
+Alternatively put one \`<form name="survey" paged>\` last after optional read-only material. Choose one paging syntax. Use unique names of 1–64 characters. Avoid the form name, surrounding whitespace, controls, __proto__, prototype, constructor and the __custom suffix. Add short hints to buttons, toggles, sliders and ratings. Reply buttons send the entire snapshot and freeze the card. Links only navigate.
+
+### Comparison, status and intervals
+
+\`\`\`xml
+<card title="Checks">
+<stats layout="grid">
+  <stat label="Passed" value="12" icon="check" badge="Done" badge-tone="success"/>
+  <stat label="Duration" value="3" unit="s" icon="clock"/>
+</stats>
+<item title="Change" value="−4%" value-sub="1 s less" value-tone="good"/>
+<item title="Experience" rating="4.8"/>
+<bars mode="range" unit="ms">
+  <part label="AM" min="3" max="9" sub="120 samples"/>
+  <part label="PM" min="4" max="7"/>
+</bars>
+<details controls subtitle="3 entries"><summary>Log</summary>All done.</details>
+<details><summary>Next</summary>Review.</details>
+<callout tone="success" title="Done" badge="Passed" badge-tone="success">Restored.
+<button action="inspect">Inspect</button>
+</callout>
+</card>
+\`\`\`
+
+- stats groups 2–6 stat entries. Optional layout is grid. A tab can contain stats. Bare metrics stay horizontal. Use listed icons and header badge tones. value-sub and value-tone require value. Choose good, bad or neutral. Conflicting right slots resolve in order of badge, value, button, rating.
+- A callout may end with one direct button. Adjacent details group together. Add controls to the first for expand/collapse all. Each defaults to closed unless open.
+- Range bars take 2–30 parts with slider precision and min ≤ max. Equal endpoints draw a point. Invalid ranges fall back to text. Omit sort and value. Charts reveal exact values on inspection.
+
+### Images
+
+\`\`\`xml
+<card title="Designs">
+<carousel title="Compare">
+  <slide title="Compact" cover="https://example.org/a.jpg" alt="Front" source="Catalog" subtitle="Small" value="¥80" rating="4.5" badge="New" points="Light|Thin">
+    <button action="pick">Choose</button>
+  </slide>
+  <slide title="Classic" cover="https://example.org/b.jpg"><button url="https://example.org/b">More</button></slide>
+</carousel>
+<collage>
+![Front](https://example.org/front.jpg)
+![Back](https://example.org/back.jpg)
+</collage>
+</card>
+\`\`\`
+
+Use 2–10 slides in a carousel. Supply title and cover. Alt defaults to title. Source allows 32 characters. Separate 1–3 points of up to 80 characters each with pipes. End with up to one button. Static ratings on slides and items allow 0–5 with one decimal place. A collage takes 2–12 standalone image lines. Adjacent images group automatically. Separate with a standalone --- to keep them apart. Previews and swiping stay local. Images and embedded links need full HTTPS URLs without credentials. Invalid links are inert. Keep url separate from action and submit.
+
+Use ask_user if the task must wait for a decision before it can continue.
 
 ## When to Use Cards
 

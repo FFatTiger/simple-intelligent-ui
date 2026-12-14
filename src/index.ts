@@ -156,3 +156,5 @@ export {
 } from "./validate.js";
 export { cardElementChildren, isCardField, type CardField } from "./card-tree.js";
 export { checkNumericFieldValue, type NumericFieldError } from "./numeric-fields.js";
+
+export type { CardCalc, CardWhen, CardSteps, CardDisplay, CardStepItem, CardTrendFormulaSeries } from "./types.js";

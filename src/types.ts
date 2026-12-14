@@ -210,11 +210,13 @@ export interface CardOverflow extends CardElementBase {
 }
 
 export interface CardBadgeValue {
+  tone_formula?: string;
   text: CardText;
   tone?: CardBadgeTone;
 }
 
 export interface CardBadge extends CardElementBase {
+  tone_formula?: string;
   tag: "badge";
   text: CardText;
   tone?: CardBadgeTone;
@@ -227,6 +229,7 @@ export interface CardTextWithBadges {
 }
 
 export interface CardStat extends CardElementBase {
+  tone_formula?: string;
   icon?: string;
   badge?: CardBadgeValue;
   tag: "stat";
@@ -260,6 +263,8 @@ export interface CardProgressStep {
 }
 
 export interface CardProgress extends CardElementBase {
+  current_formula?: string;
+  total_formula?: string;
   tag: "progress";
   label?: CardText;
   steps?: CardProgressStep[];
@@ -278,6 +283,7 @@ export interface CardCallout extends CardElementBase {
 }
 
 export interface CardShareItem {
+  value_formula?: string;
   label: CardText;
   value: number;
   /** 模型写的原始数值文本（如 "90"、"60%"），原样显示 */
@@ -295,6 +301,7 @@ export interface CardShare extends CardElementBase {
 }
 
 export interface CardTrendPoint {
+  value_formula?: string;
   label: CardText;
   value: number | null;
   /** 模型写的原始数值文本（如 "21.5"、"22℃"），原样显示 */
@@ -307,6 +314,11 @@ export interface CardTrendSeries {
 }
 
 export interface CardTrend extends CardElementBase {
+  x_field?: string;
+  x_from?: number | string;
+  x_to?: number | string;
+  x_points?: number;
+  formula_series?: CardTrendFormulaSeries[];
   tag: "trend";
   title?: CardText;
   unit?: CardText;
@@ -315,6 +327,7 @@ export interface CardTrend extends CardElementBase {
 }
 
 export interface CardBarItem {
+  value_formula?: string;
   label: CardText;
   value: number;
   /** 模型写的原始数值文本（如 "128"、"-12"、"32%"），原样显示 */
@@ -372,6 +385,7 @@ export type CardElement =
   | CardTrend
   | CardBars
   | CardTimeline
+  | CardCalc | CardWhen | CardSteps
   | CardV02Element;
 
 export interface CardHeader {
@@ -592,3 +606,10 @@ export interface CardTabs extends CardElementBase {
 }
 export type CardV02Element = CardSlider | CardRating | CardChecklist | CardTabs
   | CardCarousel | CardCollage | CardStats | CardRangeBars | CardFlashcards
+
+export interface CardCalc extends CardElementBase { tag: "calc"; name: string; value: string }
+export type CardDisplay = Exclude<CardTabContent, CardImg> & { thumb?: never; behaviors?: never; button?: never };
+export interface CardWhen extends CardElementBase { tag: "when"; test: string; elements: CardDisplay[] }
+export interface CardStepItem { title: CardText; elements: CardDisplay[] }
+export interface CardSteps extends CardElementBase { tag: "steps"; initial_step?: number; steps: CardStepItem[] }
+export interface CardTrendFormulaSeries { label?: CardText; value: string }

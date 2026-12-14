@@ -15,10 +15,21 @@ export function cardElementChildren(element: CardElement): readonly CardElement[
     case "form": case "collapsible_panel": case "interactive_container": return element.elements;
     case "column_set": return element.columns.flatMap(column => column.elements);
     case "checklist": case "stats": return element.elements;
+    case "when": return element.elements;
+    case "steps": return element.steps.flatMap(step => step.elements);
     case "tabs": return element.tabs.flatMap(tab => tab.elements);
     case "collage": return element.images;
     case "carousel": return element.slides.flatMap(slide => slide.button ? [slide.button] : []);
     case "callout": case "item": return element.button ? [element.button] : [];
     default: return [];
   }
+}
+
+export function flattenCard(elements: readonly CardElement[]): CardElement[] {
+  const out: CardElement[] = [];
+  function visit(items: readonly CardElement[]) {
+    for (const item of items) { out.push(item); visit(cardElementChildren(item)); }
+  }
+  visit(elements);
+  return out;
 }

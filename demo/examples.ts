@@ -1,13 +1,16 @@
 export interface DemoExample {
   id: string;
   label: string;
+  /** What the user asked, shown as the user bubble above the reply. */
+  prompt: string;
   reply: string;
 }
 
 export const DEMO_EXAMPLES: DemoExample[] = [
   {
     id: "stats",
-    label: "Stats & Share",
+    label: "Weekly report",
+    prompt: "How did the roastery do this week?",
     reply: `Roasting volume climbed steadily this week, with Ethiopian single-origin leading the mix.
 
 <card title="Roastery Weekly Snapshot" subtitle="Batch log · Oct 12 – Oct 18" badge="On target" tone="success">
@@ -27,7 +30,8 @@ Want me to draft next week's green-bean restock order?`,
   },
   {
     id: "items",
-    label: "Items & Progress",
+    label: "Order status",
+    prompt: "Where is order #4821 at? Anything blocking it?",
     reply: `Three out of four fulfillment stages are complete; one international parcel still needs a customs note.
 
 <card title="Bookshop Order #4821" subtitle="24 titles · Autumn catalog pre-orders" badge="Packing" tone="info">
@@ -43,7 +47,8 @@ Want me to draft next week's green-bean restock order?`,
   },
   {
     id: "table",
-    label: "Table & Details",
+    label: "Comparison",
+    prompt: "Compare the lens kits I can rent this weekend.",
     reply: `Here is how the three weekend lens rental kits compare on price, weight, and pickup availability.
 
 <card title="Weekend Camera Gear Rental" subtitle="Fri 18:00 – Mon 10:00 · 3-day rate" badge="In stock" tone="info">
@@ -75,7 +80,8 @@ Covers portraits and interiors without lens swaps.
   },
   {
     id: "trend",
-    label: "Timeline & Trend",
+    label: "Incident log",
+    prompt: "What happened in the east greenhouse bay today?",
     reply: `The east bay warmed up after the vent motor jammed at 14:10, then returned to target once the manual override kicked in.
 
 <card title="Botanical Greenhouse — East Bay" subtitle="24-hour sensor telemetry & incident log" badge="Recovered" tone="success">
@@ -96,7 +102,8 @@ Covers portraits and interiors without lens swaps.
   },
   {
     id: "form",
-    label: "Form & Actions",
+    label: "Booking form",
+    prompt: "Sign me up for the pottery workshop this weekend.",
     reply: `Pick your preferred pottery session below, and feel free to tick items off the live prep checklist anytime.
 
 <card title="Weekend Wheel-Throwing Workshop" subtitle="Small studio · max 8 seats" badge="Registration" tone="info">
@@ -120,7 +127,8 @@ Here is a live checklist card (no buttons — edits save silently via \`onValues
   },
   {
     id: "malformed",
-    label: "Malformed Card",
+    label: "Broken card",
+    prompt: "Show me what happens when the model writes a broken card.",
     reply: `Even when a model hallucinates unknown attributes, forgets a closing tag, or writes an invalid URL, the parser degrades gracefully and surfaces structured \`issues\`.
 
 <card title="Broken Telemetry Draft" magic-glow="neon" badge="Partial" tone="warning">

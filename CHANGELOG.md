@@ -4,6 +4,17 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-14
+
+### Fixed
+
+- Cards no longer stretch to 548 px tall when the host lays messages out in a vertical flex column; `.hc` now uses `flex: 0 1 auto`, so the 548 px width still acts as the basis in horizontal rows.
+- Validation messages no longer mention the original host app.
+
+### Changed
+
+- The demo is now a landing page with a live chat playground, a model-output editor and a callback inspector.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

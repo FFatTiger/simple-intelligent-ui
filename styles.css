@@ -262,7 +262,7 @@
   --hc-surface: var(--_siu-bg);
   width: 548px;
   max-width: 100%;
-  flex: 0 1 548px;
+  flex: 0 1 auto; /* basis follows width in a row; stays content-height in a column */
   box-sizing: border-box;
   color: var(--_siu-text);
   background: var(--_siu-bg);

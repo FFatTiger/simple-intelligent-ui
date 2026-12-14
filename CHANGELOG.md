@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - **Safe formula engine (`src/formula.ts`, zero runtime deps, no `eval`/`new Function`)**:
-  - Pratt parser + AST interpreter supporting numbers (incl. `1e3`), single/double-quoted strings, Unicode identifiers, `+ - * / % ^` (right-associative; accepts `**` and full-width `× ÷ － （ ） ，`), comparisons (`== != < > <= >=`, `=`, `===`, `!==`), logical operators (`&& || !`, `and/or/not`), ternary `?:`, parentheses, and 14 built-in functions (`min`, `max`, `round`, `floor`, `ceil`, `abs`, `sqrt`, `pow`, `exp`, `ln`, `log10`, `sum`, `avg`, `if`).
+  - Pratt parser + AST interpreter supporting numbers (incl. `1e3`), single/double-quoted strings, Unicode identifiers, `+ - * / % ^` (right-associative; accepts `**` and full-width `× ÷ － （ ） ，`), comparisons (`== != < > <= >=`, `=`, `===`, `!==`; chained ones such as `1 < x < 10` are reported instead of evaluated), logical operators (`&& || !`, `and/or/not`), ternary `?:`, parentheses, and 14 built-in functions (`min`, `max`, `round`, `floor`, `ceil`, `abs`, `sqrt`, `pow`, `exp`, `ln`, `log10`, `sum`, `avg`, `if`).
   - Dependency-ordered `<calc>` evaluation with isolated cycle detection, own-property-safe `Map` lookup, limits (500 chars/formula, 200 formulas/card, depth 50), and smart number formatting (up to 2 decimals, grouping for `>= 1000`, significant digits for small numbers, explicit `round()` precedence).
   - Live `{…}` interpolation across display attributes, Markdown text, and table cells, while leaving non-formula braces (`{foo: 1}`) and code spans/fences literal.
 - **New card components**:

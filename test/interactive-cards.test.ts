@@ -75,6 +75,18 @@ describe("new tags & formula integration in parser, validator, and plain-text ex
     expect(cardPlainText(staticCalc.card)).toContain("Sum：5");
   });
 
+  it("hides a <when> block and reports an issue when its test chains comparisons", () => {
+    const src = `<card title="Range">
+<slider name="x" label="X" min="0" max="100" default="50" />
+<when test="{1 < x < 10}">
+<callout tone="info" title="In range">x is between 1 and 10</callout>
+</when>
+</card>`;
+    const parsed = parseReply(src);
+    expect(parsed.issues.map((i) => i.code)).toContain("formula_chained_comparison");
+    expect(cardPlainText(firstCard(src).card)).not.toContain("In range");
+  });
+
   it("reports author issues for calc cycles and unknown identifiers without breaking the rest of the card", () => {
     const src = `<card title="Broken Formula">
 <calc name="a" value="{b + 1}" />

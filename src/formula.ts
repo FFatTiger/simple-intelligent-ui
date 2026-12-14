@@ -48,7 +48,7 @@ export type FormulaAst =
   | { type: "ternary"; cond: FormulaAst; then: FormulaAst; else: FormulaAst }
   | { type: "call"; name: FormulaFunctionName; args: FormulaAst[] };
 
-export type FormulaParseErrorCode = "too_long" | "too_deep" | "syntax" | "unknown_function" | "arity";
+export type FormulaParseErrorCode = "too_long" | "too_deep" | "syntax" | "unknown_function" | "arity" | "chained_comparison";
 
 export type FormulaParseResult =
   | { ok: true; ast: FormulaAst; refs: string[] }
@@ -306,6 +306,7 @@ const INFIX_BP: Record<string, [number, number]> = {
   "%": [70, 71],
   "^": [80, 79],
 };
+const COMPARISON_OPS = new Set(["==", "!=", "<", "<=", ">", ">="]);
 const UNARY_BP = 75;
 const TERNARY_LBP = 10;
 const TERNARY_RBP = 9;
@@ -345,6 +346,7 @@ export function parseFormula(source: string): FormulaParseResult {
   let pos = 0;
   let depth = 0;
   const refsSet = new Set<string>();
+  let chainedComparison = false;
 
   const peek = (): Token => tokens[pos]!;
   const consume = (): Token => tokens[pos++]!;
@@ -361,6 +363,7 @@ export function parseFormula(source: string): FormulaParseResult {
     enterDepth();
     try {
       let left = parsePrefix();
+      let lastComparisonBp = -1;
       while (true) {
         const tok = peek();
         if (tok.kind === "question") {
@@ -380,6 +383,10 @@ export function parseFormula(source: string): FormulaParseResult {
           if (!bp) break;
           const [lbp, rbp] = bp;
           if (lbp < minBp) break;
+          // `1 < x < 10` 会变成拿 true/false 去和 10 比，结果看似正常其实是错的
+          const comparison = COMPARISON_OPS.has(tok.value);
+          if (comparison && lastComparisonBp === lbp) chainedComparison = true;
+          lastComparisonBp = comparison ? lbp : -1;
           consume();
           const right = parseExpr(rbp);
           left = {
@@ -454,6 +461,10 @@ export function parseFormula(source: string): FormulaParseResult {
     if (peek().kind !== "eof") {
       const extra = peek();
       throw new FormulaParseFailure("syntax", `位置 ${extra.pos} 存在多余内容「${extra.value}」`);
+    }
+    // 放到整段语法确认无误之后再报，免得把普通花括号文字当成写错的算式
+    if (chainedComparison) {
+      throw new FormulaParseFailure("chained_comparison", "比较不能连写（如 1 < x < 10），请拆开用 && 连接（1 < x && x < 10）");
     }
     return cacheParseResult(trimmed, { ok: true, ast, refs: [...refsSet] });
   } catch (err) {

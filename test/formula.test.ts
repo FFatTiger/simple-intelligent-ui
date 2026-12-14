@@ -119,6 +119,51 @@ describe("src/formula.ts — parser & interpreter", () => {
     }
   });
 
+  it("lets fields share a name with functions and well-known constants, and exposes no constants of its own", () => {
+    const scope = scopeOf({ PI: 1, E: 2, in: 3, length: 4, random: 5, min: 6, if: 7, sin: 8, v0: 9, f_min: 10 });
+    expect(evalNum("PI + E + in + length + random + min + if + sin + v0 + f_min", scope)).toBe(55);
+    expect(evalNum("min(min, if(if > 1, 2, 3))", scope)).toBe(2);
+    for (const name of ["PI", "E", "random()", "fac(3)", "hypot(3, 4)"]) {
+      expect(evaluateFormula(name, new Map()).ok, name).toBe(false);
+    }
+  });
+
+  it("rejects syntax outside the formula language", () => {
+    for (const expr of ["x = 1; x", "[1, 2]", "x.y", "x[0]", "3!", "a || ", "(1)(2)", "1, 2", "1 /* c */", "min(1 2)", "min(1,)", "!", "(!)", "2 * ! * 3", "x !y", "()", "(1", "1)", "'a"]) {
+      expect(parseFormula(expr), expr).toMatchObject({ ok: false, code: "syntax" });
+    }
+    // A brace that isn't a formula stays literal even when it mentions something that looks like a call
+    expect(parseFormula("call foo(x)")).toMatchObject({ ok: false, code: "syntax" });
+    expect(parseFormula("foo(x)")).toMatchObject({ ok: false, code: "unknown_function" });
+    expect(parseFormula("if(1, 2)")).toMatchObject({ ok: false, code: "arity" });
+    expect(parseFormula("min()")).toMatchObject({ ok: false, code: "arity" });
+  });
+
+  it("rejects chained comparisons instead of silently comparing a boolean", () => {
+    const scope = scopeOf({ x: 50 });
+    expect(evaluateFormula("1 < x < 10", scope)).toMatchObject({ ok: false, code: "chained_comparison" });
+    expect(evaluateFormula("x == 50 == 1", scope)).toMatchObject({ ok: false, code: "chained_comparison" });
+    // Prose in braces stays prose, whatever it contains
+    expect(parseFormula("1 < x < 10 is the range")).toMatchObject({ ok: false, code: "syntax" });
+    expect(evaluateFormula("1 < x && x < 10", scope)).toMatchObject({ ok: true, value: false });
+    expect(evaluateFormula("(x > 1) == (x > 10)", scope)).toMatchObject({ ok: true, value: true });
+    expect(evaluateFormula("x > 1 == x > 10", scope)).toMatchObject({ ok: true, value: true });
+    expect(evaluateFormula("(1 < x) < 10", scope)).toMatchObject({ ok: true, value: true });
+    expect(evaluateFormula("if(x > 1, x > 2, x > 3)", scope)).toMatchObject({ ok: true, value: true });
+  });
+
+  it("keeps string literals as text, text fields numeric only when they look like numbers, and only evaluates the taken branch", () => {
+    const text = (value: string): FormulaScopeEntry => ({ status: "value", value, fromText: true });
+    const scope = new Map<string, FormulaScopeEntry>([["n", text("12.5")], ["zip", text("007")], ["hole", { status: "empty" }]]);
+    expect(evaluateFormula("n + 1", scope)).toMatchObject({ ok: true, value: 13.5 });
+    expect(evaluateFormula("'0' + 5", scope)).toMatchObject({ ok: true, value: "05" });
+    expect(evaluateFormula("zip", scope)).toMatchObject({ ok: true, value: "007" });
+    expect(evaluateFormula("zip ? zip + ' 号' : ''", scope)).toMatchObject({ ok: true, value: "007 号" });
+    expect(evaluateFormula("if(true, 1, hole)", scope)).toMatchObject({ ok: true, value: 1 });
+    expect(evaluateFormula("if(hole > 1, 1, 2)", scope)).toMatchObject({ ok: false, kind: "empty" });
+    expect(evaluateFormula("round(1.23456, 4) + '元'", scope)).toMatchObject({ ok: true, value: "1.2346元" });
+  });
+
   it("rejects non-finite results and enforces length and depth limits", () => {
     expect(evaluateFormula("1 / 0", new Map())).toMatchObject({ ok: false, kind: "error" });
     expect(evaluateFormula("1 % 0", new Map())).toMatchObject({ ok: false, kind: "error" });

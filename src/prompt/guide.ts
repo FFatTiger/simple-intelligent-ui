@@ -314,7 +314,7 @@ export const CARD_GUIDE_ZH = `# 写卡片
 
 在展示组件的属性（\`<stat>\`、\`<badge>\`、\`<item>\`、\`<progress>\`、\`<share>\` / \`<bars>\` 的 \`<part value>\`、\`<trend>\` 的 \`<series>\`、\`<callout title>\`、\`<button>\` 文字）以及卡片正文 Markdown、表格单元格里，可以写 \`{算式}\` 引用同一张卡片里的字段与中间量。
 
-- **语法**：支持数字（含科学计数法 \`1e3\`）、单/双引号文字、字段名、\`+ - * / % ^\`（右结合乘方，也接受 \`**\`、\`× ÷ － （ ） ，\`）、比较（\`== != < > <= >=\`）、逻辑（\`&& || !\` 及 \`and/or/not\`）、三目 \`条件 ? 值1 : 值2\`、括号，以及 14 个内置函数：\`min\`、\`max\`、\`round(x, digits=0)\`、\`floor\`、\`ceil\`、\`abs\`、\`sqrt\`、\`pow\`、\`exp\`、\`ln\`、\`log10\`、\`sum\`、\`avg\`、\`if\`。
+- **语法**：支持数字（含科学计数法 \`1e3\`）、单/双引号文字、字段名、\`+ - * / % ^\`（右结合乘方，也接受 \`**\`、\`× ÷ － （ ） ，\`）、比较（\`== != < > <= >=\`，不能连写，区间写成 \`1 < x && x < 10\`）、逻辑（\`&& || !\` 及 \`and/or/not\`）、三目 \`条件 ? 值1 : 值2\`、括号，以及 14 个内置函数：\`min\`、\`max\`、\`round(x, digits=0)\`、\`floor\`、\`ceil\`、\`abs\`、\`sqrt\`、\`pow\`、\`exp\`、\`ln\`、\`log10\`、\`sum\`、\`avg\`、\`if\`。
 - **中间量 \`<calc>\`**：\`<calc name="变量名" value="{算式}" />\` 不显示在界面上，也不随按钮提交；按依赖关系自动排序求值，与书写顺序无关；循环引用仅让环内成员出错。
 - **条件显示 \`<when>\`**：\`<when test="{条件}">…</when>\` 条件为真时显示内部任意内容，为假时隐藏。
 - **类型与兜底**：数字框/滑块按数字参与运算，开关按 \`1 / 0\`，其他字段内容为纯数字时在算术中自动按数字算；字段未填、除以零或算式有误时该位置显示「—」，不影响卡片其余部分；行内代码、代码块以及不是算式的花括号（如 \`{foo: 1}\`）原样保留。
@@ -645,7 +645,7 @@ Break sequential processes into clickable steps with Previous/Next controls; ste
 
 Embed \`{formula}\` inside display attributes (\`<stat>\`, \`<badge>\`, \`<item>\`, \`<progress>\`, \`<share>\`/\`<bars>\` \`<part value>\`, \`<trend>\` \`<series>\`, \`<callout title>\`, \`<button>\` text), Markdown text, and table cells to compute values live from fields on the same card.
 
-- **Syntax**: numbers (including \`1e3\`), single/double-quoted strings, field/calc identifiers, \`+ - * / % ^\` (right-associative power; \`**\` and full-width variants accepted), comparisons (\`== != < > <= >=\`), logical (\`&& || !\`, \`and/or/not\`), ternary \`cond ? a : b\`, parentheses, and 14 built-in functions: \`min\`, \`max\`, \`round(x, digits=0)\`, \`floor\`, \`ceil\`, \`abs\`, \`sqrt\`, \`pow\`, \`exp\`, \`ln\`, \`log10\`, \`sum\`, \`avg\`, \`if\`.
+- **Syntax**: numbers (including \`1e3\`), single/double-quoted strings, field/calc identifiers, \`+ - * / % ^\` (right-associative power; \`**\` and full-width variants accepted), comparisons (\`== != < > <= >=\`; no chaining, write ranges as \`1 < x && x < 10\`), logical (\`&& || !\`, \`and/or/not\`), ternary \`cond ? a : b\`, parentheses, and 14 built-in functions: \`min\`, \`max\`, \`round(x, digits=0)\`, \`floor\`, \`ceil\`, \`abs\`, \`sqrt\`, \`pow\`, \`exp\`, \`ln\`, \`log10\`, \`sum\`, \`avg\`, \`if\`.
 - **Hidden intermediates \`<calc>\`**: \`<calc name="var" value="{formula}" />\` is not rendered and excluded from submit payloads; evaluated by dependency order regardless of written order.
 - **Conditional blocks \`<when>\`**: \`<when test="{cond}">…</when>\` renders its body only when the condition is truthy.
 - **Computed curves**: \`<trend x="field" from="0" to="100" points="40"><series label="Cost" value="{formula}" /></trend>\` samples 2–100 points (default 40) across \`from..to\`, marks the current \`x\` field value, and recomputes live.

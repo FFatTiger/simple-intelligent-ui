@@ -55,3 +55,16 @@ it("draws a continuous focus outline above the inset stepper buttons", () => {
   expect(css).toContain('.hc .hc-number button{margin:3px; width:32px; height:32px; border-radius:7px;');
   expect(css).toContain('.hc .hc-number button:enabled:hover{color:var(--_siu-text); background-color:color-mix(in srgb,var(--_siu-text) 8%,transparent);}');
 });
+
+it("allows anchored menus to shrink below 180px and wrap long options", () => {
+  const menu = css.match(/\.hc-card-menu\{([^{}]*)\}/)?.[1];
+  expect(menu).toContain('max-width:calc(100vw - 16px);');
+  expect(menu).not.toContain('min-width:180px;');
+  expect(css).toMatch(/\.hc-card-menu button\{[^{}]*overflow-wrap:anywhere;/);
+});
+
+it("gives the share ring breathing room and lowers the total slightly", () => {
+  expect(css).toMatch(/\.hc-share-ring-body\{[^{}]*padding:var\(--_siu-sp-3\) 0;/);
+  expect(css).toMatch(/\.hc-share-center\{[^{}]*padding:3px var\(--_siu-sp-5\) 0;/);
+  expect(css).toMatch(/\.hc-share-total\{[^{}]*font-size:20px;[^{}]*line-height:1\.15;/);
+});

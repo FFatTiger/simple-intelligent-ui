@@ -1,18 +1,34 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useBeforePaint } from "./theme.js";
 
 /** Anchored floating menu hook for card dropdowns. */
-export function useMenu(align: "left" | "right" = "right") {
+export function useMenu(align: "left" | "right" = "left") {
   const [menu, setMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!menu || !box.current) return;
-    const anchor = menu.anchor.getBoundingClientRect();
-    const rect = box.current.getBoundingClientRect();
-    const x = align === "left" ? anchor.left : anchor.right - rect.width;
-    box.current.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
-    const below = anchor.bottom + 4 + rect.height <= window.innerHeight - 8;
-    box.current.style.top = `${below ? anchor.bottom + 4 : Math.max(8, anchor.top - rect.height - 4)}px`;
-  });
+  useBeforePaint(() => {
+    const panel = box.current;
+    if (!menu || !panel) return;
+    const position = () => {
+      const anchor = menu.anchor.getBoundingClientRect();
+      const width = Math.min(anchor.width, window.innerWidth - 16);
+      const x = align === "left" ? anchor.left : anchor.right - width;
+      panel.style.width = `${width}px`;
+      panel.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
+      // Measure after wrapping, independent of the popup's entrance scale.
+      const height = panel.offsetHeight;
+      const below = anchor.bottom + 4 + height <= window.innerHeight - 8;
+      panel.style.top = `${below ? anchor.bottom + 4 : Math.max(8, anchor.top - height - 4)}px`;
+    };
+    position();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(position);
+    observer?.observe(menu.anchor);
+    observer?.observe(panel);
+    window.addEventListener("resize", position);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", position);
+    };
+  }, [menu, align]);
   useEffect(() => {
     if (!menu) return;
     const outside = (e: PointerEvent) => {

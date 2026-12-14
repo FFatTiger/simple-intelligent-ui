@@ -1316,6 +1316,7 @@ function CardInputControl({
   onCustomChange,
   onCustomSubmit,
   labelId,
+  inputId,
 }: {
   element: any;
   value: unknown;
@@ -1330,6 +1331,7 @@ function CardInputControl({
   onCustomChange?: (value: string) => void;
   onCustomSubmit?: () => void;
   labelId?: string;
+  inputId?: string;
 }) {
   const part=usePart();
   const { msg } = useCardCtx();
@@ -1457,13 +1459,13 @@ function CardInputControl({
     return element.tag === "date_picker" ? <CardDateControl element={element} value={value} onChange={onChange} disabled={disabled} /> : <input {...part("input","hc-input")} type={element.tag === "picker_time" ? "time" : "datetime-local"} disabled={disabled} value={text} onChange={(event) => onChange(event.target.value)} />;
   }
   if (element.input_type === "number") {
-    if (disabled && text !== "" && !Number.isFinite(Number(text))) return <input {...part("input","hc-input")} type="text" disabled value={text} />;
-    return <span className="hc-number"><button type="button" disabled={disabled || (element.min !== undefined && Number(value || 0) <= element.min)} onClick={() => onChange(Math.max(element.min ?? -Infinity, Number(value || 0) - 1))}>−</button><input {...part("input","hc-input")} disabled={disabled} type="number" step="any" placeholder={cardText(element.placeholder)} value={text} min={element.min} max={element.max} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} /><button type="button" disabled={disabled || (element.max !== undefined && Number(value || 0) >= element.max)} onClick={() => onChange(Math.min(element.max ?? Infinity, Number(value || 0) + 1))}>＋</button></span>;
+    if (disabled && text !== "" && !Number.isFinite(Number(text))) return <input {...part("input","hc-input")} id={inputId} type="text" disabled value={text} />;
+    return <span className="hc-number"><button type="button" disabled={disabled || (element.min !== undefined && Number(value || 0) <= element.min)} onClick={() => onChange(Math.max(element.min ?? -Infinity, Number(value || 0) - 1))}>−</button><input {...part("input","hc-input")} id={inputId} disabled={disabled} type="number" step="any" placeholder={cardText(element.placeholder)} value={text} min={element.min} max={element.max} onChange={(event) => onChange(event.target.value === "" ? "" : Number(event.target.value))} /><button type="button" disabled={disabled || (element.max !== undefined && Number(value || 0) >= element.max)} onClick={() => onChange(Math.min(element.max ?? Infinity, Number(value || 0) + 1))}>＋</button></span>;
   }
   if (element.input_type === "multiline_text") return <textarea {...part("input","hc-input hc-area")} disabled={disabled} value={text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} />;
-  if (element.tag === "input" && element.name === "to" && text.includes("<") && text.endsWith(">")) return <div className="hc-input hc-recipient"><span>{text}</span><Icon name="close" size={13} /></div>;
   const password = element.input_type === "password";
-  const field = <span className="hc-input-wrap"><input {...part("input","hc-input")} disabled={disabled} type={password && (disabled || !show) ? "password" : "text"} value={password && disabled && text ? MASKED_VALUE : text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} onBlur={onCommit} onKeyDown={(event) => { if (event.key !== "Enter") return; if (event.nativeEvent.isComposing) { event.preventDefault(); return; } if (onCommit) { event.preventDefault(); onCommit(); } }} />{password ? <button type="button" className="hc-eye" disabled={disabled} aria-label={msg("showPassword")} onClick={() => setShow((current) => !current)}><Icon name="eye" size={16} /></button> : null}</span>;
+  if (!password && element.tag === "input" && element.name === "to" && text.includes("<") && text.endsWith(">")) return <div className="hc-input hc-recipient"><span>{text}</span><Icon name="close" size={13} /></div>;
+  const field = <span className="hc-input-wrap"><input {...part("input","hc-input")} id={inputId} disabled={disabled} type={password && (disabled || !show) ? "password" : "text"} value={password && disabled && text ? MASKED_VALUE : text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} onBlur={onCommit} onKeyDown={(event) => { if (event.key !== "Enter") return; if (event.nativeEvent.isComposing) { event.preventDefault(); return; } if (onCommit) { event.preventDefault(); onCommit(); } }} />{password ? <button type="button" className="hc-eye" disabled={disabled} aria-label={msg("showPassword")} onClick={() => setShow((current) => !current)}><Icon name="eye" size={16} /></button> : null}</span>;
   // 「生成」是输入框旁边独立的按钮（效果图 1），不在输入框里面
   if (password && element.generate) return <span className="hc-input-row">{field}<button type="button" className="hc-generate" disabled={disabled} onClick={() => onChange(generatedPassword())}><Icon name="dice" size={15} />{msg("generate")}</button></span>;
   return field;
@@ -1735,16 +1737,20 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     };
     const commit = inForm || isQuickSelect ? undefined : () => { if (element.tag === "input") submit({ ...element, value: undefined }, undefined, values[field]); };
     const isChoiceGroup = element.tag === "select_static" || element.tag === "multi_select_static" || element.tag === "overflow" || element.tag === "checker";
-    const Wrapper = isChoiceGroup ? "div" : "label";
+    // An implicit label would activate the first button in a compound input.
+    const inputId = element.tag === "input" && (element.input_type === "number" || element.input_type === "password")
+      ? `${labelId}-input` : undefined;
+    const Wrapper = isChoiceGroup || inputId ? "div" : "label";
+    const Label = inputId ? "label" : "span";
     const hint = element.hint ? cardText(element.hint) : "";
     const fieldLabel = element.tag === "checker" ? cardText(element.label) : cardLabel(element);
     const checkerRowText = element.tag === "checker" ? (cardText(element.text) || fieldLabel || element.name || "") : "";
     const showLabel = element.tag === "checker" ? Boolean(fieldLabel && fieldLabel !== checkerRowText) : true;
     return <Wrapper className={`hc-field${errors[field] ? " has-error" : ""}`}>
-      {showLabel ? <span className="hc-label" id={labelId}>
+      {showLabel ? <Label className="hc-label" id={labelId} htmlFor={inputId}>
         <span>{fieldLabel}{element.required && !isDone && !isQuickSelect ? <b>*</b> : null}</span>
         {element.min_length !== undefined ? <span className="hc-aside">{msg("minCharsHint", { count: element.min_length })}</span> : element.tag === "multi_select_static" ? <span className="hc-aside">{msg("multipleAllowed")}</span> : null}
-      </span> : null}
+      </Label> : null}
       {hint && element.tag !== "checker" ? <span className="hc-hint">{hint}</span> : null}
       <CardInputControl
         element={element}
@@ -1760,6 +1766,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
         onCustomChange={(value) => setValue(`${field}__custom`, value)}
         onCustomSubmit={isQuickSelect ? () => submit({ ...element, value: undefined }, undefined, CUSTOM_OPTION_VALUE, typeof element.custom_action_id === "string" ? element.custom_action_id : undefined) : undefined}
         labelId={showLabel ? labelId : undefined}
+        inputId={inputId}
       />
       {errors[field] ? <span className="hc-error" role="alert"><Icon name="alert" size={13} /><span>{errors[field]}</span></span> : null}
     </Wrapper>;

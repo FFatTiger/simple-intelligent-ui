@@ -26,6 +26,18 @@ describe("simple-intelligent-ui/react CardView", () => {
     expect(doneHtml).toContain("hc-disabled");
   });
 
+  it.each(["number", "password"] as const)("labels the %s input without enclosing its buttons", (type) => {
+    const field = { tag: "input", name: "value", label: "Field", input_type: type, generate: type === "password" } as const;
+    const card = { body: { elements: [field] } };
+    const html = renderToStaticMarkup(<><CardView card={card} /><CardView card={card} /></>);
+    const labels = [...html.matchAll(/<label class="hc-label"[^>]* for="([^"]+)"[^>]*><span>Field<\/span><\/label>/g)];
+    const inputs = [...html.matchAll(/<input [^>]*id="([^"]+)"/g)];
+    expect(html).not.toContain('<label class="hc-field');
+    expect(html).toContain(type === "password" ? 'class="hc-generate"' : 'class="hc-number"');
+    expect(new Set(labels.map(label => label[1])).size).toBe(2);
+    expect(inputs.map(input => input[1])).toEqual(labels.map(label => label[1]));
+  });
+
   it("supports partial message overrides and built-in ZH_CARD_MESSAGES", () => {
     const parsed = parseReply('<card title="Check"><choice name="x" label="Tags" options="1|2" multiple /></card>');
     const seg = parsed.segments[0];

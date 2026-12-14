@@ -95,7 +95,7 @@ export function InlineCardMessage({
         const mismatch =
           candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
         const record = mismatch ? undefined : candidate;
-        const readOnly = Boolean(mismatch || segment.streaming || !segment.closed || segment.interactionBroken);
+        const readOnly = Boolean(mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
           <CardView
             key={`card-${idx}-${segment.streaming ? "stream" : segment.digest}`}
@@ -105,7 +105,7 @@ export function InlineCardMessage({
             initialValues={mismatch ? undefined : initialValues?.[idx]}
             disabledReason={disabledReason}
             imagePolicy={imagePolicy}
-            formulas={formulas}
+            formulas={streaming ? false : formulas}
             hiddenExtraFieldKeys={hiddenExtraFieldKeys}
             skeleton={segment.streaming}
             className={cardClassName}

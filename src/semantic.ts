@@ -36,7 +36,9 @@ const cell = (v: unknown) => v == null || ["string", "number", "boolean"].includ
 
 /** Context and resource checks shared by the tolerant reader and the JSON validator.
  * Old leaf formats still go through validateElement in validate.ts. */
-export function checkExtensions(elements: unknown[], plugin = false) {
+export function checkExtensions(elements: unknown[], plugin = false, previews?: ReadonlySet<unknown> | true) {
+  // Only the reader's unfinished nodes, or a read-only skeleton after cloning.
+  const preview = (node: Obj) => previews === true || previews?.has(node);
   let count = 0;
   const calcNames = new Set<string>(), reserved = new Set<string>();
   const axes: Obj[] = [];
@@ -104,7 +106,7 @@ export function checkExtensions(elements: unknown[], plugin = false) {
       return list(v.elements,path+'.elements','when',depth+1);
     }
     if (tag==='steps') {
-      if (!root || !only(v,'tag steps initial_step element_id') || !Array.isArray(v.steps) || v.steps.length<2 || v.steps.length>10 ||
+      if (!root || !only(v,'tag steps initial_step element_id') || !Array.isArray(v.steps) || v.steps.length < (preview(v) ? 1 : 2) || v.steps.length>10 ||
           (v.initial_step!==undefined && (!Number.isInteger(v.initial_step)||v.initial_step<1||v.initial_step>v.steps.length))) return fail(path);
       for (const [i,step] of v.steps.entries()) {
         if(++count>200) return fail(path,'limit_exceeded');
@@ -118,6 +120,7 @@ export function checkExtensions(elements: unknown[], plugin = false) {
     for (const key of ['tone','current','total']) if (v[key+'_formula']!==undefined && (v[key]!==undefined || !formula(v[key+'_formula']) ||
         (key==='tone' ? !['stat','badge'].includes(tag) : tag!=='progress'))) return fail(path);
     if(tag==='trend') {
+      if (preview(v) && typeof v.x_field === "string" && Array.isArray(v.series) && !v.series.length && !v.formula_series) return;
       if(!v.series?.length && !v.formula_series)return fail(path);
       if(!Array.isArray(v.series)) return fail(path);
       if(['x_field','x_from','x_to','x_points','formula_series'].some(k=>k in v)) {
@@ -203,7 +206,7 @@ export function checkExtensions(elements: unknown[], plugin = false) {
     if (!Object.hasOwn(limits, tag)) return;
     const [key, max, attrs] = limits[tag];
     const items = v[key];
-    if (!only(v, `tag element_id ${key} ${attrs}`) || !Array.isArray(items) || items.length < 2 || items.length > max) return fail(path + "." + key);
+    if (!only(v, `tag element_id ${key} ${attrs}`) || !Array.isArray(items) || items.length < (preview(v) ? 1 : 2) || items.length > max) return fail(path + "." + key);
     const labels = new Set<string>();
     for (const [i, item] of items.entries()) {
       const p = `${path}.${key}[${i}]`;

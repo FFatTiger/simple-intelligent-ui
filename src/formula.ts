@@ -53,7 +53,7 @@ function freeze<T>(obj: T): T {
 }
 const rawText = (v: any): string => (typeof v === "string" ? v : typeof v?.content === "string" ? v.content : "");
 const encoder = new TextEncoder();
-export function compileCard(input: Card, policy: Policy = {}): Plan {
+export function compileCard(input: Card, policy: Policy = {}, skeleton = false): Plan {
   const diagnostics: Diagnostic[] = [],
     properties: Property[] = [],
     slots: (Expr | undefined)[] = [],
@@ -83,7 +83,7 @@ export function compileCard(input: Card, policy: Policy = {}): Plan {
     });
     if (encoder.encode(json).length > MAX_CARD_BYTES) return fallback("limit_exceeded");
     card = JSON.parse(json);
-    const problem = checkExtensions(card.body.elements);
+    const problem = checkExtensions(card.body.elements, false, skeleton || undefined);
     if (problem) {
       if (problem.code !== "invalid_url") return fallback(problem.code);
       // Preserve legacy invalid-link fallbacks only after checking the rest of the tree.
@@ -97,7 +97,7 @@ export function compileCard(input: Card, policy: Policy = {}): Plan {
   } catch {
     return fallback("invalid_card");
   }
-  let enabled = policy.formulas !== false && card.config?.formulas !== false && !password,
+  let enabled = !skeleton && policy.formulas !== false && card.config?.formulas !== false && !password,
     invalid = false;
   const names = new Set<string>(),
     cache = new Map<string, Expr>(),

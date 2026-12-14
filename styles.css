@@ -241,19 +241,47 @@
 }
 .hc .disclosure-row:disabled { cursor: default; opacity: .65; }
 
-/* Streaming title skeleton */
-.hc-skeleton-title {
-  display: inline-block;
-  width: 7em;
-  height: 1em;
-  border-radius: var(--_siu-r-sm);
-  background: linear-gradient(90deg, var(--_siu-field) 25%, var(--_siu-line) 50%, var(--_siu-field) 75%);
+/* Streaming feedback is scoped to the unfinished card. */
+@keyframes hc-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hc[data-streaming="true"] { position: relative; }
+.hc-skeleton-title,
+.hc-skeleton-body span,
+.hc-chart-skeleton > [role="status"],
+.hc-streaming-tail::before,
+.hc[data-streaming="true"] .hc-track:has(> :last-child:nth-child(-n+2))::after {
+  background: linear-gradient(100deg, var(--_siu-field) 30%, var(--_siu-line) 50%, var(--_siu-field) 70%);
   background-size: 200% 100%;
-  animation: hc-shimmer 1.4s linear infinite;
-  vertical-align: -0.15em;
+  border-radius: var(--_siu-r-sm);
+  animation: hc-shimmer 1.8s linear infinite;
+}
+.hc-skeleton-title { display: inline-block; width: 7em; height: 1em; vertical-align: -0.15em; }
+.hc-skeleton-body { display: grid; gap: 12px; padding-block: 5px; }
+.hc-skeleton-body span { height: 10px; width: 75%; }
+.hc-skeleton-body span:nth-child(2) { width: 92%; animation-delay: -0.12s; }
+.hc-skeleton-body span:last-child { width: 54%; animation-delay: -0.24s; }
+.hc-chart-skeleton > [role="status"] {
+  display: grid; place-items: center; min-height: 200px; color: var(--_siu-text2); font-size: var(--_siu-fs-sm);
+}
+.hc[data-streaming="true"] .hc-track:has(> :last-child:nth-child(-n+2))::after {
+  content: ""; flex: 0 0 calc(100% - 36px); border-radius: var(--_siu-inner-radius);
+}
+@container (min-width: 500px) {
+  .hc[data-streaming="true"] .hc-track:has(> :last-child:nth-child(-n+2))::after { flex-basis: calc((100% - 48px) / 2); }
+}
+.hc .hc-collage[data-count="1"] { display: block; aspect-ratio: auto; }
+/* Keep the tail within the existing bottom padding so finalization never moves content. */
+.hc-streaming-tail { position: absolute; left: 20px; bottom: 1px; display: grid; align-items: center; width: 56px; height: 16px; pointer-events: none; }
+.hc-streaming-tail::before { content: ""; height: 3px; background-image: linear-gradient(100deg, var(--_siu-line) 30%, var(--_siu-text3) 50%, var(--_siu-line) 70%); }
+.hc[data-streaming="true"] :is(.hc-elements > :not(.hc-items,.hc-stats,.hc-group,.hc-collage,.hc-skeleton-body),
+  .hc-item,.hc-stat,.hc-slide,.hc-checker,.hc-collage > .hc-preview,.hc-group > *,.hc-tablist > button,.hc-bars-row,.hc-tl-event) {
+  animation: hc-reveal 220ms var(--_siu-ease-in);
 }
 @media (prefers-reduced-motion: reduce) {
-  .hc-skeleton-title { animation: none; }
+  .hc[data-streaming="true"] *, .hc[data-streaming="true"] *::before,
+  .hc[data-streaming="true"] *::after, .hc-media-img.loading { animation: none !important; transition: none !important; }
 }
 
 /* Card shell */

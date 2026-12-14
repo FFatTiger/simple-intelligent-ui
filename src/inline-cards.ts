@@ -29,6 +29,8 @@ export type ReplySegment =
       issues: CardIssue[];
       /** 还在写：没闭合、最后一个标签可能没写完 */
       streaming: boolean;
+      /** Runtime-only guard for a closed card in a still-streaming reply. */
+      readonly replyStreaming?: true;
       /** 卡片是否真的闭合（写了 </card> 或自闭合 <card …/>） */
       closed: boolean;
       /** 解析或自动修复是否影响了字段、按钮等交互语义；为 true 时交互部分只读、不建记录 */
@@ -537,7 +539,7 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
         const found = open.selfClosing ? { body: "", end: open.end, closed: true, beforeNext: false } : findCardEnd(src, open.end);
         pushText(src.slice(textStart, i));
         // 流式时表格最后一行还没写完（没换行），先不画，免得半行带着 `|` 和半截标签露出来
-        const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*(?:[|｜]|!\[)[^\n]*$/, "$1") : found.body;
+        const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1") : found.body;
         blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext });
         i = found.end;
         textStart = i;
@@ -591,6 +593,8 @@ interface Ctx {
   auto: number;
   password?:boolean;
   strictNames?: boolean;
+  /** Only unfinished containers may have a single child. */
+  previews?: Set<CardElement>;
   depth?: number;
   interactionBroken: boolean;
 }
@@ -1674,9 +1678,15 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
       if (ATOMIC.has(open.name) || (open.name==="trend" && ["x","from","to","points"].some(k=>k in open.attrs)) || (open.name === "form" && attrFlag(open.attrs, "paged")) ||
           (open.name === "bars" && open.attrs.mode === "range")) {
         flushProse();
-        const found = readAtomic(body, open);
+        const found = readAtomic(body, open, ctx.streaming);
         if (!found.closed) {
-          if (!ctx.streaming) broken(ctx, found.limit ? "limit_exceeded" : "invalid_nesting", `<${open.name}> 层次或闭合不完整`);
+          if (found.limit || !ctx.streaming) {
+            broken(ctx, found.limit ? "limit_exceeded" : "invalid_nesting", `<${open.name}> 层次或闭合不完整`);
+          } else if (found.preview) {
+            const nodes = semanticElements(ctx, open, found.inner, found.preview);
+            for (const node of nodes) (ctx.previews ??= new Set()).add(node);
+            raw.push(...nodes);
+          }
           break;
         }
         raw.push(...semanticElements(ctx, open, found.inner));
@@ -2147,7 +2157,8 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
         }
         case "button": {
           flushProse();
-          const { inner, next } = readInner();
+          const { inner, next, closed } = readInner();
+          if (ctx.streaming && !closed) { i = len; continue; }
           const btn = buildButton(ctx, open.attrs, inner.trim());
           if (btn) push(btn);
           i = next;
@@ -2401,7 +2412,7 @@ export function cardSegmentCanActivate(
   segment: Extract<ReplySegment, { type: "card" }>,
   stopReason?: string,
 ): boolean {
-  return !isAbnormalStopReason(stopReason) && segment.closed && !segment.interactionBroken;
+  return !isAbnormalStopReason(stopReason) && !segment.streaming && !segment.replyStreaming && segment.closed && !segment.interactionBroken;
 }
 
 /** 这一轮因异常结束而把交互卡片降为只读时，给下一轮看的写法反馈。 */
@@ -2444,8 +2455,9 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   if (open) {
     body = trimPartialTag(body);
     for(let j=0;j<body.length;j++) if(body[j]==='{'){const end=findClosingBrace(body,j);if(end<0){body=body.slice(0,j);break} j=end;}
-    const last=body.lastIndexOf('\n')+1;
-    if(/^\s*(?:\||!\[)/.test(body.slice(last)))body=body.slice(0,last);
+    const last = body.lastIndexOf("\n") + 1;
+    const line = body.slice(last);
+    if (/^\s*[|｜]/.test(line) || (/^\s*!(?:\[|$)/.test(line) && !/<\/collage\s*>/i.test(line))) body = body.slice(0, last);
   }
   let title = trim(attrStr(block.attrs ?? {}, "title"));
   let subtitle = trim(attrStr(block.attrs ?? {}, "subtitle"));
@@ -2464,16 +2476,35 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   const badgeText = trim(attrStr(block.attrs ?? {}, "badge"));
   const badge = badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(block.attrs ?? {}, "tone", "badge-tone"), "card") } : undefined;
   const paged = boolAttr(ctx, block.attrs ?? {}, "paged").paged;
-  let tagCount=0;
-  for(const token of tokens(body)) {
-    if(token.open && token.name!=='br' && ++tagCount>MAX_CARD_ELEMENTS){broken(ctx,'limit_exceeded','组件过多');break}
-
+  let tagCount = 0;
+  const pageTokens: Token[] | undefined = open && paged ? [] : undefined;
+  for (const token of tokens(body)) {
+    if (token.open && token.name !== "br" && ++tagCount > MAX_CARD_ELEMENTS) {
+      broken(ctx, "limit_exceeded", "组件过多");
+      break;
+    }
+    pageTokens?.push(token);
   }
-  let elements = tagCount>MAX_CARD_ELEMENTS?[]:paged ? (closed ? pages(ctx, body, "siuPages") : []) : parseBody(body, ctx);
-  if (open) while (elements.at(-1)?.tag === "img") elements.pop();
+  let elements: CardElement[] = [];
+  if (tagCount <= MAX_CARD_ELEMENTS) {
+    if (!paged) elements = parseBody(body, ctx);
+    else if (closed) elements = pages(ctx, body, "siuPages");
+    else if (pageTokens) {
+      const scan = readAtomic(body, { name: "card", end: 0, selfClosing: false }, true, pageTokens);
+      if (scan.limit) broken(ctx, "limit_exceeded", "卡片嵌套过深");
+      else if (scan.preview) elements = previewPages(ctx, scan.preview);
+    }
+  }
+  if (open) {
+    let last = elements.at(-1);
+    while (last?.tag === "img" && !ctx.previews?.has(last)) {
+      elements.pop();
+      last = elements.at(-1);
+    }
+  }
   if (!closed && !open && paged) broken(ctx, "invalid_paging", "分页卡片未闭合");
   {
-    const problem = checkExtensions(elements);
+    const problem = checkExtensions(elements, false, ctx.previews);
     if (problem) {
       broken(ctx, problem.code, `${problem.path} 不符合卡片结构约束`);
       if (problem.code === "limit_exceeded" || elements.some(e=>["steps","when","calc"].includes(e.tag))) elements = [{ tag: "div", text: "…" }];
@@ -2530,6 +2561,8 @@ export function parseReply(source: string, options: ParseReplyOptions = {}): Par
       if (t) segments.push({ type: "text", text: t });
     } else {
       const seg = parseCardBlock(block, streaming);
+      // Preserve the serialized shape of closed cards and their per-card streaming flag.
+      if (streaming && seg.closed) Object.defineProperty(seg, "replyStreaming", { value: true });
       issues.push(...seg.issues);
       segments.push(seg);
     }
@@ -2906,21 +2939,57 @@ function incompleteToken(source: string) {
   for (const token of tokens(source)) if (token.partial) return token.start;
   return -1;
 }
-function readAtomic(source: string, parent: ScannedTag) {
+type AtomicChild = { open: ScannedTag; inner: string; pending?: boolean };
+type AtomicRead = { inner: string; end: number; closed: boolean; limit: boolean; preview?: AtomicChild[] };
+
+// Collect direct children during the existing balanced scan. Never search backward for
+// a closing tag or retry a malformed suffix as root-level markup.
+function readAtomic(
+  source: string,
+  parent: Pick<ScannedTag, "name" | "end" | "selfClosing">,
+  streaming = false,
+  stream: Iterable<Token> = tokens(source, parent.end),
+): AtomicRead {
   const missing = { inner: "", end: source.length, closed: false, limit: false };
   if (parent.selfClosing) return { ...missing, end: parent.end, closed: true };
   const stack = [parent.name];
-  for (const token of tokens(source, parent.end)) {
-    if (token.partial) break;
+  const preview: AtomicChild[] = [];
+  let child: ScannedTag | undefined;
+  let boundary = parent.end, end = source.length;
+  let pendingBlock: Token | undefined;
+  for (const token of stream) {
+    if (token.partial) { end = token.start; break; }
     if (token.open) {
+      if (streaming && stack.length === 1) {
+        child = token.open;
+        if (source.slice(boundary, token.start).trim()) streaming = false;
+      }
+      if (streaming && stack.length === 2) pendingBlock = token;
       if (!token.open.selfClosing && token.name !== "br") {
         if (stack.length >= 4) return { ...missing, limit: true };
         stack.push(token.name);
-      }
+      } else if (streaming && stack.length >= 4) return { ...missing, limit: true };
     } else if (token.name !== stack.pop()) return missing;
     else if (!stack.length) return { inner: source.slice(parent.end, token.start), end: token.end, closed: true, limit: false };
+    if (streaming && stack.length === 1 && child) {
+      preview.push({ open: child, inner: child.selfClosing ? "" : source.slice(child.end, token.start) });
+      child = undefined;
+      boundary = token.end;
+    }
   }
-  return missing;
+  if (!streaming) return missing;
+  if (child && ["slide", "tab", "step"].includes(child.name)) {
+    // Keep an unfinished display leaf private. Charts and grids can themselves
+    // preview complete points or cells, using the same display-only whitelist.
+    if (stack.length > 2 && pendingBlock && !["stats", "bars", "share", "trend", "timeline"].includes(pendingBlock.name)) {
+      end = pendingBlock.start;
+    }
+    let inner = source.slice(child.end, end);
+    const line = inner.lastIndexOf("\n") + 1;
+    if (/^\s*(?:[|｜]|!\[)/.test(inner.slice(line))) inner = inner.slice(0, line);
+    preview.push({ open: child, inner, pending: true });
+  }
+  return { ...missing, inner: source.slice(parent.end, end), preview };
 }
 function broken(ctx: Ctx, code: string, message: string): never[] {
   ctx.interactionBroken = true;
@@ -2991,11 +3060,34 @@ function pages(ctx: Ctx, body: string, name: string): CardElement[] {
   const elements = parseBody(body, ctx);
   return [{ tag: "form", name, paged: true, elements }];
 }
-function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardElement[] {
+function previewPages(ctx: Ctx, children: AtomicChild[]): CardElement[] {
+  ctx.strictNames = true;
+  const fields: CardElement[] = [];
+  for (const { open, inner } of children) {
+    if (!["input", "choice", "date", "time", "datetime", "toggle", "slider", "rating"].includes(open.name) ||
+        !validName(open.attrs.name) || open.attrs.type === "password") break;
+    if (inner && (open.name !== "choice" || Array.from(tokens(inner)).some(t => t.name !== "option"))) break;
+    const source = open.raw + (open.selfClosing ? "" : inner + `</${open.name}>`);
+    const [field] = parseBody(source, ctx);
+    if (!field || !isCardField(field)) break;
+    fields.push(field);
+  }
+  return fields;
+}
+
+function semanticElements(ctx: Ctx, parent: ScannedTag, body: string, preview?: AtomicChild[]): CardElement[] {
   const { name, attrs } = parent;
   unknownAttrs(ctx, name, attrs);
   const title = optionalText(attrs, "title");
   const invalid = () => broken(ctx, "invalid_nesting", `<${name}> 子项、数量或层级不正确`);
+  if (preview) {
+    if (name === "form") return previewPages(ctx, preview);
+    if (name === "trend") {
+      const x = trim(attrStr(attrs, "x"));
+      return x ? [{ tag: "trend", series: [], x_field: x, ...title }] : [];
+    }
+    if (["when", "calc", "step", "tab", "slide", "flash"].includes(name)) return [];
+  }
   if (name==='calc') {
     const value=formulaSource(attrStr(attrs,'value'));
     return parent.selfClosing && value ? [{tag:'calc',name:attrStr(attrs,'name')??'',value}] : invalid();
@@ -3008,7 +3100,9 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
   if (name === "form") return pages(ctx, body, trim(attrStr(attrs, "name")) ?? "siuPages");
   if (name === "collage") {
     const images = [];
-    for (const line of body.trim().split("\n")) {
+    // A closing parent or a newline, never a trailing ')', commits an image URL.
+    const lines = preview ? body.slice(0, body.lastIndexOf("\n") + 1) : body;
+    for (const line of lines.trim().split("\n")) {
       if (!line.trim()) continue;
       const match = line.match(IMAGE_LINE);
       if (!match || images.length >= 12) return invalid();
@@ -3018,11 +3112,22 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
       }
       images.push({ tag: "img" as const, src: match[2], alt: match[1] });
     }
+    if (preview && images.length < 2) return images;
     return images.length >= 2 ? [{ tag: "collage", images }] : invalid();
   }
   const expected: Record<string, string> = { steps:"step",trend:"series",checklist: "toggle", tabs: "tab", flashcards: "flash", stats: "stat", carousel: "slide", bars: "part" };
-  const children: { open: ScannedTag; inner: string }[] = [];
-  let pos = 0;
+  const children: AtomicChild[] = [];
+  if (preview) {
+    for (const child of preview) {
+      const { open, inner } = child;
+      if (open.name !== expected[name] || children.length >= 30 ||
+          (inner.trim() && !["tab", "slide", "step"].includes(open.name))) return invalid();
+      if (child.pending && open.name === "slide" && (!safeHttps(open.attrs.cover) || !trim(attrStr(open.attrs, "title")))) break;
+      children.push(child);
+    }
+    if (!children.length) return [];
+  }
+  let pos = preview ? body.length : 0;
   while (pos < body.length) {
     if (/\s/.test(body[pos]!)) { pos++; continue; }
     const open = scanTagAt(body, pos);
@@ -3035,7 +3140,10 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
   }
   if(name==='steps') {
     if('initial' in attrs && 'current' in attrs)return invalid();
-    return [{tag:'steps',initial_step:Number(attrStr(attrs,'initial','current')??1),steps:children.map(c=>({title:attrStr(c.open.attrs,'title')??'',elements:displayBody(c.inner,ctx)}))}];
+    const steps = children.map(c => ({ title: attrStr(c.open.attrs, "title") ?? "", elements: displayBody(c.inner, ctx) }));
+    if (children.at(-1)?.pending && !steps.at(-1)?.elements.length) steps.pop();
+    if (preview && !steps.length) return [];
+    return [{ tag: "steps", initial_step: preview ? 1 : Number(attrStr(attrs, "initial", "current") ?? 1), steps }];
   }
   if(name==='trend') {
     if('values' in attrs||'labels' in attrs||children.some(c=>!c.open.selfClosing || 'values' in c.open.attrs||'labels' in c.open.attrs)) return invalid();
@@ -3052,24 +3160,27 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
       if (!validName(a.name) || !text) return broken(ctx, "invalid_field_name", "清单项目需要 name 和 label");
       elements.push({ tag: "checker" as const, name: a.name, text, ...optionalText(a, "hint"), ...boolAttr(ctx, a, "checked") });
     }
+    if (preview) return [{ tag: "checklist", ...title, reset: false, elements }];
     if (elements.length === 1) { issue(ctx, "invalid_nesting", "单项清单按开关显示"); return elements; }
     return elements.length ? [{ tag: "checklist", ...title, ...boolAttr(ctx, attrs, "reset"), elements }] : invalid();
   }
-  if (children.length < 2 || (["tabs", "stats"].includes(name) && children.length > 6) || (name === "carousel" && children.length > 10)) return invalid();
+  if ((!preview && children.length < 2) || (["tabs", "stats"].includes(name) && children.length > 6) || (name === "carousel" && children.length > 10)) return invalid();
   if (name === "stats") {
     if (attrs.layout !== undefined && attrs.layout !== "grid") return invalid();
-    const elements = parseBody(body, ctx).filter(e => e.tag === "stat");
+    const source = preview ? children.map(c => c.open.raw).join("\n") : body;
+    const elements = parseBody(source, ctx).filter(e => e.tag === "stat");
     return elements.length === children.length ? [{ tag: "stats", ...(attrs.layout ? { layout: "grid" } : {}), elements }] : invalid();
   }
   if (name === "tabs") {
     const tabs = [];
-    for (const { open, inner } of children) {
+    for (const { open, inner, pending } of children) {
       for (const token of tokens(inner)) if (!["item", "badge", "stat", "stats", "callout", "progress", "share", "part", "trend", "series", "point", "bars", "timeline", "event", "br"].includes(token.name)) return invalid();
       const label = trim(attrStr(open.attrs, "label"));
       if (!label) return invalid();
       const elements = parseBody(inner, ctx) as import("./types.js").CardTabContent[];
-      tabs.push({ label, elements });
+      if (!pending || elements.length) tabs.push({ label, elements });
     }
+    if (preview && !tabs.length) return [];
     return [{ tag: "tabs", ...optionalText(attrs, "label"), tabs }];
   }
   if (name === "flashcards") {
@@ -3083,7 +3194,7 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
   }
   if (name === "carousel") {
     const slides = [];
-    for (const { open, inner } of children) {
+    for (const { open, inner, pending } of children) {
       const a = open.attrs;
       const title = trim(attrStr(a, "title"));
       if (!title) return invalid();
@@ -3091,7 +3202,7 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
         broken(ctx, "invalid_url", "轮播封面需要有效的 HTTPS 地址");
         return [{ tag: "div", text: trim(attrStr(a, "alt")) ?? title }];
       }
-      const { content, button } = tailButton(ctx, inner, true);
+      const { content, button } = pending ? {} : tailButton(ctx, inner, true);
       if (content) return invalid();
       const rating = parseDecimal(attrStr(a, "rating"));
       if ("rating" in a && !validScore(rating)) return broken(ctx, "invalid_rating", "静态评分无效");

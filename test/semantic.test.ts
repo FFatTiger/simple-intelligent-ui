@@ -16,17 +16,26 @@ const samples = [
   `<form name="q" paged>${fields}${button}</form>`,
   '<bars mode="range"><part label="A" min="3" max="9"/><part label="B" min="4" max="7"/></bars>',
 ];
-it.each(samples)("holds every atomic prefix of %s", body => {
+it.each(samples)("keeps every progressive prefix of %s read-only", body => {
   const complete = parse(body);
   expect(complete.issues).toEqual([]);
   expect(validateCard(complete.card)).toMatchObject({ ok: true });
+  let started = false;
   for (let i = 0; i < body.length; ++i) {
     const segment = parseReply("<card>" + body.slice(0, i), { streaming: true }).segments[0];
-    expect(segment, String(i)).toMatchObject({ streaming: true, issues: [], card: { body: { elements: [] } } });
+    expect(segment, String(i)).toMatchObject({ streaming: true, closed: false, issues: [] });
+    if (segment.type !== "card") throw Error();
+    expect(segment.card.body.elements.some(e => e.tag === "button")).toBe(false);
+    if (segment.card.body.elements.length) started = true;
+    else expect(started, String(i)).toBe(false);
   }
+  expect(started).toBe(true);
 });
-it("withholds paged sugar, partial images and quoted fake card tags", () => {
-  for (const source of [`<card paged>${fields}${button}`, '<card>![ok](https://a.com)\n![pending](https://a', '<card><slider label="foo > </card>" min="-']) {
+it("previews paged fields and withholds partial images and quoted fake card tags", () => {
+  expect(parseReply(`<card paged>${fields}${button}`, { streaming: true }).segments[0]).toMatchObject({
+    streaming: true, card: { body: { elements: [{ tag: "input" }, { tag: "rating" }] } },
+  });
+  for (const source of ['<card>![ok](https://a.com)\n![pending](https://a', '<card><slider label="foo > </card>" min="-']) {
     expect(parseReply(source, { streaming: true }).segments[0]).toMatchObject({ streaming: true, card: { body: { elements: [] } } });
   }
   expect(parseReply(`<card paged>${fields}${button}</card>`).issues).toEqual([]);

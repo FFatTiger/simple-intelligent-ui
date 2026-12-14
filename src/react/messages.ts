@@ -48,6 +48,7 @@ export interface CardMessages {
   selectDate: string;
   submitted: string;
   ended: string;
+  preparingChart?: string;
   writingCard: string;
   selectedCount: string;
   errorsSummary: string;
@@ -116,6 +117,7 @@ export const DEFAULT_CARD_MESSAGES: Required<CardMessages> = {
   selectDate: "Select date",
   submitted: "Submitted",
   ended: "Ended",
+  preparingChart: "Preparing chart…",
   writingCard: "Writing card…",
   selectedCount: "{count} selected",
   errorsSummary: "{count} field(s) need attention",
@@ -184,6 +186,7 @@ export const ZH_CARD_MESSAGES: Required<CardMessages> = {
   selectDate: "选择日期",
   submitted: "已提交",
   ended: "已结束",
+  preparingChart: "即将绘制曲线…",
   writingCard: "正在写卡片…",
   selectedCount: "已选 {count} 项",
   errorsSummary: "有 {count} 项需要检查",

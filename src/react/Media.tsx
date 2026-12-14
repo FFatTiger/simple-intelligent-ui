@@ -118,12 +118,12 @@ function Preview({ images, msg, enabled, index, className, more = 0, children }:
     {trigger && <Lightbox images={images} initial={start} msg={msg} trigger={trigger} close={() => open(null)} />}
   </>;
 }
-export function ImageGroup(props: Gallery & { thumb?: boolean }) {
+export function ImageGroup(props: Gallery & { thumb?: boolean; streaming?: boolean }) {
   const part=usePart();
   const count = props.images.length;
-  if (count === 1) return <Preview {...props} index={0} className={props.thumb ? "hc-item-thumb" : "hc-img"} />;
+  if (count === 1 && !props.streaming) return <Preview {...props} index={0} className={props.thumb ? "hc-item-thumb" : "hc-img"} />;
   return <div {...part("collage","hc-collage")} data-count={count}>{props.images.slice(0, 4).map((_, i) =>
-    <Preview key={i} {...props} index={i} className="hc-tile" more={i === 3 ? count - 4 : 0} />)}</div>;
+    <Preview key={i} {...props} index={i} className={count === 1 ? "hc-img" : "hc-tile"} more={i === 3 ? count - 4 : 0} />)}</div>;
 }
 
 export function Carousel({ selected, render, ...props }: Gallery & { selected: number; render: (i: number, cover: (source: string) => ReactNode) => ReactNode }) {

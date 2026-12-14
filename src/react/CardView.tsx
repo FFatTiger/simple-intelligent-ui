@@ -1474,33 +1474,38 @@ const isRow = (element: any) => element?.tag === "interactive_container" || (ele
 
 type Submit = (element?: any, formElements?: any[], directValue?: unknown, actionId?: string) => void;
 
-type ElementProps = { blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
+type ElementProps = { streaming?: boolean; blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
   const part=usePart();
   const { isDone, keepSubmitOnDone } = props;
   const { msg } = useCardCtx();
   const result: ReactNode[] = [];
   for (let index = 0; index < elements.length;) {
+    const start = index;
+    if (props.streaming && elements[index]?.tag === "collage") {
+      const images = elements[index++].images.map((e: any) => ({ src: e.src, alt: cardText(e.alt) }));
+      result.push(<ImageGroup key={`images-${start}`} streaming images={images} msg={msg} enabled={false} />);
+      continue;
+    }
     if (elements[index]?.tag === "img" && safeHttps(elements[index].src)) {
-      const start = index;
       const images = [];
       while (elements[index]?.tag === "img" && safeHttps(elements[index].src) && images.length < 12) {
         const image = elements[index++];
         images.push({ src: image.src, alt: cardText(image.alt) });
       }
-      result.push(<ImageGroup key={`images-${start}`} images={images} msg={msg} enabled={props.canNavigate} />);
+      result.push(<ImageGroup key={`images-${start}`} images={images} streaming={props.streaming} msg={msg} enabled={props.canNavigate} />);
       continue;
     }
     if (elements[index]?.tag === "stat") {
       const stats: any[] = [];
       while (elements[index]?.tag === "stat") stats.push(elements[index++]);
-      result.push(<div className="hc-stats" data-count={stats.length} key={`stats-${index}`}>{stats.map((element, statIndex) => <CardStatView key={element.element_id ?? statIndex} element={element} />)}</div>);
+      result.push(<div className="hc-stats" data-count={stats.length} key={`stats-${start}`}>{stats.map((element, statIndex) => <CardStatView key={element.element_id ?? statIndex} element={element} />)}</div>);
       continue;
     }
     if (elements[index]?.tag === "item") {
       const items: any[] = [];
       while (elements[index]?.tag === "item") items.push(elements[index++]);
-      result.push(<div className="hc-items" key={`items-${index}`}>{items.map((element, itemIndex) => <CardElementView key={element.element_id ?? itemIndex} element={element} {...props} />)}</div>);
+      result.push(<div className="hc-items" key={`items-${start}`}>{items.map((element, itemIndex) => <CardElementView key={element.element_id ?? itemIndex} element={element} {...props} />)}</div>);
       continue;
     }
     if (elements[index]?.tag === "button") {
@@ -1510,11 +1515,10 @@ function CardElementList({ elements, ...props }: ElementProps & { elements: any[
       if (!buttons.length) continue;
       // 三个以上、或字多到一行放不下的按钮：竖着排成一列，不让它们折成参差的两行
       const textLength = buttons.reduce((sum, element) => sum + String(typeof element.text === "string" ? element.text : element.text?.content ?? "").length, 0);
-      result.push(<div {...part("actions",`hc-actions${buttons.length >= 3 || textLength > 20 ? " stack" : ""}`)} key={`actions-${index}`}>{buttons.map((element, buttonIndex) => <CardElementView key={element.action_id ?? element.element_id ?? buttonIndex} element={element} {...props} />)}</div>);
+      result.push(<div {...part("actions",`hc-actions${buttons.length >= 3 || textLength > 20 ? " stack" : ""}`)} key={`actions-${start}`}>{buttons.map((element, buttonIndex) => <CardElementView key={element.action_id ?? element.element_id ?? buttonIndex} element={element} {...props} />)}</div>);
       continue;
     }
     if (elements[index]?.tag === "collapsible_panel") {
-      const start = index;
       while (elements[index]?.tag === "collapsible_panel") index++;
       result.push(<PanelGroup key={`panels-${start}`} panels={elements.slice(start, index)} {...props} />);
       continue;
@@ -1522,11 +1526,11 @@ function CardElementList({ elements, ...props }: ElementProps & { elements: any[
     if (isRow(elements[index])) {
       const rows: any[] = [];
       while (isRow(elements[index]) || elements[index]?.tag === "collapsible_panel") rows.push(elements[index++]);
-      result.push(<div className="hc-group" key={`group-${index}`}>{rows.map((element, rowIndex) => <CardElementView key={element.element_id ?? rowIndex} element={element} {...props} />)}</div>);
+      result.push(<div className="hc-group" key={`group-${start}`}>{rows.map((element, rowIndex) => <CardElementView key={element.element_id ?? rowIndex} element={element} {...props} />)}</div>);
       continue;
     }
     const element = elements[index++];
-    const definition = ["tabs", "flashcards", "carousel", "collage"].includes(element.tag) ? JSON.stringify(element) : "";
+    const definition = !props.streaming && ["tabs", "flashcards", "carousel", "collage"].includes(element.tag) ? JSON.stringify(element) : "";
     result.push(<CardElementView key={`${element.element_id ?? index}:${definition}`} element={element} {...props} />);
   }
   return <>{result}</>;
@@ -1572,6 +1576,12 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag==='steps') return <TabViews {...props} initial={(element.initial_step??1)-1} element={{tag:'tabs', tabs:element.steps.map((s:any)=>({label:s.title,elements:s.elements}))}} />;
   if (element.tag === "tabs") return <TabViews element={element} {...props} />;
   if (element.tag === "flashcards") return <Study element={element} enabled={canNavigate} />;
+  if (props.streaming && element.tag === "trend" && element.x_field) return (
+    <div className="hc-trend hc-chart-skeleton">
+      {element.title && <div className="hc-trend-title">{cardText(element.title)}</div>}
+      <div role="status">{msg("preparingChart")}</div>
+    </div>
+  );
   if(element[missing]) return <div className="hc-empty">—</div>;
   if(element.tag==='calc')return null;
   if(element.tag==='when') return element[visible]?<CardElementList elements={element.elements} {...props}/>:null;
@@ -1771,7 +1781,7 @@ export interface CardViewProps extends Appearance {
   disableIncompleteSubmit?: boolean;
   /** Render as read-only (disables all interactive controls). */
   readOnly?: boolean;
-  /** Show a title skeleton while the card is still streaming. */
+  /** Render a stable, read-only preview while the card is streaming. */
   skeleton?: boolean;
   className?: string;
   /** Optional banner rendered above the card header. */
@@ -1801,8 +1811,14 @@ export interface CardViewProps extends Appearance {
 export function CardView(props: CardViewProps) {
   const { id, source } = props.record ?? {};
   const sourceCard=props.record?.card??props.card;
-  const plan=useMemo(()=>compileCard(sourceCard??{body:{elements:[]}},{formulas:!props.skeleton && props.formulas!==false,hiddenExtraFieldKeys:props.hiddenExtraFieldKeys}),[sourceCard,props.formulas,props.hiddenExtraFieldKeys,props.skeleton]);
-  const identity = useMemo(() => id && id !== "inline" ? id : source ? `${source.itemId}-${source.cardIndex}-${source.digest}` : `local-${JSON.stringify(plan.card)}`, [id,source,plan]);
+  const plan = useMemo(() => compileCard(sourceCard ?? { body: { elements: [] } }, {
+    formulas: props.formulas, hiddenExtraFieldKeys: props.hiddenExtraFieldKeys,
+  }, props.skeleton), [sourceCard, props.formulas, props.hiddenExtraFieldKeys, props.skeleton]);
+  const identity = useMemo(() => {
+    if (id && id !== "inline") return id;
+    if (source) return `${source.itemId}-${source.cardIndex}-${source.digest}`;
+    return props.skeleton ? "streaming" : `local-${JSON.stringify(plan.card)}`;
+  }, [id, source, plan, props.skeleton]);
   const {part,renderers}=useTheme(props);
   const root=useRef<HTMLDivElement>(null);
   return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root} plan={plan}/></InstanceTheme.Provider>;
@@ -1831,7 +1847,7 @@ function CardInstance({
 }: CardViewProps & {plan:ReturnType<typeof compileCard>;cardRef:React.RefObject<HTMLDivElement|null>}) {
   const part=usePart();
 
-  readOnly=readOnly||plan.invalid;
+  readOnly = readOnly || skeleton || plan.invalid;
   const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
   const ctxValue = useMemo<CardRenderCtx>(
@@ -2207,7 +2223,7 @@ function CardInstance({
 
   return (
     <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
-      <div ref={cardRef} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
+      <div ref={cardRef} data-streaming={skeleton ? "true" : undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
         {sourceHeader}
         <div {...part("header","hc-head")}>
           <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
@@ -2217,7 +2233,13 @@ function CardInstance({
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div {...part("body","hc-elements")}><CardElementList blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
+        <div {...part("body","hc-elements")}>
+          {skeleton && !elements.length && record.card.header?.title && (
+            <div className="hc-skeleton-body" role="status" aria-label={msg("writingCard")}><span /><span /><span /></div>
+          )}
+          <CardElementList streaming={skeleton} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
+        </div>
+        {skeleton && elements.length > 0 && <div className="hc-streaming-tail" role="status" aria-label={msg("writingCard")} />}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}

@@ -1454,3 +1454,5 @@
 .hc .hc-step-footer button:disabled { opacity:1; color:var(--_siu-text3); background:var(--_siu-field); cursor:default; }
 @media (hover:hover) and (pointer:fine) { .hc .hc-step-footer button:enabled:hover { box-shadow:0 1px 4px var(--_siu-shadow); } }
 .hc .hc-study-controls > .hc-local { min-inline-size:44px; min-block-size:44px; flex:none; }
+.hc .hc-image-gate,.hc-lightbox .hc-image-gate { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:44px; min-width:0; max-width:100%; gap:4px; padding:10px; background:var(--_siu-field); color:var(--_siu-text); border-radius:12px; overflow-wrap:anywhere; font:inherit; }
+.hc .hc-image-gate small { color:var(--_siu-text2); }

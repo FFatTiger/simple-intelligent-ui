@@ -9,6 +9,7 @@ export interface CardMessages {
   invalidValue?: string;
   previousStep?:string;
   nextStep?:string;
+  loadImage?:string;
   previous?: string;
   next?: string;
   pageOf?: string;
@@ -75,6 +76,7 @@ export const DEFAULT_CARD_MESSAGES: Required<CardMessages> = {
   stars: "Star {count} of 5",
   invalidStep: "Choose a valid step",
   invalidValue: "Enter a valid value",
+  loadImage:"Load image",
   previousStep:"Previous", nextStep:"Next",
   previous: "Previous",
   next: "Next",
@@ -142,6 +144,7 @@ export const ZH_CARD_MESSAGES: Required<CardMessages> = {
   stars: "第 {count} 星，共 5 星",
   invalidStep: "请选择有效刻度",
   invalidValue: "请输入有效值",
+  loadImage:"加载图片",
   previousStep:"上一步", nextStep:"下一步",
   previous: "上一题",
   next: "下一题",

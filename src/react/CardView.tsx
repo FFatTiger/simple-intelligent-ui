@@ -1,8 +1,11 @@
+import {flattenCard} from '../card-tree.js';
+import {validFieldValue} from '../formula.js';
+import {fragments} from '../fragments.js';
 import { rows, niceTrendTicks, type Sample } from '../sampling.js';
 import { compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
 import { type FragmentToken } from '../fragments.js';
 import { badgeToneName } from '../inline-cards.js';
-import { Carousel, ImageGroup } from "./Media.js";
+import { Carousel, ImageGroup,MediaPolicy,useImagePolicy } from "./Media.js";
 import { rangeLabelIndices } from "./range-axis.js";
 import { useChartTooltip } from "./ChartTooltip.js";
 import { safeHttps } from "../semantic.js";
@@ -60,7 +63,9 @@ function useCardCtx(): CardRenderCtx {
 }
 
 function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) {
-  const { renderMarkdown } = useCardCtx();
+  const { renderMarkdown,msg } = useCardCtx();
+  const click=useImagePolicy();
+  if(click && !parts) parts=fragments(props.text);
   if(!parts) return <>{renderMarkdown(props)}</>;
   const Wrapper=props.inline?'span':'div';
   let strong=false,em=false;
@@ -70,6 +75,7 @@ function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) 
     let child:ReactNode=part.source;
     if(kind==='strong' && totals.strong-- > (strong?0:1)){strong=!strong;return null}
     if(kind==='em' && totals.em-- > (em?0:1)){em=!em;return null}
+    if(kind==='image' && safeHttps(url)) child=<ImageGroup images={[{src:url,alt:text}]} msg={msg} enabled/>;
     if(kind==='value') child=text;
     if(kind==='code') child=<code>{text}</code>;
     if(kind==='link' && safeHttps(url)) child=<a href={url} target="_blank" rel="noopener noreferrer">{text}</a>;
@@ -1459,7 +1465,7 @@ const isRow = (element: any) => element?.tag === "interactive_container" || (ele
 
 type Submit = (element?: any, formElements?: any[], directValue?: unknown, actionId?: string) => void;
 
-type ElementProps = { readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
+type ElementProps = { blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
   const { isDone, keepSubmitOnDone } = props;
   const { msg } = useCardCtx();
@@ -1538,6 +1544,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   const { msg } = useCardCtx();
   const labelId = useId();
   const field = typeof element.name === "string" ? element.name : undefined;
+  const click=useImagePolicy();
   const interactive: boolean = isCardField(element);
   const inForm = Boolean(formElements);
   if (element.tag === "checklist") return <Checklist element={element} {...props} />;
@@ -1601,7 +1608,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag === "item") {
     const desc = element.description ? cardText(element.description) : "";
     const urlBehavior = element.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
-    const hasClick = urlBehavior ? canNavigate : !disabled && Boolean(element.behaviors?.length);
+    const hasClick = urlBehavior ? canNavigate : !disabled && !props.blocked && Boolean(element.behaviors?.length);
     const onItemClick = () => {
       if (!hasClick) return;
       if (urlBehavior) openUrl(urlBehavior);
@@ -1609,7 +1616,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     };
     const iconName: CardIconName | undefined = typeof element.icon === "string" && isCardIconName(element.icon) ? element.icon : undefined;
     return <div className={`hc-item${hasClick ? " hc-clickable" : ""}`} onClick={hasClick ? onItemClick : undefined}>
-      {safeHttps(element.thumb) ? <ImageGroup thumb images={[{ src: element.thumb, alt: cardText(element.title) }]} msg={msg} enabled={canNavigate} /> : typeof element.thumb === "string" && /^data:image\//i.test(element.thumb) ? <img className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
+      {safeHttps(element.thumb) ? <ImageGroup thumb images={[{ src: element.thumb, alt: cardText(element.title) }]} msg={msg} enabled={canNavigate} /> : !click && typeof element.thumb === "string" && /^data:image\/(?:png|gif|webp|jpeg|jpg);/i.test(element.thumb) ? <img referrerPolicy="no-referrer" className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
       <div className="hc-item-main">
         <div className="hc-item-title">{cardText(element.title)}</div>
         {desc ? <div className="hc-item-desc">{element[richText]?<CardMd inline text={desc} parts={element[richText]}/>:desc}</div> : null}
@@ -1654,7 +1661,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   // 整块可点的容器才有手型光标；只是拿它拼一行的（两行字 + 右侧小字）没有 behaviors，不像能点
   if (element.tag === "interactive_container") {
     const urlBehavior = element.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
-    const clickable = urlBehavior ? canNavigate : !disabled && Boolean(element.behaviors?.length);
+    const clickable = urlBehavior ? canNavigate : !disabled && !props.blocked && Boolean(element.behaviors?.length);
     return <div className={`hc-interactive${clickable ? " hc-clickable" : ""}`} onClick={() => { if (!clickable) return; if (urlBehavior) openUrl(urlBehavior); }}>{(element.elements ?? []).map((child: any, index: number) => <CardElementView key={child.element_id ?? index} element={child} {...props} />)}</div>;
   }
   if (element.tag === "button") {
@@ -1681,7 +1688,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
       return wrap(<button aria-describedby={hint ? labelId : undefined} type="button" className={`hob-btn${buttonTypeClass}`} disabled={!canNavigate} onClick={(event) => { event.preventDefault(); if (!canNavigate) return; openUrl(btnAction.url); }}>{cardText(element.text)}</button>);
     }
     if (isDone && !keepSubmitOnDone && element.form_action_type === "submit") return null;
-    const buttonDisabled = disabled || Boolean(element.form_action_type === "submit" && formIncomplete);
+    const buttonDisabled = disabled || props.blocked || Boolean(element.form_action_type === "submit" && formIncomplete);
     const chosen = isDone && (chosenActionId ? element.action_id === chosenActionId : chosenButton === element);
     return wrap(<button aria-describedby={hint ? labelId : undefined} type={element.form_action_type === "submit" ? "submit" : "button"} className={`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>);
   }
@@ -1716,7 +1723,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
         value={values[field]}
         unmatchedValue={unmatchedValues[field]}
         onChange={change}
-        disabled={disabled}
+        disabled={disabled || !!(isQuickSelect && props.blocked)}
         isDone={isDone}
         quickChoice={isQuickSelect}
         chosenActionId={isQuickSelect ? chosenActionId : undefined}
@@ -1759,6 +1766,9 @@ export interface CardViewProps {
   /** Optional banner rendered above the card header. */
   sourceHeader?: ReactNode;
   /** Extra result keys to hide from the fallback summary list. */
+  initialValues?:Record<string,unknown>;
+  disabledReason?:string;
+  imagePolicy?:'auto'|'click';
   formulas?: boolean;
   hiddenExtraFieldKeys?: readonly string[];
   /** Custom Markdown renderer for card markdown blocks, subtitles, and callouts. */
@@ -1775,7 +1785,7 @@ export interface CardViewProps {
 
 export function CardView(props: CardViewProps) {
   const { id, source } = props.record ?? {};
-  const identity = id && id !== "inline" ? id : source ? `${source.itemId}-${source.cardIndex}-${source.digest}` : "local";
+  const identity = id && id !== "inline" ? id : source ? `${source.itemId}-${source.cardIndex}-${source.digest}` : `local-${JSON.stringify(props.record?.card??props.card)}`;
   return <CardInstance key={identity} {...props} />;
 }
 
@@ -1792,7 +1802,7 @@ function CardInstance({
   skeleton = false,
   className = "",
   sourceHeader,
-  formulas,hiddenExtraFieldKeys,
+  initialValues:draft,disabledReason,imagePolicy,formulas,hiddenExtraFieldKeys,
   renderMarkdown,
   renderIcon,
   messages,
@@ -1811,7 +1821,16 @@ function CardInstance({
   const isAssistantMode = mode === "assistant";
   const isQuickChoice = isAssistantMode && cardIsQuickChoice(record.card);
   const persistValues = isAssistantMode && Boolean(onValuesChange) && !readOnly && !isQuickChoice;
-  const [values, setValues] = useState<Record<string, unknown>>(() => ({ ...initialValues(record.card), ...(record.values ?? {}) }));
+  const blocked=!!disabledReason?.trim();
+  const [values, setValues] = useState<Record<string, unknown>>(() => {
+    const initial=initialValues(record.card);
+    if(record.status==='open' && draft) for(const field of flattenCard(record.card.body.elements)) {
+      if(!isCardField(field)||!field.name||!Object.hasOwn(draft,field.name)||hiddenExtraFieldKeys?.includes(field.name))continue;
+      const v=draft[field.name];
+      if(validFieldValue(field,v) && v!==CUSTOM_OPTION_VALUE)initial[field.name]=v;
+    }
+    return {...initial,...record.values};
+  });
   const [errors, setErrors] = useState<Record<string, string>>(record.feedback?.errors ?? {});
   const [busy, setBusy] = useState(false);
   const [saveFailure, setSaveFailure] = useState<CardFailure | null>(null);
@@ -1833,7 +1852,7 @@ function CardInstance({
   const onValuesChangeRef = useRef(onValuesChange);
   onValuesChangeRef.current = onValuesChange;
   const onActionRef = useRef(onAction);
-  onActionRef.current = onAction;
+  onActionRef.current = blocked || readOnly || skeleton || record.processing?undefined:onAction;
 
   /** Merge server values on version conflict: overwrite fields changed remotely, preserve local edits to other fields. */
   const applyConflictCard = (latest: CardState) => {
@@ -2111,6 +2130,7 @@ function CardInstance({
   };
   const submit: Submit = async (element, formElements, directValue, explicitActionId) => {
     if (disabled || submitting.current) return;
+    if(blocked)return;
     if (disableIncompleteSubmit && element?.form_action_type === "submit" && formElements && !isFormComplete(formElements, values)) return;
     const shouldValidate = !element || element.tag === "form" || element.form_action_type === "submit";
     const validation = { ...errors, ...validateElements(formElements ?? [], values, msg, shouldValidate) };
@@ -2166,7 +2186,7 @@ function CardInstance({
   const showSubmittedBadge = !readOnly && isDone && !doneState?.ended;
 
   return (
-    <CardRenderContext.Provider value={ctxValue}>
+    <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
       <div ref={cardRef} className={`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`}>
         {sourceHeader}
         <div className="hc-head">
@@ -2175,8 +2195,9 @@ function CardInstance({
           {doneState?.ended ? <span className="hob-tag hc-ended-tag">{msg("ended")}</span> : null}
         </div>
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
+        {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div className="hc-elements"><CardElementList elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
+        <div className="hc-elements"><CardElementList blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}
@@ -2184,7 +2205,7 @@ function CardInstance({
         {submitFailure ? <div className="hc-fail hc-fail-submit" role="alert">
           <Icon name="alert" size={14} />
           <span className="hc-fail-text">{submitFailure.text}</span>
-          {submitFailure.final ? null : <button type="button" className="hc-fail-retry" disabled={busy} onClick={() => submitRetryRef.current?.()}>{msg("retry")}</button>}
+          {submitFailure.final ? null : <button type="button" className="hc-fail-retry" disabled={busy||blocked||disabled} onClick={() => submitRetryRef.current?.()}>{msg("retry")}</button>}
         </div> : null}
         {saveFailure ? <div className="hc-fail hc-fail-save" role="alert">
           <Icon name="alert" size={14} />
@@ -2194,7 +2215,7 @@ function CardInstance({
         {record.feedback?.toast ? <div className={`hc-toast ${record.feedback.toast.type}`}>{record.feedback.toast.content}</div> : null}
         {busy ? <div className="hc-loading"><Icon name="spin" className="spin" size={14} />{msg("processing")}</div> : null}
       </div>
-    </CardRenderContext.Provider>
+    </CardRenderContext.Provider></MediaPolicy>
   );
 }
 

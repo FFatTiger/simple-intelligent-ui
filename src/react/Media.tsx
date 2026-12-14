@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { safeHttps } from "../semantic.js";
 import { inheritPalette } from "./ChartTooltip.js";
@@ -9,6 +9,21 @@ type Message = ReturnType<typeof createMessageLookup>;
 type Image = { src: string; alt: string };
 type Gallery = { images: Image[]; msg: Message; enabled: boolean };
 
+const ImageAccess=createContext<{click:boolean; allowed:ReadonlySet<string>; grant:(url:string)=>void}>({click:false,allowed:new Set(),grant:()=>{}});
+export function MediaPolicy({click,children}:{click:boolean;children:ReactNode}) {
+  const [allowed,set]=useState(new Set<string>());
+  return <ImageAccess.Provider value={{click,allowed,grant:url=>set(prev=>new Set([...prev,url]))}}>{children}</ImageAccess.Provider>;
+}
+export const useImagePolicy=()=>useContext(ImageAccess).click;
+function useGate(image:Image|undefined,msg:Message,enabled=true) {
+  const {click,allowed,grant}=useContext(ImageAccess);
+  if(!click || !image || !safeHttps(image.src))return null;
+  const url=new URL(image.src);
+  if(allowed.has(url.href))return null;
+  return <button type="button" className="hc-image-gate" disabled={!enabled} onClick={ev=>{ev.stopPropagation(); if(safeHttps(image.src))grant(url.href)}}>
+    <span>{image.alt}</span><small>{url.host}</small><strong>{msg('loadImage')}</strong>
+  </button>;
+}
 function CardImage({ image: { src, alt }, msg, large = false, more = 0 }: { image: Image; msg: Message; large?: boolean; more?: number }) {
   const [status, set] = useState<"loading" | "ready" | "failed">("loading");
   const ref = useRef<HTMLImageElement>(null);
@@ -57,6 +72,7 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
     select(next);
   };
   const image = images[index];
+  const gate=useGate(image,msg);
   if (!image || typeof document === "undefined") return null;
   return createPortal(<div ref={root} className="hc-lightbox" role="dialog" aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
     onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
@@ -74,7 +90,7 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
       }
     }}>
     <button type="button" className="hc-close-preview" aria-label={msg("closePreview")} onClick={close}><CardIcon name="close" /></button>
-    <CardImage key={image.src} image={image} msg={msg} large />
+    {gate??<CardImage key={image.src} image={image} msg={msg} large />}
     <div className="hc-img-nav">
       <button type="button" aria-label={msg("previousImage")} disabled={!index} onClick={() => move(-1)}>‹</button>
       <span aria-live="polite">{index + 1}/{images.length} · {image.alt}</span>
@@ -86,6 +102,8 @@ function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabl
 function Preview({ images, msg, enabled, index, className, more = 0, children }: Gallery & { index: number; className: string; more?: number; children?: ReactNode }) {
   const [trigger, open] = useState<HTMLElement | null>(null);
   const image = images[index];
+  const gate=useGate(image,msg,enabled);
+  if(gate)return gate;
   if (!image) return null;
   const start = more ? 4 : index;
   return <>

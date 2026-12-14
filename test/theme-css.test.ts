@@ -17,3 +17,14 @@ it("raises the selected step in both ancestor and card-local dark themes", () =>
   const raised = 'background:color-mix(in srgb,var(--_siu-field) 90%,var(--_siu-text));';
   expect(css).toContain(`:is(.dark,[data-theme="dark"]) .hc ${step},.hc[data-theme="dark"] ${step}{${raised}}`);
 });
+
+it("keeps the empty part of the slider track apart from the card in both themes", () => {
+  const track = (share: string) =>
+    `--_siu-slider-track:var(--siu-slider-track,color-mix(in srgb,var(--_siu-text) ${share},var(--_siu-field)));`;
+  expect(css).toContain(`.hc .hc-numeric{--_siu-control:var(--siu-control,var(--_siu-user)); ${track("10%")}}`);
+  expect(css).toContain(
+    `:is(.dark,[data-theme="dark"]) .hc .hc-numeric,.hc[data-theme="dark"] .hc-numeric{${track("17%")}}`,
+  );
+  expect(css).toContain(".hc .hc-numeric .hc-meter{height:4px; background:var(--_siu-slider-track);}");
+  expect(css).toMatch(/--_siu-track:linear-gradient\([^;]*var\(--_siu-slider-track\) var\(--_siu-percent\)\);/);
+});

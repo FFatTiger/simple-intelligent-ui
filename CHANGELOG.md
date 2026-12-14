@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Chained comparisons such as `1 < x < 10` are rejected with a `chained_comparison` issue instead of comparing `true`/`false` with the last number, which made the range check pass for any `x`.
 - Line charts whose values are all positive (or all negative) no longer pad the axis across zero.
+- The empty part of the slider track is visible against the card in light and dark themes; `--siu-slider-track` still overrides it.
 
 ## [0.2.0] - 2026-12-14
 

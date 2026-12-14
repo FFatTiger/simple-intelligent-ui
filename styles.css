@@ -1477,12 +1477,14 @@
 .hc .hc-image-gate,.hc-lightbox .hc-image-gate { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:44px; min-width:0; max-width:100%; gap:4px; padding:10px; background:var(--_siu-field); color:var(--_siu-text); border-radius:12px; overflow-wrap:anywhere; font:inherit; }
 .hc .hc-image-gate small { color:var(--_siu-text2); }
 .hc :is(.hc-slide,.hc-accordion-items,.hc-stats-grid .hc-stat,.hc-study .hc-face) { background-color:var(--siu-inner-bg,var(--_siu-card)); }
-.hc .hc-numeric { --_siu-control:var(--siu-control,var(--_siu-user)); }
-.hc .hc-numeric .hc-meter { height:4px; background:var(--siu-slider-track,var(--_siu-field)); }
+.hc .hc-numeric { --_siu-control:var(--siu-control,var(--_siu-user)); --_siu-slider-track:var(--siu-slider-track,color-mix(in srgb, var(--_siu-text) 10%, var(--_siu-field))); }
+:is(.dark, [data-theme="dark"]) .hc .hc-numeric,
+.hc[data-theme="dark"] .hc-numeric { --_siu-slider-track:var(--siu-slider-track,color-mix(in srgb, var(--_siu-text) 17%, var(--_siu-field))); }
+.hc .hc-numeric .hc-meter { height:4px; background:var(--_siu-slider-track); }
 .hc .hc-numeric .hc-meter > div { background:var(--siu-slider-fill,var(--_siu-control)); }
 .hc .hc-numeric input[type=range] { accent-color:var(--siu-control,var(--_siu-user)); }
 @media (forced-colors:none) {
-  .hc .hc-numeric input[type=range] { appearance:none; cursor:pointer; background:transparent; padding:0; border:none; --_siu-track:linear-gradient(to right,var(--siu-slider-fill,var(--_siu-control)) var(--_siu-percent),var(--siu-slider-track,var(--_siu-field)) var(--_siu-percent)); }
+  .hc .hc-numeric input[type=range] { appearance:none; cursor:pointer; background:transparent; padding:0; border:none; --_siu-track:linear-gradient(to right,var(--siu-slider-fill,var(--_siu-control)) var(--_siu-percent),var(--_siu-slider-track) var(--_siu-percent)); }
   .hc .hc-numeric input::-webkit-slider-runnable-track { height:4px; border-radius:99px; background:var(--_siu-track); }
   .hc .hc-numeric input::-moz-range-track { height:4px; border-radius:99px; background:var(--_siu-track); }
   .hc .hc-numeric input::-webkit-slider-thumb { appearance:none; height:18px; width:18px; margin-top:-7px; border-radius:50%; background:var(--siu-slider-thumb,var(--_siu-control)); }

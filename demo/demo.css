@@ -93,8 +93,72 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   --siu-border: 1px solid var(--d-line);
   --siu-card-shadow: 0 12px 32px -12px rgb(0 0 0 / .45);
 }
-.d-play[data-streaming="true"] .hc {
-  --siu-border: 1px solid color-mix(in srgb, var(--d-live) 34%, var(--d-line));
+.d-play .hc[data-streaming="true"] {
+  --siu-border: 1px solid color-mix(in srgb, var(--d-live) 52%, var(--d-line));
+  --siu-card-shadow:
+    0 0 0 2px color-mix(in srgb, var(--d-live) 15%, transparent),
+    0 10px 30px -10px color-mix(in srgb, var(--d-live) 30%, rgb(0 0 0 / .09));
+}
+.dark .d-play .hc[data-streaming="true"] {
+  --siu-border: 1px solid color-mix(in srgb, var(--d-live) 48%, var(--d-line));
+  --siu-card-shadow:
+    0 0 0 2px color-mix(in srgb, var(--d-live) 16%, transparent),
+    0 14px 36px -10px color-mix(in srgb, var(--d-live) 28%, rgb(0 0 0 / .5));
+}
+/* Strengthen streaming sheen in light mode where 5% gray blends into pure white.
+ * multiply keeps dark text razor-sharp while letting the pure white card surface gleam through the core. */
+.d-play .hc[data-streaming="true"] .hc-stream-sheen::before {
+  background: linear-gradient(
+    108deg,
+    transparent 12%,
+    color-mix(in srgb, var(--d-live) 6%, transparent) 28%,
+    color-mix(in srgb, var(--d-live) 14%, transparent) 44%,
+    transparent 51%,
+    color-mix(in srgb, var(--d-live) 10%, transparent) 58%,
+    color-mix(in srgb, var(--d-live) 4%, transparent) 72%,
+    transparent 86%
+  );
+  mix-blend-mode: multiply;
+  animation-duration: 1.4s;
+  animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+}
+.dark .d-play .hc[data-streaming="true"] .hc-stream-sheen::before {
+  background: linear-gradient(
+    108deg,
+    transparent 10%,
+    rgb(255 255 255 / 4%) 32%,
+    color-mix(in srgb, var(--d-live) 14%, rgb(255 255 255 / 11%)) 50%,
+    rgb(255 255 255 / 4%) 68%,
+    transparent 88%
+  );
+  mix-blend-mode: normal;
+  animation-duration: 1.4s;
+  animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+}
+.d-play .hc[data-streaming="true"] .hc-stream-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    color-mix(in srgb, var(--d-live) 34%, transparent) 24%,
+    color-mix(in srgb, var(--d-live) 92%, #fff) 50%,
+    color-mix(in srgb, var(--d-live) 34%, transparent) 76%,
+    transparent 96%
+  );
+  animation: hc-sheen 1.4s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.dark .d-play .hc[data-streaming="true"] .hc-stream-sheen::after {
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    color-mix(in srgb, var(--d-live) 30%, transparent) 24%,
+    color-mix(in srgb, var(--d-live) 75%, #fff) 50%,
+    color-mix(in srgb, var(--d-live) 30%, transparent) 76%,
+    transparent 96%
+  );
 }
 .d-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: #40946f; }
 .dark .d-dot { background: #72c89f; }
@@ -374,6 +438,9 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .d-bar { transition: border-color .2s; }
+  .d-play .hc { transition: border-color .35s ease, box-shadow .35s ease; }
+  .d-play .hc[data-streaming="true"] { animation: stream-halo 1.6s ease-in-out infinite; }
+  .dark .d-play .hc[data-streaming="true"] { animation-name: stream-halo-dark; }
   .d-dot-track { transition: width .34s cubic-bezier(.22, 1, .36, 1), background-color .18s ease; }
   .d-dot-fill.is-streaming { transition: transform .11s linear; }
   .d-dot-fill.is-holding { animation: banner-fill linear forwards; }
@@ -385,6 +452,30 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   .d-arrow { transition: transform .2s; }
   @keyframes reveal { from { opacity: 0; transform: translateY(5px); } }
   @keyframes banner-fill { from { transform: scaleX(var(--d-from, .42)); } to { transform: scaleX(1); } }
+  @keyframes stream-halo {
+    0%, 100% {
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--d-live) 16%, transparent),
+        0 4px 16px -6px color-mix(in srgb, var(--d-live) 20%, rgb(0 0 0 / .08));
+    }
+    50% {
+      box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--d-live) 18%, transparent),
+        0 14px 36px -8px color-mix(in srgb, var(--d-live) 38%, rgb(0 0 0 / .10));
+    }
+  }
+  @keyframes stream-halo-dark {
+    0%, 100% {
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--d-live) 16%, transparent),
+        0 10px 28px -10px color-mix(in srgb, var(--d-live) 18%, rgb(0 0 0 / .45));
+    }
+    50% {
+      box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--d-live) 20%, transparent),
+        0 16px 40px -8px color-mix(in srgb, var(--d-live) 34%, rgb(0 0 0 / .55));
+    }
+  }
   @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--d-live) 35%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
   @keyframes blink { 50% { opacity: .12; } }
 }

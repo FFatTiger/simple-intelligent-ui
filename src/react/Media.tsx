@@ -126,6 +126,13 @@ export function ImageGroup(props: Gallery & { thumb?: boolean; streaming?: boole
     <Preview key={i} {...props} index={i} className={count === 1 ? "hc-img" : "hc-tile"} more={i === 3 ? count - 4 : 0} />)}</div>;
 }
 
+// Align the leading slide with the native snap inset so the previous arrow
+// rests over the exposed edge, clear of the slide title.
+function slideStops(track: HTMLElement) {
+  const inset = parseFloat(getComputedStyle(track).scrollPaddingLeft) || 0;
+  return Array.from(track.children, child => Math.max(0, (child as HTMLElement).offsetLeft - inset));
+}
+
 export function Carousel({ selected, render, ...props }: Gallery & { selected: number; render: (i: number, cover: (source: string) => ReactNode) => ReactNode }) {
   const part=usePart();
   const track = useRef<HTMLDivElement>(null);
@@ -137,25 +144,24 @@ export function Carousel({ selected, render, ...props }: Gallery & { selected: n
     const left = el.scrollLeft;
     const max = el.scrollWidth - el.clientWidth;
     const end = left >= max - 1;
-    const positions = Array.from(el.children, c => (c as HTMLElement).offsetLeft);
+    const positions = slideStops(el);
     const index = end && max > 1 ? positions.length - 1 : positions.reduce((best, pos, i) => Math.abs(pos - left) < Math.abs(positions[best] - left) ? i : best, 0);
     setAt({ index, start: left < 1, end });
   };
-  const scroll = (index: number, smooth = true) => {
+  const scroll = (left: number, smooth = true) => {
     const el = track.current;
     if (!el) return;
-    const page = el.children[index] as HTMLElement | undefined;
-    el.scrollTo({ left: page?.offsetLeft ?? 0, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    el.scrollTo({ left, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
   };
   const jump = (delta: number) => {
     const el = track.current!;
-    const positions = Array.from(el.children, c => (c as HTMLElement).offsetLeft);
+    const positions = slideStops(el);
     const i = delta > 0 ? positions.findIndex(x => x > el.scrollLeft + 1) : positions.findLastIndex(x => x < el.scrollLeft - 1);
-    if (i >= 0) scroll(i);
+    if (i >= 0) scroll(positions[i]);
   };
   useEffect(() => {
     const el = track.current!;
-    if (selected >= 0) scroll(selected, false);
+    if (selected >= 0) scroll(slideStops(el)[selected] ?? 0, false);
     sync();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(sync);
@@ -163,15 +169,21 @@ export function Carousel({ selected, render, ...props }: Gallery & { selected: n
     return () => observer.disconnect();
   }, [selected, images.length]);
   return <div {...part("carousel","hc-carousel")}>
-    <div ref={track} className="hc-track" data-siu-gesture="" onScroll={sync} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
-      {images.map((image, i) => <div key={i} className="hc-slide">{render(i, source => <Preview {...props} index={i} className="hc-cover">
-        {source && <span className="hc-credit">{source}</span>}
-      </Preview>)}</div>)}
+    <div className="hc-carousel-stage" data-siu-gesture="" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
+      <div ref={track} className="hc-track" onScroll={sync}>
+        {images.map((_, i) => <div key={i} className="hc-slide">{render(i, source => <Preview {...props} index={i} className="hc-cover">
+          {source && <span className="hc-credit">{source}</span>}
+        </Preview>)}</div>)}
+      </div>
+      <button className="hc-carousel-arrow hc-carousel-prev" type="button" aria-label={msg("previousImage")}
+        disabled={!enabled || at.start} onClick={e => { e.stopPropagation(); jump(-1); }}>
+        <CardIcon name="down" size={20} w={2} />
+      </button>
+      <button className="hc-carousel-arrow hc-carousel-next" type="button" aria-label={msg("nextImage")}
+        disabled={!enabled || at.end} onClick={e => { e.stopPropagation(); jump(1); }}>
+        <CardIcon name="down" size={20} w={2} />
+      </button>
     </div>
-    <div className="hc-img-nav">
-      <button className="hc-local" type="button" aria-label={msg("previousImage")} disabled={!enabled || at.start} onClick={() => jump(-1)}>‹</button>
-      <span aria-live="polite">{at.index + 1}/{images.length}</span>
-      <button className="hc-local" type="button" aria-label={msg("nextImage")} disabled={!enabled || at.end} onClick={() => jump(1)}>›</button>
-    </div>
+    <div className="hc-img-nav"><span aria-live="polite">{at.index + 1}/{images.length}</span></div>
   </div>;
 }

@@ -1577,9 +1577,8 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag === "tabs") return <TabViews element={element} {...props} />;
   if (element.tag === "flashcards") return <Study element={element} enabled={canNavigate} />;
   if (props.streaming && element.tag === "trend" && element.x_field) return (
-    <div className="hc-trend hc-chart-skeleton">
+    <div className="hc-trend hc-pending-curve">
       {element.title && <div className="hc-trend-title">{cardText(element.title)}</div>}
-      <div role="status">{msg("preparingChart")}</div>
     </div>
   );
   if(element[missing]) return <div className="hc-empty">—</div>;
@@ -2223,7 +2222,7 @@ function CardInstance({
 
   return (
     <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
-      <div ref={cardRef} data-streaming={skeleton ? "true" : undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
+      <div ref={cardRef} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
         {sourceHeader}
         <div {...part("header","hc-head")}>
           <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
@@ -2234,12 +2233,9 @@ function CardInstance({
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
         <div {...part("body","hc-elements")}>
-          {skeleton && !elements.length && record.card.header?.title && (
-            <div className="hc-skeleton-body" role="status" aria-label={msg("writingCard")}><span /><span /><span /></div>
-          )}
           <CardElementList streaming={skeleton} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
         </div>
-        {skeleton && elements.length > 0 && <div className="hc-streaming-tail" role="status" aria-label={msg("writingCard")} />}
+        {skeleton && <div className="hc-stream-sheen" aria-hidden="true" />}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}

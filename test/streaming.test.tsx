@@ -25,8 +25,8 @@ it.each([
   const html = render(text);
   expect(html).toContain(visible);
   expect(html).toContain('data-streaming="true"');
-  expect(html).toContain("hc-streaming-tail");
-  expect(html).not.toContain("hc-skeleton-body");
+  expect(html).toContain('class="hc-stream-sheen" aria-hidden="true"');
+  expect(html).not.toMatch(/hc-skeleton-body|hc-streaming-tail|hc-slide-skeleton/);
 });
 
 it.each([
@@ -108,15 +108,16 @@ it.each(["<card paged>", "<card><form paged>"])("keeps %s fields read-only and d
   }
 });
 
-it("uses a chart placeholder and never evaluates even a closed card in a streaming reply", () => {
+it("keeps the chart title and never evaluates even a closed card in a streaming reply", () => {
   const text = '<card title="Cost"><slider name="x" label="X"/><when test="{x < 0}">hidden branch</when><trend x="x" title="Curve" from="0" to="100">';
   const done = text + '<series value="{x*x}"/></trend></card>';
   const sample = vi.spyOn(sampling, "sample"), evaluate = vi.spyOn(expression, "evaluateAst");
   try {
-    expect(render('<card title="Cost">')).toContain("hc-skeleton-body");
+    expect(render('<card title="Cost">')).toContain("hc-stream-sheen");
     for (const prefix of [text, text + '<series value="{x*', text + '<series value="{x*x}"/></trend>']) {
       const html = render(prefix);
-      expect(html).toContain("hc-chart-skeleton");
+      expect(html).toContain("hc-stream-sheen");
+      expect(html).not.toMatch(/hc-chart-skeleton|hc-trend-svg/);
       expect(html).toContain("Curve");
       expect(html).not.toContain("hidden branch");
     }
@@ -127,7 +128,7 @@ it("uses a chart placeholder and never evaluates even a closed card in a streami
     expect(evaluate).not.toHaveBeenCalled();
     const html = render(done, false);
     expect(html).toContain("hc-trend-svg");
-    expect(html).not.toMatch(/data-streaming|hc-streaming-tail|hc-chart-skeleton|hc-skeleton-body/);
+    expect(html).not.toMatch(/data-streaming|hc-stream-sheen|hc-streaming-tail|hc-chart-skeleton|hc-skeleton-body/);
     expect(sample).toHaveBeenCalledOnce();
   } finally { vi.restoreAllMocks(); }
 });
@@ -158,4 +159,26 @@ it("covers each scene once and keeps the final parse and actions independent of 
     const actions = (parsed: typeof final) => parsed.segments.flatMap(s => s.type === "card" ? prepareCardActions(s.card).actions : []);
     expect(actions(closed)).toEqual(actions(final));
   }
+});
+
+it("keeps only an ambient overlay during streaming, even when the title is the only content", () => {
+  const text = '<card title="Welcome">';
+  for (const prefix of [text, text + '<item title="First"/>']) {
+    const html = render(prefix);
+    expect(html).toContain('aria-busy="true"');
+    expect(html.match(/hc-stream-sheen/g)).toHaveLength(1);
+    expect(html).not.toMatch(/hc-streaming-tail|hc-skeleton-body|hc-chart-skeleton|hc-slide-skeleton/);
+    expect(render(prefix + "</card>")).not.toMatch(/data-streaming|hc-stream-sheen|aria-busy/);
+  }
+});
+
+it("puts accessible carousel arrows beside the track, leaving only the count below", () => {
+  const source = example("compare");
+  const html = render(source, false);
+  expect(html).toContain('class="hc-carousel-stage"');
+  expect(html).toMatch(/hc-carousel-prev" type="button" aria-label="Previous image" disabled=""/);
+  expect(html).toContain('hc-carousel-next" type="button" aria-label="Next image">');
+  expect(html).toContain('<div class="hc-img-nav"><span aria-live="polite">1/4</span></div>');
+  const prefix = render(source.slice(0, source.indexOf("</carousel>")));
+  expect(prefix.match(/hc-carousel-arrow [^>]+disabled=""/g)).toHaveLength(2);
 });

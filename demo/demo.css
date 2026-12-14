@@ -98,7 +98,7 @@ button { font: inherit; color: inherit; }
 .d-chat-title { display: flex; flex-direction: column; flex: 1; line-height: 1.25; }
 .d-chat-title strong { font-size: 14px; font-weight: 600; }
 .d-chat-title span { font-size: 12px; color: var(--d-text-3); }
-.d-ghost { height: 32px; padding: 0 12px; border: 1px solid var(--d-line); border-radius: 999px; background: transparent; font-size: 13px; color: var(--d-text-2); cursor: pointer; }
+.d-ghost { white-space:nowrap; flex:none; height: 32px; padding: 0 12px; border: 1px solid var(--d-line); border-radius: 999px; background: transparent; font-size: 13px; color: var(--d-text-2); cursor: pointer; }
 @media (hover: hover) { .d-ghost:hover:not(:disabled) { color: var(--d-text); border-color: var(--d-line-2); } }
 .d-ghost:disabled { opacity: 0.45; cursor: default; }
 
@@ -266,3 +266,5 @@ button { font: inherit; color: inherit; }
   .d-chat-head .d-ghost { padding-inline: 8px; }
   .d-install code { font-size: 12px; overflow-wrap: anywhere; }
 }
+.d-chat-head { flex-wrap:wrap; }
+.d-chat-head > :first-child { min-width:0; overflow-wrap:anywhere; }

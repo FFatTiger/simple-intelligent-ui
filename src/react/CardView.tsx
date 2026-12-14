@@ -1551,6 +1551,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     })}
   </div>;
   if (element.tag === "form" && element.paged && !isDone && !props.readOnly) return <PagedForm fields={element.elements} {...props} />;
+  if (element.tag==='steps') return <TabViews {...props} initial={(element.initial_step??1)-1} element={{tag:'tabs', tabs:element.steps.map((s:any)=>({label:s.title,elements:s.elements}))}} />;
   if (element.tag === "tabs") return <TabViews element={element} {...props} />;
   if (element.tag === "flashcards") return <Study element={element} enabled={canNavigate} />;
   if(element[missing]) return <div className="hc-empty">—</div>;
@@ -2197,14 +2198,20 @@ function CardInstance({
   );
 }
 
-function TabViews({ element, ...props }: ElementProps & { element: CardTabs }) {
+function TabViews({ element, initial, ...props }: ElementProps & { element: CardTabs;initial?:number }) {
   const { msg, title } = useCardCtx();
   const id = useId();
-  const [active, select] = useState(0);
+  const steps=initial!==undefined;
+  const [index,select]=useState(initial??0);
   const count = element.tabs.length;
-  return <div className="hc-tabs">
+  const active=Math.min(index,count-1);
+  function move(i:number){
+    select(i);
+    document.getElementById(`${id}-t${i}`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  return <div className={steps?"hc-stepper":"hc-tabs"}>
     <div className="hc-tablist" role="tablist" data-siu-gesture="" aria-label={cardText(element.label) || title || msg("tabsLabel")}>
-      {element.tabs.map(({ label }, i) => <button type="button" role="tab" key={i} id={`${id}-t${i}`}
+      {element.tabs.map(({ label }, i) => <button type="button" role="tab" data-reached={steps?i<=active:undefined} key={i} id={`${id}-t${i}`}
         tabIndex={active === i ? 0 : -1} aria-selected={active === i} aria-controls={`${id}-p${i}`}
         disabled={!props.canNavigate} onClick={() => select(i)} onFocus={e => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
         onKeyDown={e => {
@@ -2212,11 +2219,16 @@ function TabViews({ element, ...props }: ElementProps & { element: CardTabs }) {
           if (next === undefined) return;
           e.preventDefault(); select(next);
           document.getElementById(`${id}-t${next}`)?.focus();
-        }}>{cardText(label)}</button>)}
+        }}>{steps && <span>{i+1}</span>}{cardText(label)}</button>)}
     </div>
     {element.tabs.map((tab, i) => <div role="tabpanel" key={i} id={`${id}-p${i}`} tabIndex={0} aria-labelledby={`${id}-t${i}`} hidden={active !== i}>
       {active === i && <div className="hc-elements"><CardElementList {...props} elements={tab.elements} disabled /></div>}
     </div>)}
+    {steps && <div className="hc-step-footer">
+      <button type="button" disabled={!active || !props.canNavigate} onClick={()=>move(active-1)}>{msg('previousStep')}</button>
+      <span aria-live="polite">{active+1}/{count}</span>
+      <button type="button" disabled={active===count-1 || !props.canNavigate} onClick={()=>move(active+1)}>{msg('nextStep')}</button>
+    </div>}
   </div>;
 }
 

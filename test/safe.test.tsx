@@ -19,3 +19,9 @@ it('allows an inline badge and one trailing action',()=>{
  const s=parseReply('<card><callout>Try <badge tone="success">OK</badge> <badge text="X"/><button>Go</button></callout></card>').segments[0]
  if(s.type!=='card')throw Error();expect(s.interactionBroken).toBe(false);expect(cardPlainText(s.card)).toContain('Try [OK] [X] Go')
 })
+it('mounts only the selected panel and copies all steps',()=>{
+ const s=parseReply('<card><steps initial="2"><step title="A">First text</step><step title="B">Next text</step></steps></card>').segments[0]
+ if(s.type!=='card') throw Error()
+ const html=renderToStaticMarkup(<CardView card={s.card}/>)
+ expect(html).toContain('hc-step-footer');expect(html).not.toContain('First text');expect(html).toContain('Next text');expect(cardPlainText(s.card)).toContain('First text')
+})

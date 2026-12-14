@@ -251,7 +251,53 @@
 .hc .disclosure-row:disabled { cursor: default; opacity: .65; }
 
 /* Keep the sheen on its own clipped layer so controls retain their focus rings. */
-.hc[data-streaming="true"] { position: relative; }
+@keyframes hc-card-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes hc-stream-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes hc-stream-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.hc[data-streaming="true"] {
+  position: relative;
+  animation: hc-card-in 300ms var(--_siu-ease-in);
+}
+.hc[data-streaming="true"] :is(
+  .qs,
+  .hc-elements > :not(.hc-items, .hc-stats, .hc-stats-grid, .hc-group, .hc-collage, .hc-list, .hc-md),
+  .hc-item,
+  .hc-share-row,
+  .hc-bars-row,
+  .hc-tl-event,
+  .hc-checker,
+  .hc-step,
+  .hc-collapse,
+  .hc-table tbody tr,
+  .hc-md > *,
+  .hc-list > .hc-between,
+  .hc-list > .hc-meter,
+  .hc-step-footer
+) {
+  animation: hc-stream-in 420ms var(--_siu-ease-in) both;
+}
+.hc[data-streaming="true"] :is(
+  .hc-stat,
+  .hc-slide,
+  .hc-preview,
+  .hc-tablist > button,
+  .hc-column
+) {
+  animation: hc-stream-pop 400ms var(--_siu-ease-in) both;
+}
+.hc[data-stream-reveal~="actions"] :is(.hc-actions, .hc-slide-content > .hob-btn),
+.hc[data-stream-reveal~="trend"] .hc-trend[data-computed="true"] :is(.hc-trend-body, .hc-trend-xaxis, .hc-trend-legend) {
+  animation: hc-stream-in 420ms var(--_siu-ease-in) both;
+}
 .hc-skeleton-title { display: inline-block; height: 1em; }
 .hc[data-streaming="true"] > .hc-elements:empty { min-height: 16px; }
 .hc .hc-pending-curve { padding-bottom: 20px; }
@@ -1668,7 +1714,7 @@
     flex-grow 200ms var(--_siu-ease-in), background-color 180ms ease, filter 180ms ease;
 }
 .hc .hc-trend-current-dot { transition: cx 180ms ease, cy 180ms ease; }
-.hc .hc-share-ring circle { transition: stroke-width 180ms ease, stroke-dasharray 200ms ease, stroke-dashoffset 200ms ease; }
+.hc .hc-share-ring circle { transition: stroke-width 180ms ease, stroke-dasharray 320ms var(--_siu-ease-in), stroke-dashoffset 320ms var(--_siu-ease-in); }
 .hc-chart-tip { opacity: 0; transition: opacity var(--_siu-t-fast,120ms) ease; }
 
 /* Keep zoom inside the image crop. The lightbox lives in a portal. */
@@ -1681,6 +1727,9 @@
 .hc-lightbox img.ready { animation: hc-popup-in 200ms var(--_siu-ease-in,ease-out); }
 .hc-lightbox[data-changed] img.ready { animation: hc-fade-in 160ms ease; }
 @media (prefers-reduced-motion: reduce) {
+  .hc[data-streaming="true"],
+  .hc[data-streaming="true"] *,
+  .hc[data-stream-reveal] *,
   .hc-lightbox, .hc-chart-tip, .hc-card-menu, .hc-card-menu *, .hc-sheet-mask, .hc-sheet-mask * {
     animation: none !important; transition: none !important;
   }

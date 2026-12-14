@@ -98,7 +98,7 @@ export function InlineCardMessage({
         const readOnly = Boolean(mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
           <CardView
-            key={`card-${idx}-${segment.streaming ? "stream" : segment.digest}`}
+            key={`card-${idx}`}
             card={record ? undefined : segment.card}
             record={record}
             readOnly={readOnly}

@@ -1188,7 +1188,7 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
   </svg>;
 
   const trendLabel = title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("trendChart")} (${unit})` : msg("trendChart"));
-  return <div {...part("chart",`hc-trend hc-trend-${style}`)} ref={ref} role="group" aria-label={trendLabel}>
+  return <div {...part("chart",`hc-trend hc-trend-${style}`)} data-computed={samples ? "true" : undefined} ref={ref} role="group" aria-label={trendLabel}>
     {title ? <div className="hc-trend-title">{title}</div> : null}
     {probe.tip}
     <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ "--_siu-height": `${height}px` } as React.CSSProperties}>
@@ -1471,7 +1471,7 @@ const isRow = (element: any) => element?.tag === "interactive_container" || (ele
 
 type Submit = (element?: any, formElements?: any[], directValue?: unknown, actionId?: string) => void;
 
-type ElementProps = { edited?: boolean; streaming?: boolean; blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
+type ElementProps = { edited?: boolean; streaming?: boolean; settledFromStream?: boolean; blocked?:boolean; readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
   const part=usePart();
   const { isDone, keepSubmitOnDone } = props;
@@ -1552,8 +1552,9 @@ function actionFor(element: any, value?: unknown): Record<string, unknown> {
 }
 
 function ConditionalContent(props: ElementProps & { elements: CardElement[] }) {
-  // A visible branch already present at mount must not animate on its first edit.
-  const [enter] = useState(props.edited);
+  // A visible branch already present at mount must not animate on its first edit,
+  // unless it just materialized when a streaming card closed and evaluated formulas.
+  const [enter] = useState(() => Boolean(props.edited || props.settledFromStream));
   const content = <CardElementList {...props} />;
   return enter ? <div className="hc-when-enter">{content}</div> : content;
 }
@@ -1817,6 +1818,29 @@ export interface CardViewProps extends Appearance {
   onOpenUrl?: (url: string) => void;
 }
 
+interface CardGrowState {
+  phase: boolean;
+  sawSkeleton: boolean;
+  awaitingFormulas: boolean;
+  hadActions: boolean;
+  hadComputedTrend: boolean;
+  height: number;
+  velocity: number;
+  target: number;
+  width: number;
+  pinning: boolean;
+  raf: number;
+  lastTime: number;
+  formulaTimer: number;
+}
+
+const GROW_STIFFNESS = 115;
+const GROW_DAMPING = 21.6; // slightly overdamped (2*sqrt(115)=21.45) for smooth deceleration with zero overshoot
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
 export function CardView(props: CardViewProps) {
   const { id, source } = props.record ?? {};
   const sourceCard=props.record?.card??props.card;
@@ -1830,11 +1854,23 @@ export function CardView(props: CardViewProps) {
   }, [id, source, plan, props.skeleton]);
   const {part,renderers}=useTheme(props);
   const root=useRef<HTMLDivElement>(null);
-  return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root} plan={plan}/></InstanceTheme.Provider>;
+  const growRef = useRef<CardGrowState>({
+    phase: false, sawSkeleton: false, awaitingFormulas: false,
+    hadActions: false, hadComputedTrend: false,
+    height: 0, velocity: 0, target: 0, width: 0,
+    pinning: false, raf: 0, lastTime: 0, formulaTimer: 0,
+  });
+  useEffect(() => () => {
+    const g = growRef.current;
+    if (g.raf) { cancelAnimationFrame(g.raf); g.raf = 0; }
+    if (g.formulaTimer) { clearTimeout(g.formulaTimer); g.formulaTimer = 0; }
+  }, []);
+  const settledFromStream = !props.skeleton && growRef.current.sawSkeleton;
+  return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root} growRef={growRef} settledFromStream={settledFromStream} plan={plan}/></InstanceTheme.Provider>;
 }
 
 function CardInstance({
-  cardRef,plan,
+  cardRef,growRef,settledFromStream,plan,
   card,
   record: providedRecord,
   onValuesChange,
@@ -1845,6 +1881,7 @@ function CardInstance({
   disableIncompleteSubmit = false,
   readOnly = false,
   skeleton = false,
+  formulas: formulasProp,
   className = "",
   sourceHeader,
   initialValues: draft, disabledReason, imagePolicy, hiddenExtraFieldKeys,
@@ -1853,8 +1890,20 @@ function CardInstance({
   messages,
   t: translate,
   onOpenUrl,
-}: CardViewProps & {plan:ReturnType<typeof compileCard>;cardRef:React.RefObject<HTMLDivElement|null>}) {
+}: CardViewProps & {plan:ReturnType<typeof compileCard>;cardRef:React.RefObject<HTMLDivElement|null>;growRef:React.RefObject<CardGrowState>;settledFromStream:boolean}) {
   const part=usePart();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [fromStream] = useState(settledFromStream);
+  const [revealMask] = useState(() => settledFromStream ? {
+    actions: !growRef.current.hadActions,
+    computedTrend: !growRef.current.hadComputedTrend,
+  } : null);
+  const [justSettled, setJustSettled] = useState(settledFromStream);
+  useEffect(() => {
+    if (!justSettled) return;
+    const timer = window.setTimeout(() => setJustSettled(false), 600);
+    return () => clearTimeout(timer);
+  }, [justSettled]);
 
   readOnly = readOnly || skeleton || plan.invalid;
   const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
@@ -2232,10 +2281,166 @@ function CardInstance({
   const errorCount = Object.keys(errors).length;
   const showSubmittedBadge = !readOnly && isDone && !doneState?.ended;
 
+  const rootPart = part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`);
+  const hostHeight = rootPart.style?.height;
+  const hostOverflow = rootPart.style?.overflow;
+  const skeletonRef = useRef(skeleton);
+  skeletonRef.current = skeleton;
+
+  // Smoothly interpolate .hc outer height while streaming and across stream->closed / formula handoffs.
+  const syncHeightRef = useRef<() => void>(() => {});
+  syncHeightRef.current = () => {
+    const el = cardRef.current;
+    const grow = growRef.current;
+    if (!el) return;
+
+    const release = () => {
+      if (grow.raf) { cancelAnimationFrame(grow.raf); grow.raf = 0; }
+      grow.pinning = false;
+      grow.velocity = 0;
+      el.style.height = hostHeight !== undefined ? String(hostHeight) : "";
+      el.style.overflow = hostOverflow !== undefined ? String(hostOverflow) : "";
+    };
+
+    if (prefersReducedMotion() || hostHeight !== undefined) {
+      if (grow.pinning) release();
+      grow.phase = false;
+      grow.sawSkeleton = false;
+      grow.awaitingFormulas = false;
+      return;
+    }
+
+    if (skeleton) {
+      grow.phase = true;
+      grow.sawSkeleton = true;
+      grow.awaitingFormulas = false;
+      grow.hadActions = elements.some(e => e.tag === "button");
+      grow.hadComputedTrend = false;
+      if (grow.formulaTimer) { clearTimeout(grow.formulaTimer); grow.formulaTimer = 0; }
+    } else if (grow.sawSkeleton) {
+      grow.phase = true;
+      if (formulasProp === false && !grow.awaitingFormulas) {
+        grow.awaitingFormulas = true;
+        grow.formulaTimer = window.setTimeout(() => {
+          grow.formulaTimer = 0;
+          grow.awaitingFormulas = false;
+          if (!grow.pinning) { grow.phase = false; grow.sawSkeleton = false; }
+        }, 4000);
+      } else if (formulasProp !== false) {
+        grow.awaitingFormulas = false;
+        if (grow.formulaTimer) { clearTimeout(grow.formulaTimer); grow.formulaTimer = 0; }
+      }
+    }
+
+    if (!grow.phase) return;
+
+    const prevInlineH = el.style.height;
+    el.style.height = "auto";
+    const rect = el.getBoundingClientRect();
+    el.style.height = prevInlineH;
+    const naturalH = rect.height;
+    const naturalW = rect.width;
+    if (!(naturalH > 0)) return;
+
+    const startLoop = () => {
+      if (grow.raf) return;
+      grow.lastTime = performance.now();
+      const step = (now: number) => {
+        grow.raf = 0;
+        if (!el.isConnected) { grow.pinning = false; return; }
+        const totalDt = Math.min(0.05, Math.max(0.001, (now - grow.lastTime) / 1000));
+        grow.lastTime = now;
+        const steps = Math.max(1, Math.ceil(totalDt / 0.008));
+        const dt = totalDt / steps;
+        for (let i = 0; i < steps; i++) {
+          const force = GROW_STIFFNESS * (grow.target - grow.height);
+          const damp = GROW_DAMPING * grow.velocity;
+          grow.velocity += (force - damp) * dt;
+          grow.height += grow.velocity * dt;
+        }
+        if (Math.abs(grow.target - grow.height) < 0.4 && Math.abs(grow.velocity) < 1.5) {
+          grow.height = grow.target;
+          release();
+          if (!skeletonRef.current && !grow.awaitingFormulas) {
+            grow.phase = false;
+            grow.sawSkeleton = false;
+          }
+          return;
+        }
+        el.style.height = `${Math.max(0, grow.height).toFixed(2)}px`;
+        grow.raf = requestAnimationFrame(step);
+      };
+      grow.raf = requestAnimationFrame(step);
+    };
+
+    if (grow.height <= 0) {
+      grow.width = naturalW;
+      const startH = Math.min(naturalH, Math.max(36, Math.round(naturalH * 0.52)));
+      grow.height = startH;
+      grow.target = naturalH;
+      if (naturalH - startH > 1) {
+        grow.pinning = true;
+        el.style.height = `${startH.toFixed(2)}px`;
+        el.style.overflow = "hidden";
+        startLoop();
+      } else {
+        grow.height = naturalH;
+      }
+      return;
+    }
+
+    if (grow.width > 0 && Math.abs(naturalW - grow.width) > 2) {
+      grow.width = naturalW;
+      grow.height = naturalH;
+      grow.target = naturalH;
+      release();
+      if (!skeleton && !grow.awaitingFormulas) { grow.phase = false; grow.sawSkeleton = false; }
+      return;
+    }
+
+    grow.width = naturalW;
+    grow.target = naturalH;
+    if (Math.abs(grow.target - grow.height) > 0.5 || grow.pinning) {
+      grow.pinning = true;
+      el.style.height = `${Math.max(0, grow.height).toFixed(2)}px`;
+      el.style.overflow = "hidden";
+      startLoop();
+    } else if (!skeleton && !grow.awaitingFormulas) {
+      grow.phase = false;
+      grow.sawSkeleton = false;
+    }
+  };
+
+  useBeforePaint(() => {
+    if (!skeleton && !growRef.current.phase && !growRef.current.sawSkeleton) return;
+    syncHeightRef.current();
+  });
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if ((!skeleton && !growRef.current.phase && !growRef.current.sawSkeleton) || !body || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (!growRef.current.phase && !skeletonRef.current) { ro.disconnect(); return; }
+      syncHeightRef.current();
+    });
+    ro.observe(body);
+    return () => ro.disconnect();
+  }, [skeleton, formulasProp]);
+
+  // Stop any rAF targeting this DOM node on unmount while preserving grow.height/velocity for handoff.
+  useEffect(() => () => {
+    const grow = growRef.current;
+    if (grow.raf) { cancelAnimationFrame(grow.raf); grow.raf = 0; }
+  }, [growRef]);
+
+  const settledRevealAttr = justSettled && revealMask
+    ? [revealMask.actions ? "actions" : "", revealMask.computedTrend ? "trend" : ""].filter(Boolean).join(" ") || undefined
+    : undefined;
+
   return (
     <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
       <div ref={cardRef} onClickCapture={e => { e.currentTarget.dataset.interacted = "true"; }}
-        onKeyDownCapture={e => { e.currentTarget.dataset.interacted = "true"; }} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`)}>
+        onKeyDownCapture={e => { e.currentTarget.dataset.interacted = "true"; }} data-streaming={skeleton ? "true" : undefined} data-stream-reveal={settledRevealAttr} aria-busy={skeleton || undefined} {...rootPart}>
         {sourceHeader}
         <div {...part("header","hc-head")}>
           <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
@@ -2245,8 +2450,8 @@ function CardInstance({
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div {...part("body","hc-elements")}>
-          <CardElementList edited={edited} streaming={skeleton} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
+        <div ref={bodyRef} {...part("body","hc-elements")}>
+          <CardElementList edited={edited} streaming={skeleton} settledFromStream={fromStream} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
         </div>
         {skeleton && <div className="hc-stream-sheen" aria-hidden="true" />}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}

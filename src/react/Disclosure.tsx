@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useId, type ReactNode } from "react";
 import { CardIcon } from "./icons.js";
 
 function usePresence(open: boolean, ms: number): boolean {
@@ -34,7 +34,9 @@ export function CardDisclosure({
   disabled?: boolean;
   keepMounted?: boolean;
 }) {
-  const mounted = keepMounted || usePresence(open, 180);
+  const id = useId();
+  const present = usePresence(open, 180);
+  const mounted = keepMounted || present;
 
   return (
     <div className={`disclosure${open ? " open" : ""}${className ? ` ${className}` : ""}`}>
@@ -42,6 +44,7 @@ export function CardDisclosure({
         type="button"
         className="disclosure-row"
         aria-expanded={open}
+        aria-controls={id}
         disabled={disabled}
         onClick={onToggle}
       >
@@ -52,7 +55,7 @@ export function CardDisclosure({
         </span>
       </button>
       {children !== undefined ? (
-        <div className={`expand${open ? " open" : ""}`} inert={!open}>
+        <div id={id} className={`expand${open ? " open" : ""}`} inert={!open}>
           {mounted ? <div>{typeof children === "function" ? children() : children}</div> : null}
         </div>
       ) : null}

@@ -65,11 +65,13 @@ export function InlineCardMessage({
           return <Fragment key={`text-${segIdx}`}>{content}</Fragment>;
         }
         const idx = cardIndex++;
-        const record = records?.[idx];
-        const readOnly = Boolean(segment.streaming || !segment.closed || segment.interactionBroken);
+        const candidate = records?.[idx];
+        const mismatch = candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
+        const record = mismatch ? undefined : candidate;
+        const readOnly = Boolean(mismatch || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
           <CardView
-            key={`card-${idx}`}
+            key={`card-${idx}-${segment.streaming ? "stream" : segment.digest}`}
             card={record ? undefined : segment.card}
             record={record}
             readOnly={readOnly}

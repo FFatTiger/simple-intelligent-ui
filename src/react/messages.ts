@@ -1,4 +1,30 @@
 export interface CardMessages {
+  tabsLabel?: string;
+  checklistProgress?: string;
+  restoreChecks?: string;
+  clearRating?: string;
+  notRated?: string;
+  stars?: string;
+  invalidStep?: string;
+  invalidValue?: string;
+  previous?: string;
+  next?: string;
+  pageOf?: string;
+  fixPage?: string;
+  expandAll?: string;
+  collapseAll?: string;
+  viewImage?: string;
+  moreImages?: string;
+  imageFailed?: string;
+  closePreview?: string;
+  previousImage?: string;
+  nextImage?: string;
+  flip?: string;
+  showHint?: string;
+  known?: string;
+  learning?: string;
+  restart?: string;
+  summary?: string;
   empty: string;
   on: string;
   off: string;
@@ -37,7 +63,33 @@ export interface CardMessages {
 }
 
 /** Default English UI strings for simple-intelligent-ui/react. */
-export const DEFAULT_CARD_MESSAGES: CardMessages = {
+export const DEFAULT_CARD_MESSAGES: Required<CardMessages> = {
+  tabsLabel: "Views",
+  checklistProgress: "{count} / {total} checked",
+  restoreChecks: "Restore initial checks",
+  clearRating: "Clear rating",
+  notRated: "Not rated",
+  stars: "Star {count} of 5",
+  invalidStep: "Choose a valid step",
+  invalidValue: "Enter a valid value",
+  previous: "Previous",
+  next: "Next",
+  pageOf: "{page}/{total}",
+  fixPage: "Return to question {page}",
+  expandAll: "Expand all",
+  collapseAll: "Collapse all",
+  viewImage: "View image",
+  moreImages: "{count} more images, open image 5",
+  imageFailed: "Image unavailable",
+  closePreview: "Close preview",
+  previousImage: "Previous image",
+  nextImage: "Next image",
+  flip: "Flip",
+  showHint: "Hint",
+  known: "Got it",
+  learning: "Review",
+  restart: "Start again",
+  summary: "Round summary",
   empty: "(not filled)",
   on: "On",
   off: "Off",
@@ -76,7 +128,33 @@ export const DEFAULT_CARD_MESSAGES: CardMessages = {
 };
 
 /** Built-in Simplified Chinese UI strings matching DEFAULT_CARD_MESSAGES. */
-export const ZH_CARD_MESSAGES: CardMessages = {
+export const ZH_CARD_MESSAGES: Required<CardMessages> = {
+  tabsLabel: "切换视图",
+  checklistProgress: "已勾选 {count} / {total} 项",
+  restoreChecks: "恢复初始勾选",
+  clearRating: "清除评分",
+  notRated: "未评分",
+  stars: "第 {count} 星，共 5 星",
+  invalidStep: "请选择有效刻度",
+  invalidValue: "请输入有效值",
+  previous: "上一题",
+  next: "下一题",
+  pageOf: "{page}/{total}",
+  fixPage: "返回第 {page} 题修正",
+  expandAll: "全部展开",
+  collapseAll: "全部收起",
+  viewImage: "查看大图",
+  moreImages: "另有 {count} 张，从第 5 张开始查看",
+  imageFailed: "图片加载失败",
+  closePreview: "关闭预览",
+  previousImage: "上一张",
+  nextImage: "下一张",
+  flip: "翻面",
+  showHint: "提示",
+  known: "会了",
+  learning: "不熟",
+  restart: "再来一轮",
+  summary: "本轮小结",
   empty: "（没填）",
   on: "开",
   off: "关",
@@ -126,12 +204,11 @@ export function createMessageLookup(
   messages?: Partial<CardMessages>,
   t?: CardTranslator,
 ): (key: CardMessageKey, params?: Record<string, string | number>) => string {
-  const merged = messages ? { ...DEFAULT_CARD_MESSAGES, ...messages } : DEFAULT_CARD_MESSAGES;
   return (key, params) => {
     if (messages && Object.prototype.hasOwnProperty.call(messages, key) && messages[key] !== undefined) {
       return interpolate(messages[key]!, params);
     }
     if (t) return t(ZH_CARD_MESSAGES[key], params);
-    return interpolate(merged[key], params);
+    return interpolate(DEFAULT_CARD_MESSAGES[key], params);
   };
 }

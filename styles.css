@@ -1243,3 +1243,34 @@
   .hc .hc-options .hob-chip { min-height: 36px; }
   .hc .hc-options .hob-chip::after { inset: -4px 0; }
 }
+
+/* Local browsing remains available on read-only and submitted cards. */
+.hc {
+  --_siu-divider: var(--siu-divider, color-mix(in srgb, var(--_siu-text) 6%, transparent));
+  --_siu-inner-line: var(--siu-inner-line, color-mix(in srgb, var(--_siu-text) 9%, transparent));
+  --_siu-inner-radius: var(--siu-inner-radius, var(--_siu-r-lg));
+}
+:is(.dark,[data-theme="dark"]) .hc, .hc[data-theme="dark"] {
+  --_siu-divider: var(--siu-divider, color-mix(in srgb, var(--_siu-text) 9%, transparent));
+  --_siu-inner-line: var(--siu-inner-line, color-mix(in srgb, var(--_siu-text) 13%, transparent));
+}
+.hc :is(button,input,[tabindex]):focus-visible { outline: 2px solid var(--_siu-text); outline-offset: -2px; }
+.hc .hc-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hc .hc-local { min-height: 44px; min-width: 44px; color: var(--_siu-text2); font-size: 12px; border-radius: 10px; padding: 4px 8px; }
+.hc .hc-local:not(:disabled):hover { color: var(--_siu-text); background: var(--_siu-field); }
+.hc .hc-local:disabled { opacity: .55; }
+.hc :is(.hc-tabs,.hc-accordion,.hc-study) { min-width: 0; overflow-wrap: anywhere; }
+.hc .hc-tablist { display: flex; gap: 2px; overflow-x: auto; background: var(--_siu-field); border-radius: 13px; padding: 3px; margin-bottom: 12px; scrollbar-width: thin; }
+.hc [role="tab"] { flex: 1 0 auto; min-width: 44px; min-height: 44px; padding: 6px 12px; border-radius: 10px; font-size: 13px; }
+.hc [role="tab"][aria-selected="true"] { background: var(--hc-surface); font-weight: 600; }
+.hc .hc-accordion { border: 1px solid var(--_siu-inner-line); border-radius: var(--_siu-inner-radius); }
+.hc .hc-accordion > .hc-local { display: block; margin-left: auto; }
+.hc .hc-accordion .hc-collapse { background: transparent; }
+.hc .hc-accordion > * + .hc-collapse { border-top: 1px solid var(--_siu-divider); border-radius: 0; }
+.hc .disclosure-row { min-height: 44px; }
+.hc .disclosure-label small { font-size: 12px; color: var(--_siu-text2); margin-left: 8px; font-weight: 400; }
+.hc .hc-study progress { display: block; height: 6px; width: 100%; accent-color: var(--_siu-ok); margin: 10px 0 20px; }
+.hc .hc-study .hc-face { position: relative; isolation: isolate; display: grid; align-content: center; width: 100%; padding: 32px 18px; min-height: 154px; border-radius: var(--_siu-inner-radius); border: 1px solid var(--_siu-inner-line); font-size: 18px; white-space: pre-wrap; margin-bottom: 10px; }
+.hc .hc-face::before,.hc .hc-face::after { content: ""; position: absolute; z-index: -1; inset: -6px 8px auto; height: 6px; border: 1px solid var(--_siu-inner-line); border-bottom: 0; border-radius: 10px 10px 0 0; }
+.hc .hc-face::after { inset: -11px 16px auto; }
+.hc .hc-face small { position: absolute; bottom: 8px; justify-self: center; font-size: 12px; color: var(--_siu-text2); }

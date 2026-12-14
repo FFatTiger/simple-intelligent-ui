@@ -20,7 +20,7 @@ const CARD_TAGS = new Set([
   "button", "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow",
   "badge", "stat", "item", "progress", "callout", "share", "trend", "bars", "timeline",
 ]);
-const FIELD_TAGS = new Set(["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"]);
+import { FIELD_TAGS, isCardField, cardElementChildren } from "./card-tree.js";
 const INPUT_TYPES = new Set(["text", "multiline_text", "password", "number"]);
 const BUTTON_TYPES = new Set(["primary_filled", "default", "danger", "text"]);
 const ACTION_TYPES = new Set(["submit", "reset"]);
@@ -542,14 +542,9 @@ function validateChildren(value: unknown, path: string, context: ValidationConte
 }
 
 function interactive(value: CardElement): boolean {
-  if (["button", "input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"].includes(value.tag)) return true;
-  if (value.tag === "item") return value.button !== undefined || (value.behaviors?.length ?? 0) > 0;
-  if (value.tag === "interactive_container") return (value.behaviors?.length ?? 0) > 0 || value.elements.some(interactive);
-  if (value.tag === "form" || value.tag === "column_set" || value.tag === "collapsible_panel") {
-    const children = value.tag === "form" || value.tag === "collapsible_panel" ? value.elements : value.columns.flatMap((column) => column.elements);
-    return children.some(interactive);
-  }
-  return false;
+  if (isCardField(value) || value.tag === "button") return true;
+  if ((value.tag === "interactive_container" || value.tag === "item") && value.behaviors?.length) return true;
+  return cardElementChildren(value).some(interactive);
 }
 
 export function cardInteractive(card: Card): boolean {

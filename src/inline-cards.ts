@@ -764,17 +764,8 @@ function parseProse(md: string, ctx: Ctx): CardElement[] {
   return out;
 }
 
-function childrenOf(el: CardElement): CardElement[] {
-  if (el.tag === "form" || el.tag === "collapsible_panel" || el.tag === "interactive_container") return el.elements;
-  if (el.tag === "column_set") return el.columns.flatMap((c) => c.elements);
-  return [];
-}
-
-type Field = Extract<CardElement, { tag: "input" | "select_static" | "multi_select_static" | "date_picker" | "picker_time" | "picker_datetime" | "checker" | "overflow" }>;
-type Button = Extract<CardElement, { tag: "button" }>;
-
-const isField = (el: CardElement): el is Field =>
-  ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"].includes(el.tag);
+import { cardElementChildren, isCardField, type CardField as Field } from "./card-tree.js";
+type Button = CardButton;
 
 export type CardButtonAction =
   | { kind: "link"; url: string }
@@ -797,12 +788,11 @@ const isActionButton = (button: Button): boolean =>
   cardButtonAction(button).kind === "action";
 
 /** 递归收集字段和按钮 */
-function collect(elements: CardElement[], fields: Field[], buttons: Button[]): void {
+function collect(elements: readonly CardElement[], fields: Field[], buttons: Button[]): void {
   for (const el of elements) {
-    if (isField(el)) fields.push(el);
+    if (isCardField(el)) fields.push(el);
     if (el.tag === "button") buttons.push(el);
-    if (el.tag === "item" && el.button) buttons.push(el.button);
-    collect(childrenOf(el), fields, buttons);
+    collect(cardElementChildren(el), fields, buttons);
   }
 }
 

@@ -102,12 +102,7 @@ function cardText(value: unknown): string {
   return "";
 }
 
-function cardElementChildren(element: any): CardElement[] {
-  if (element.tag === "form" || element.tag === "collapsible_panel" || element.tag === "interactive_container") return element.elements ?? [];
-  if (element.tag === "column_set") return (element.columns ?? []).flatMap((column: any) => column.elements ?? []);
-  if (element.tag === "item" && element.button) return [element.button];
-  return [];
-}
+import { cardElementChildren } from "../card-tree.js";
 
 function cardLabel(element: any): string {
   return cardText(element.label) || cardText(element.text) || element.name || "";
@@ -123,7 +118,7 @@ function CardValue({ value }: { value: unknown }) {
 
 function initialValues(card: Card): Record<string, unknown> {
   const values: Record<string, unknown> = {};
-  const visit = (elements: any[]) => {
+  const visit = (elements: readonly any[]) => {
     for (const element of elements) {
       if (typeof element.name === "string") {
         if (element.tag === "input" && element.default_value !== undefined) values[element.name] = element.default_value;
@@ -142,7 +137,7 @@ function initialValues(card: Card): Record<string, unknown> {
 /** 采集用户屏幕上完整的字段快照，所有空值显式写出来（不留缺键让服务端补旧值）。 */
 function collectCardSnapshot(card: Card, values: Record<string, unknown>): Record<string, unknown> {
   const snapshot: Record<string, unknown> = {};
-  const visit = (elements: any[]) => {
+  const visit = (elements: readonly any[]) => {
     for (const element of elements) {
       if (typeof element.name === "string" && element.name) {
         const name = element.name;
@@ -178,7 +173,7 @@ function collectCardSnapshot(card: Card, values: Record<string, unknown>): Recor
 /** 没答就结束的卡：保留输入默认值，清空所有选择和开关，保证任何选项都不选中。 */
 function expiredValues(card: Card): Record<string, unknown> {
   const values: Record<string, unknown> = {};
-  const visit = (elements: any[]) => {
+  const visit = (elements: readonly any[]) => {
     for (const element of elements) {
       if (typeof element.name === "string" && element.tag === "input" && element.default_value !== undefined) {
         values[element.name] = element.default_value;
@@ -230,7 +225,7 @@ function buttonMatchesResult(element: any, result: NonNullable<CardState["result
   return action.tag === "button" && Boolean(result.buttonText) && result.buttonText === text;
 }
 
-function collectButtons(elements: any[], out: any[] = []): any[] {
+function collectButtons(elements: readonly any[], out: any[] = []): any[] {
   for (const element of elements) {
     if (element?.tag === "button") out.push(element);
     collectButtons(cardElementChildren(element), out);
@@ -238,7 +233,7 @@ function collectButtons(elements: any[], out: any[] = []): any[] {
   return out;
 }
 
-function findChosenButton(elements: any[], result: NonNullable<CardState["result"]>): any | undefined {
+function findChosenButton(elements: readonly any[], result: NonNullable<CardState["result"]>): any | undefined {
   const buttons = collectButtons(elements);
   if (typeof result.actionId === "string" && result.actionId) {
     return buttons.find((button) => button.action_id === result.actionId);
@@ -274,7 +269,7 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
   const rawLookup = { ...fieldsObj, ...valuesObj };
   const labelByName = new Map<string, string>();
 
-  const visit = (elements: any[]) => {
+  const visit = (elements: readonly any[]) => {
     for (const element of elements) {
       if (typeof element.name === "string") {
         const name = element.name;
@@ -369,7 +364,7 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
 
 function fieldDefinitions(card: Card): Map<string, { signature: string; initial: unknown }> {
   const result = new Map<string, { signature: string; initial: unknown }>();
-  const visit = (elements: any[]) => {
+  const visit = (elements: readonly any[]) => {
     for (const element of elements) {
       if (typeof element.name === "string") {
         const initial = initialValues({ body: { elements: [element] } } as Card)[element.name];
@@ -393,7 +388,7 @@ function isFieldEmpty(element: any, values: Record<string, unknown>): boolean {
   return false;
 }
 
-function isFormComplete(elements: any[], values: Record<string, unknown>): boolean {
+function isFormComplete(elements: readonly any[], values: Record<string, unknown>): boolean {
   for (const element of elements) {
     if (typeof element.name === "string" && element.required) {
       if (isFieldEmpty(element, values)) return false;
@@ -410,9 +405,9 @@ function isFormComplete(elements: any[], values: Record<string, unknown>): boole
   return true;
 }
 
-function validateElements(elements: any[], values: Record<string, unknown>, msg: MsgFn): Record<string, string> {
+function validateElements(elements: readonly any[], values: Record<string, unknown>, msg: MsgFn): Record<string, string> {
   const errors: Record<string, string> = {};
-  const visit = (children: any[]) => {
+  const visit = (children: readonly any[]) => {
     for (const element of children) {
       if (typeof element.name === "string") {
         const value = values[element.name];
@@ -538,19 +533,12 @@ function onRadioGroupKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
   items[nextIndex]?.focus();
 }
 
-function findFormSubmitButton(elements: any[]): any | undefined {
+function findFormSubmitButton(elements: readonly any[]): any | undefined {
   for (const el of elements) {
     if (!el) continue;
     if (el.tag === "button" && el.form_action_type === "submit") return el;
-    if (el.tag === "column_set") {
-      for (const col of el.columns ?? []) {
-        const hit = findFormSubmitButton(col.elements ?? []);
-        if (hit) return hit;
-      }
-    } else if (el.tag === "collapsible_panel" || el.tag === "interactive_container") {
-      const hit = findFormSubmitButton(el.elements ?? []);
-      if (hit) return hit;
-    }
+    const hit = findFormSubmitButton(cardElementChildren(el));
+    if (hit) return hit;
   }
   return undefined;
 }

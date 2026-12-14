@@ -31,6 +31,8 @@ export interface InlineCardMessageProps {
   /** Optional custom link handler. */
   onOpenUrl?: (url: string) => void;
   /** Extra CSS class applied to each rendered CardView. */
+  formulas?:boolean;
+  hiddenExtraFieldKeys?:readonly string[];
   cardClassName?: string;
 }
 
@@ -50,7 +52,7 @@ export function InlineCardMessage({
   messages,
   t,
   onOpenUrl,
-  cardClassName,
+  formulas,hiddenExtraFieldKeys,cardClassName,
 }: InlineCardMessageProps) {
   const { segments } = parseReply(text, { streaming });
   let cardIndex = 0;
@@ -75,6 +77,7 @@ export function InlineCardMessage({
             card={record ? undefined : segment.card}
             record={record}
             readOnly={readOnly}
+            formulas={formulas} hiddenExtraFieldKeys={hiddenExtraFieldKeys}
             skeleton={segment.streaming}
             className={cardClassName}
             renderMarkdown={renderMarkdown}

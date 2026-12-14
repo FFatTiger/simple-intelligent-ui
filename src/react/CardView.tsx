@@ -1,3 +1,6 @@
+import { compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
+import { type FragmentToken } from '../fragments.js';
+import { badgeToneName } from '../inline-cards.js';
 import { Carousel, ImageGroup } from "./Media.js";
 import { rangeLabelIndices } from "./range-axis.js";
 import { useChartTooltip } from "./ChartTooltip.js";
@@ -55,9 +58,25 @@ function useCardCtx(): CardRenderCtx {
   return useContext(CardRenderContext);
 }
 
-function CardMd(props: CardMarkdownProps) {
+function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) {
   const { renderMarkdown } = useCardCtx();
-  return <>{renderMarkdown(props)}</>;
+  if(!parts) return <>{renderMarkdown(props)}</>;
+  const Wrapper=props.inline?'span':'div';
+  let strong=false,em=false;
+  const totals={strong:parts.filter(t=>t.kind==='strong').length,em:parts.filter(t=>t.kind==='em').length};
+  return <Wrapper className={props.className} style={{whiteSpace:'pre-wrap'}}>{parts.map((part,i)=>{
+    const {kind,text,url}=part;
+    let child:ReactNode=part.source;
+    if(kind==='strong' && totals.strong-- > (strong?0:1)){strong=!strong;return null}
+    if(kind==='em' && totals.em-- > (em?0:1)){em=!em;return null}
+    if(kind==='value') child=text;
+    if(kind==='code') child=<code>{text}</code>;
+    if(kind==='link' && safeHttps(url)) child=<a href={url} target="_blank" rel="noopener noreferrer">{text}</a>;
+    if(kind==='badge') child=<CardBadgeView badge={{text,tone:badgeToneName(part.tone)}}/>;
+    if(em) child=<em>{child}</em>;
+    if(strong) child=<strong>{child}</strong>;
+    return <Fragment key={i}>{child}</Fragment>;
+  })}</Wrapper>;
 }
 
 function Icon({ name, size = 16, w = 1.7, className }: { name: CardIconName; size?: number; w?: number; className?: string }) {
@@ -281,7 +300,7 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
 
   const visit = (elements: readonly any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string" && element.tag !== "form") {
+      if (typeof element.name === "string" && isCardField(element as CardElement)) {
         const name = element.name;
         const label = cardLabel(element);
         if (label) labelByName.set(name, label);
@@ -380,7 +399,7 @@ function fieldDefinitions(card: Card): Map<string, { signature: string; initial:
   const result = new Map<string, { signature: string; initial: unknown }>();
   const visit = (elements: readonly any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string" && element.tag !== "form") {
+      if (typeof element.name === "string" && isCardField(element as CardElement)) {
         const initial = initialValues({ body: { elements: [element] } } as Card)[element.name];
         result.set(element.name, { signature: JSON.stringify(element), initial });
       }
@@ -1174,7 +1193,7 @@ function CardCalloutView({ element, children }: { element: any; children?: React
   const icon: CardIconName = tone === "info" ? "info" : tone === "success" ? "check" : "alert";
   const title = element.title ? cardText(element.title) : "";
   const content = cardText(element.content);
-  const body = <CardMd className="hc-callout-text" text={content} inline={!content.includes("\n")} />;
+  const body = <CardMd parts={element[richText]} className="hc-callout-text" text={content} inline={!content.includes("\n")} />;
   const badge = element.badge && <CardBadgeView badge={element.badge} />;
   return <div className={`hc-callout hc-callout-${tone}`}>
     <span className="hc-callout-ic"><Icon name={icon} size={16} /></span>
@@ -1496,7 +1515,10 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag === "form" && element.paged && !isDone && !props.readOnly) return <PagedForm fields={element.elements} {...props} />;
   if (element.tag === "tabs") return <TabViews element={element} {...props} />;
   if (element.tag === "flashcards") return <Study element={element} enabled={canNavigate} />;
-  if (element.tag === "markdown") return <CardMd className="hc-md" text={cardText(element.content)} />;
+  if(element[missing]) return <div className="hc-empty">—</div>;
+  if(element.tag==='calc')return null;
+  if(element.tag==='when') return element[visible]?<CardElementList elements={element.elements} {...props}/>:null;
+  if (element.tag === "markdown") return <CardMd parts={element[richText]} className="hc-md" text={cardText(element.content)} />;
   if (element.tag === "div") {
     // icon 是 Hob 的扩展：check 画成结果行（勾 + 灰字），file / doc 画成文件行
     if (element.icon === "check") return <div className="hc-result"><Icon name="check" size={15} /><span>{cardText(element.text)}</span></div>;
@@ -1551,7 +1573,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
       {safeHttps(element.thumb) ? <ImageGroup thumb images={[{ src: element.thumb, alt: cardText(element.title) }]} msg={msg} enabled={canNavigate} /> : typeof element.thumb === "string" && /^data:image\//i.test(element.thumb) ? <img className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
       <div className="hc-item-main">
         <div className="hc-item-title">{cardText(element.title)}</div>
-        {desc ? <div className="hc-item-desc">{desc}</div> : null}
+        {desc ? <div className="hc-item-desc">{element[richText]?<CardMd inline text={desc} parts={element[richText]}/>:desc}</div> : null}
       </div>
       {element.badge ? <div className="hc-item-aside"><CardBadgeView badge={element.badge} /></div> : element.value !== undefined ? <div className="hc-item-aside"><span className={`hc-item-value hc-stat-${element.value_tone ?? "neutral"}`}>{cardText(element.value)}</span>{element.value_sub && <small>{cardText(element.value_sub)}</small>}</div> : element.rating !== undefined ? <div className="hc-item-aside"><Score value={element.rating} /></div> : element.button ? <div className="hc-item-aside" onClick={(event) => event.stopPropagation()}><CardElementView element={element.button.tag === "button" ? element.button : { ...element.button, tag: "button" }} {...props} /></div> : null}
     </div>;
@@ -1698,6 +1720,7 @@ export interface CardViewProps {
   /** Optional banner rendered above the card header. */
   sourceHeader?: ReactNode;
   /** Extra result keys to hide from the fallback summary list. */
+  formulas?: boolean;
   hiddenExtraFieldKeys?: readonly string[];
   /** Custom Markdown renderer for card markdown blocks, subtitles, and callouts. */
   renderMarkdown?: (props: CardMarkdownProps) => ReactNode;
@@ -1730,14 +1753,17 @@ function CardInstance({
   skeleton = false,
   className = "",
   sourceHeader,
-  hiddenExtraFieldKeys,
+  formulas,hiddenExtraFieldKeys,
   renderMarkdown,
   renderIcon,
   messages,
   t: translate,
   onOpenUrl,
 }: CardViewProps) {
-  const record: CardState = providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
+  const sourceCard=providedRecord?.card??card;
+  const plan=useMemo(()=>compileCard(sourceCard??{body:{elements:[]}},{formulas:!skeleton && formulas!==false,hiddenExtraFieldKeys}),[sourceCard,formulas,hiddenExtraFieldKeys,skeleton]);
+  readOnly=readOnly||plan.invalid;
+  const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
   const ctxValue = useMemo<CardRenderCtx>(
     () => ({ msg, title: cardText(record.card.header?.title), renderMarkdown: renderMarkdown ?? defaultRenderMarkdown, renderIcon }),
@@ -1996,7 +2022,8 @@ function CardInstance({
   const isDone = record.status === "done";
   const disabled = skeleton || readOnly || busy || isDone || Boolean(record.processing);
   const canNavigate = !skeleton;
-  const doneState = isDone ? resolveCardDoneState(record.card, record.result) : undefined;
+  const snapshot=useMemo(()=>plan.enabled?evaluateCard(plan,isDone ? record.result?.values??record.result?.fields??{} : values):staticCard(plan),[plan,isDone,record.result,values]);
+  const doneState = isDone ? resolveCardDoneState(snapshot.card, record.result) : undefined;
   const displayValues = doneState ? doneState.values : values;
   const unmatchedValues = doneState ? doneState.unmatchedValues : {};
   const openUrl = (url: string) => {
@@ -2088,14 +2115,14 @@ function CardInstance({
     };
     await sendAction(request);
   };
-  const elements = record.card.body.elements;
+  const elements = snapshot.card.body.elements.filter(e=>e.tag!=='calc' && (e.tag!=='when'||(e as any)[visible]));
   const bodyForm = isAssistantMode && !isQuickChoice ? elements : undefined;
   const keepSubmitOnDone = keepSubmitProp ?? isAssistantMode;
   const unavailable = record.feedback?.unavailable;
   const showTopUnavailable = !isDone && Boolean(unavailable);
   const showEndedReason = Boolean(doneState?.ended && unavailable && unavailable !== msg("ended"));
   const hiddenKeys = hiddenExtraFieldKeys?.length ? new Set(hiddenExtraFieldKeys) : undefined;
-  const visibleExtraFields = (doneState?.extraFields ?? []).filter(([key]) => !hiddenKeys?.has(key));
+  const visibleExtraFields = (doneState?.extraFields ?? []).filter(([key]) => !hiddenKeys?.has(key) && !hiddenKeys?.has(key.replace(/__custom$/,"")));
   const errorCount = Object.keys(errors).length;
   const showSubmittedBadge = !readOnly && isDone && !doneState?.ended;
 

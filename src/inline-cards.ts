@@ -2590,7 +2590,7 @@ function tableCellText(value: unknown): string {
   return `[${t((value as { text?: unknown }).text)}]`;
 }
 
-export interface CardPlainTextOptions {
+export interface CardPlainTextOptions extends Policy {
   /**
    * 明确指定使用哪一份内容：
    * - `"original"`（默认）：只用原始卡片定义（用于历史搜索、收藏和原始历史，不混入后来的用户答案）
@@ -2606,7 +2606,11 @@ export interface CardPlainTextOptions {
 export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): string {
   const mode = options.mode ?? "original";
   const useState = mode === "current" || mode === "snapshot";
-  const values = useState ? options.values : undefined;
+  const plan=compileCard(card,options);
+  const hidden = new Set(options.hiddenExtraFieldKeys);
+  const values = mode==='snapshot' ? options.result?.values ?? options.values ?? options.result?.fields : useState ? options.values : undefined;
+  const fields=mode==='snapshot'?values??{}:{...defaults(plan.card),...values};
+  card=(plan.enabled?evaluateCard(plan,fields):staticCard(plan)).card;
   const hasVal = (name?: string): boolean => Boolean(useState && name && values && Object.prototype.hasOwnProperty.call(values, name));
   const valOf = (name?: string): unknown => (name && values ? values[name] : undefined);
 
@@ -2623,7 +2627,12 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
 
   const visit = (elements: CardElement[]) => {
     for (const el of elements) {
+      if(isCardField(el) && el.name && hidden.has(el.name)) continue;
+      if((el as any)[unavailable]) {lines.push('—');continue}
       switch (el.tag) {
+        case 'calc':break;
+        case 'when':if((el as any)[visible])visit(el.elements);break;
+        case 'steps':for(const step of el.steps){lines.push(t(step.title));visit(step.elements)}break;
         case "tabs": for (const tab of el.tabs) { lines.push(t(tab.label)); visit(tab.elements); } break;
         case "stats": visit(el.elements); break;
         case "collage": visit(el.images); break;
@@ -2701,7 +2710,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
         case "column_set": for (const c of el.columns) visit(c.elements); break;
         case "collapsible_panel": lines.push(typeof el.header.title === "string" ? el.header.title : t(el.header.title.content)); visit(el.elements); break;
         case "input": {
-          const v = hasVal(el.name) ? valOf(el.name) : el.default_value;
+          const v = hasVal(el.name) ? valOf(el.name) : mode==="snapshot"?undefined:el.default_value;
           const empty = v === undefined || v === null || String(v) === "";
           const shown = el.input_type === "password" ? (empty ? "______" : "••••••") : (empty ? "______" : String(v));
           lines.push(`${t(el.label) || el.name || ""}：${shown}`);
@@ -2713,7 +2722,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
           if (useState) {
             const raw = hasVal(el.name) ? valOf(el.name) : (el.tag === "select_static" ? el.initial_option : undefined);
             if (raw === "__custom__") {
-              const customText = el.name && values ? String(values[`${el.name}__custom`] ?? "").trim() : "";
+              const customText = el.name && values && !hidden.has(`${el.name}__custom`) ? String(values[`${el.name}__custom`] ?? "").trim() : "";
               lines.push(`${label}：${customText || "（没填）"}`);
               break;
             }
@@ -2750,7 +2759,7 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
         case "picker_time":
         case "picker_datetime": {
           const init = el.tag === "date_picker" ? el.initial_date : el.tag === "picker_time" ? el.initial_time : el.initial_datetime;
-          const v = hasVal(el.name) ? valOf(el.name) : init;
+          const v = hasVal(el.name) ? valOf(el.name) : mode==="snapshot"?undefined:init;
           const shown = v !== undefined && v !== null && String(v) !== "" ? String(v) : "______";
           lines.push(`${t(el.label) || el.name || ""}：${shown}`);
           break;
@@ -2778,9 +2787,9 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
  * - 已定格（status === "done"）：显式使用 `mode: "snapshot"`（定格时的 `record.result` 快照）；
  * - 未定格（status === "open"）：显式使用 `mode: "current"`（当前用户已改的值 `record.values`）。
  */
-export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | "values" | "result">): string {
+export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | "values" | "result">,policy:Policy={}): string {
   if (record.status === "done") {
-    const snapshotValues = { ...record.result?.fields, ...record.result?.values };
+    const snapshotValues = { ...(record.result?.values??record.result?.fields) };
     const fields: Field[] = [];
     collect(record.card.body.elements, fields, []);
     for (const field of fields) {
@@ -2788,14 +2797,14 @@ export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | 
       if (field.name && label && !Object.hasOwn(snapshotValues, field.name) && Object.hasOwn(snapshotValues, label)) snapshotValues[field.name] = snapshotValues[label];
     }
     return cardPlainText(record.card, {
-      mode: "snapshot",
+      ...policy,mode: "snapshot",
       values: snapshotValues,
       result: record.result,
       status: "done",
     });
   }
   return cardPlainText(record.card, {
-    mode: "current",
+    ...policy,mode: "current",
     values: record.values,
     status: "open",
   });
@@ -2806,18 +2815,18 @@ export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | 
  * 不传 `records` 时只用原始卡片定义（历史搜索、收藏等不混入后来的答案）；
  * 传入 `records`（复制当前消息时）对有记录的卡片显式按当前值或定格快照输出。
  */
-export function replyPlainText(source: string, records?: ReadonlyArray<Pick<CardState, "card" | "status" | "values" | "result"> | undefined>): string {
+export function replyPlainText(source: string, records?: ReadonlyArray<Pick<CardState, "card" | "status" | "values" | "result"> | undefined>,policy:Policy={}): string {
   let cardIdx = 0;
   return parseReply(source).segments.map((s) => {
     if (s.type === "text") return s.text;
     const record = records?.[cardIdx++];
-    return record ? cardRecordPlainText(record) : cardPlainText(s.card);
+    return record ? cardRecordPlainText(record,policy) : cardPlainText(s.card,policy);
   }).join("\n\n");
 }
 
 /** 给模型看的摘要：一行标题，再加卡片里最要紧的一两句（和旧卡片的历史行一样）。 */
-export function cardHistorySummary(card: Card): string {
-  const plain = cardPlainText(card).split("\n").map((l) => l.trim()).filter(Boolean);
+export function cardHistorySummary(card: Card,policy:Policy={}): string {
+  const plain = cardPlainText(card,policy).split("\n").map((l) => l.trim()).filter(Boolean);
   const header = card.header?.title ? t(card.header.title) : "";
   if (!plain.length) return header ? `（卡片「${header}」）` : "（一张卡片）";
   const body = header ? plain.slice(1) : plain;
@@ -2826,8 +2835,8 @@ export function cardHistorySummary(card: Card): string {
 }
 
 /** 回复给模型看的历史：卡片只留一行摘要。 */
-export function replyHistoryText(source: string): string {
-  return parseReply(source).segments.map((s) => (s.type === "text" ? s.text : cardHistorySummary(s.card))).join("\n\n");
+export function replyHistoryText(source: string,policy:Policy={}): string {
+  return parseReply(source).segments.map((s) => (s.type === "text" ? s.text : cardHistorySummary(s.card,policy))).join("\n\n");
 }
 
 // Scan complete tokens once, skipping literal Markdown and quoted attributes.
@@ -2915,7 +2924,16 @@ function numericElement(ctx: Ctx, { name: tag, attrs }: ScannedTag): CardElement
   return [field];
 }
 function tailButton(ctx: Ctx, source: string, closed: boolean) {
-  const first = tokens(source).next().value as Token | undefined;
+  let first:Token|undefined, badge=false;
+  for(const token of tokens(source)) {
+    if(token.name==='badge') {
+      if(token.open && !badge) {badge=!token.open.selfClosing;continue}
+      if(!token.open && badge){badge=false;continue}
+    }
+    if(badge) broken(ctx,'invalid_nesting','徽标不能包含按钮');
+    first=token;break;
+  }
+  if(badge && closed)broken(ctx,'invalid_nesting','徽标未闭合');
   if (!first) return { content: source.trim() };
   const content = source.slice(0, first.start).trim();
   if (!closed && ctx.streaming) return { content };

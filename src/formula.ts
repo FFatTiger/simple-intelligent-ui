@@ -52,7 +52,8 @@ export function compileCard(input:Card, policy:Policy={}):Plan {
     if (encoder.encode(json).length>MAX_CARD_BYTES) return fallback('limit_exceeded')
     card=JSON.parse(json)
     const problem=checkExtensions(card.body.elements)
-    if(problem) return fallback(problem.code)
+    if(problem && problem.code!=='invalid_url') return fallback(problem.code)
+    if(problem) password=true
     nodes=flattenCard(card.body.elements)
   } catch { return fallback('invalid_card') }
   let enabled=policy.formulas!==false && !password, invalid=false

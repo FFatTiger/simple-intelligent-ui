@@ -470,6 +470,19 @@ describe("正文里的卡片：只写了一半的回复", () => {
   });
 });
 
+describe("正文里的卡片：流式表格", () => {
+  it("最后一行表格还没写完时先不画，写完换行后才出现", () => {
+    const head = '<card title="租赁">\n| 套装 | 状态 |\n| --- | --- |\n| 定焦 | <badge tone="success">可取</badge> |\n';
+    const partial = parseReply(`${head}| 长焦 | <badge tone="succ`, { streaming: true });
+    const text = JSON.stringify(cards(partial.segments)[0]!.card.body);
+    expect(text).toContain("定焦");
+    expect(text).not.toContain("长焦");
+    expect(text).not.toContain("<badge");
+    const row = parseReply(`${head}| 长焦 | <badge tone="success">可取</badge> |\n`, { streaming: true });
+    expect(JSON.stringify(cards(row.segments)[0]!.card.body)).toContain("长焦");
+  });
+});
+
 describe("正文里的卡片：文字版和给模型的摘要", () => {
   const reply = [
     "四棚这周整体正常。",

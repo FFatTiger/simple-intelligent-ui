@@ -30,7 +30,7 @@ Want me to draft next week's green-bean restock order?`,
   },
   {
     id: "items",
-    label: "Order status",
+    label: "Order",
     prompt: "Where is order #4821 at? Anything blocking it?",
     reply: `Three out of four fulfillment stages are complete; one international parcel still needs a customs note.
 
@@ -47,7 +47,7 @@ Want me to draft next week's green-bean restock order?`,
   },
   {
     id: "table",
-    label: "Comparison",
+    label: "Compare",
     prompt: "Compare the lens kits I can rent this weekend.",
     reply: `Here is how the three weekend lens rental kits compare on price, weight, and pickup availability.
 
@@ -80,7 +80,7 @@ Covers portraits and interiors without lens swaps.
   },
   {
     id: "trend",
-    label: "Incident log",
+    label: "Incident",
     prompt: "What happened in the east greenhouse bay today?",
     reply: `The east bay warmed up after the vent motor jammed at 14:10, then returned to target once the manual override kicked in.
 
@@ -102,7 +102,7 @@ Covers portraits and interiors without lens swaps.
   },
   {
     id: "form",
-    label: "Booking form",
+    label: "Booking",
     prompt: "Sign me up for the pottery workshop this weekend.",
     reply: `Pick your preferred pottery session below, and feel free to tick items off the live prep checklist anytime.
 

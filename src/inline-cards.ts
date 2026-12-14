@@ -516,7 +516,9 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
       if (open?.name === "card") {
         const found = open.selfClosing ? { body: "", end: open.end, closed: true, beforeNext: false } : findCardEnd(src, open.end);
         pushText(src.slice(textStart, i));
-        blocks.push({ kind: "card", attrs: open.attrs, body: found.body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext });
+        // 流式时表格最后一行还没写完（没换行），先不画，免得半行带着 `|` 和半截标签露出来
+        const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1") : found.body;
+        blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext });
         i = found.end;
         textStart = i;
         continue;

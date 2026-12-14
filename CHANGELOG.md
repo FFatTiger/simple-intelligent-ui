@@ -4,6 +4,16 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-14
+
+### Fixed
+
+- While streaming, an unfinished last table row inside a card is held back until its line ends, instead of flashing raw `|` cells and half-written tags.
+
+### Changed
+
+- Demo: the hero chat window now cycles through the examples on its own and stops as soon as you touch it; markup and callbacks moved into a "View source" drawer.
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed

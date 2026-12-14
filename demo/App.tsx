@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { parseReply, type Card, type CardActionRequest, type CardState } from "../src/index.js";
 import { InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
 import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH, type DemoExample } from "./examples.js";
@@ -27,6 +27,8 @@ const T = {
     typing: "typing…",
     online: "online",
     replay: "Replay",
+    viewSource: "View source",
+    close: "Close",
     composer: "Reply to Assistant…",
     modelOutput: "Model output",
     callbacks: "Callbacks",
@@ -78,6 +80,8 @@ const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\
     typing: "正在输入…",
     online: "在线",
     replay: "重播",
+    viewSource: "看原文",
+    close: "关闭",
     composer: "回复助手…",
     modelOutput: "模型原文",
     callbacks: "回调",
@@ -262,13 +266,21 @@ function Reply({ text, streaming, lang, cards }: { text: string; streaming?: boo
   );
 }
 
-/** One example played as a chat turn: user bubble, then the assistant reply streaming in. */
+const HOLD_MS = 4500;
+
+/**
+ * The hero chat window. It plays the examples one after another (user bubble, then the reply streaming in,
+ * a pause, the next one) until the visitor touches something. The markup and callbacks sit in a drawer.
+ */
 function Playground({ s, lang }: { s: Strings; lang: Lang }) {
   const examples = s.examples;
-  const [exampleId, setExampleId] = useState(() => (examples.some((e) => e.id === param("example")) ? param("example")! : examples[0]!.id));
+  const pinned = examples.some((e) => e.id === param("example"));
+  const [exampleId, setExampleId] = useState(() => (pinned ? param("example")! : examples[0]!.id));
   const example: DemoExample = examples.find((e) => e.id === exampleId) ?? examples[0]!;
   const [source, setSource] = useState(example.reply);
   const [offset, setOffset] = useState(shouldStream() ? 0 : example.reply.length);
+  const [auto, setAuto] = useState(() => shouldStream() && !pinned);
+  const [drawer, setDrawer] = useState(() => param("source") === "1");
   const [events, setEvents] = useState<EventEntry[]>([]);
   const [tab, setTab] = useState<"source" | "events">("source");
   const seq = useRef(0);
@@ -302,6 +314,16 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [example.reply]);
 
+  // Carousel: once a reply has finished, hold it for a moment, then move on.
+  useEffect(() => {
+    if (!auto || streaming) return;
+    const t = setTimeout(() => {
+      const i = examples.findIndex((e) => e.id === exampleId);
+      setExampleId(examples[(i + 1) % examples.length]!.id);
+    }, HOLD_MS);
+    return () => clearTimeout(t);
+  }, [auto, streaming, exampleId, examples]);
+
   useEffect(() => {
     const el = scroller.current;
     if (el && streaming) el.scrollTop = el.scrollHeight;
@@ -309,12 +331,25 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
 
   const parsed = useMemo(() => parseReply(source), [source]);
   const cardCount = parsed.segments.filter((seg) => seg.type === "card").length;
+  const stop = () => setAuto(false);
 
   return (
     <div className="d-play">
       <div className="d-tabs" role="tablist">
         {examples.map((e) => (
-          <button key={e.id} type="button" role="tab" aria-selected={e.id === example.id} className="d-tab" onClick={() => setExampleId(e.id)}>
+          <button
+            key={e.id + (e.id === example.id && auto && !streaming ? "-hold" : "")}
+            type="button"
+            role="tab"
+            aria-selected={e.id === example.id}
+            className={`d-tab${e.id === example.id && auto && !streaming ? " holding" : ""}`}
+            style={{ "--hold": `${HOLD_MS}ms` } as CSSProperties}
+            onClick={() => {
+              stop();
+              if (e.id === example.id) play(e.reply);
+              else setExampleId(e.id);
+            }}
+          >
             {e.label}
           </button>
         ))}
@@ -328,9 +363,12 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
               <strong>{s.assistant}</strong>
               <span>{streaming ? s.typing : s.online}</span>
             </div>
-            <button type="button" className="d-ghost" onClick={() => play(source)} disabled={streaming}>{s.replay}</button>
+            <button type="button" className="d-ghost" onClick={() => { stop(); play(source); }} disabled={streaming}>{s.replay}</button>
+            <button type="button" className="d-ghost d-code-btn" aria-expanded={drawer} onClick={() => { stop(); setDrawer((d) => !d); }}>
+              <span aria-hidden="true">&lt;/&gt;</span> {s.viewSource}
+            </button>
           </header>
-          <div className="d-chat-body" ref={scroller}>
+          <div className="d-chat-body" ref={scroller} onPointerDown={stop}>
             <div className="d-user"><p>{example.prompt}</p></div>
             <div className="d-reply">
               <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
@@ -342,12 +380,13 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
           </div>
         </section>
 
-        <aside className="d-side">
+        <aside className={`d-side${drawer ? " open" : ""}`} aria-hidden={!drawer} inert={!drawer || undefined}>
           <div className="d-side-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === "source"} onClick={() => setTab("source")}>{s.modelOutput}</button>
             <button type="button" role="tab" aria-selected={tab === "events"} onClick={() => setTab("events")}>
               {s.callbacks}{events.length ? <em>{events.length}</em> : null}
             </button>
+            <button type="button" className="d-close" aria-label={s.close} onClick={() => setDrawer(false)}>×</button>
           </div>
           {tab === "source" ? (
             <div className="d-source">
@@ -357,6 +396,7 @@ function Playground({ s, lang }: { s: Strings; lang: Lang }) {
                 value={source}
                 onChange={(v) => {
                   clearInterval(timer.current);
+                  stop();
                   setSource(v);
                   setOffset(v.length);
                   cards.setRecords([]);
@@ -442,6 +482,7 @@ export function App() {
       </nav>
 
       <header className="d-hero" id="top">
+        <div className="d-hero-text">
         <p className="d-eyebrow">{s.eyebrow}</p>
         <h1>{s.h1a}{lang === "en" ? " " : null}<br className={lang === "en" ? "d-br" : undefined} />{s.h1b}</h1>
         <p className="d-lede">{s.lede(<code>&lt;card&gt;</code>)}</p>
@@ -449,9 +490,9 @@ export function App() {
           <div className="d-install"><span>$</span><code>{INSTALL}</code><CopyButton text={INSTALL} s={s} /></div>
           <a className="d-btn" href="#start">{s.start}</a>
         </div>
+        </div>
+        <Playground key={lang} s={s} lang={lang} />
       </header>
-
-      <Playground key={lang} s={s} lang={lang} />
 
       <section className="d-features">
         {s.features.map(([title, body]) => (

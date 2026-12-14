@@ -1,5 +1,5 @@
-import type {CardStyle,CardStyles,CardClassNames} from "./theme.js";
-import { Fragment, type ReactNode } from "react";
+import type { CardStyle, CardStyles, CardClassNames } from "./theme.js";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { parseReply } from "../inline-cards.js";
 import type { Card, CardActionRequest, CardState } from "../types.js";
 import { CardView, type CardActionOutcome, type CardMarkdownProps, type CardValuesOutcome } from "./CardView.js";
@@ -13,7 +13,10 @@ export interface InlineCardMessageProps {
   /** Optional stateful records aligned with card segments (index 0, 1, ...). */
   records?: ReadonlyArray<CardState | undefined>;
   /** Called when the user triggers an action button or quick-choice option on a card. */
-  onAction?: (request: CardActionRequest, context: { cardIndex: number; card: Card }) => Promise<CardActionOutcome | void> | CardActionOutcome | void;
+  onAction?: (
+    request: CardActionRequest,
+    context: { cardIndex: number; card: Card },
+  ) => Promise<CardActionOutcome | void> | CardActionOutcome | void;
   /** Called (debounced) when the user edits fields on a card. */
   onValuesChange?: (
     delta: Record<string, unknown>,
@@ -32,13 +35,16 @@ export interface InlineCardMessageProps {
   /** Optional custom link handler. */
   onOpenUrl?: (url: string) => void;
   /** Extra CSS class applied to each rendered CardView. */
-  initialValues?:ReadonlyArray<Record<string,unknown>|undefined>;
-  disabledReason?:string;
-  imagePolicy?:'auto'|'click';
-  formulas?:boolean;
-  hiddenExtraFieldKeys?:readonly string[];
-  className?:string;style?:CardStyle;
-  cardStyle?:CardStyle;cardStyles?:CardStyles;cardClassNames?:CardClassNames;
+  initialValues?: ReadonlyArray<Record<string, unknown> | undefined>;
+  disabledReason?: string;
+  imagePolicy?: "auto" | "click";
+  formulas?: boolean;
+  hiddenExtraFieldKeys?: readonly string[];
+  className?: string;
+  style?: CardStyle;
+  cardStyle?: CardStyle;
+  cardStyles?: CardStyles;
+  cardClassNames?: CardClassNames;
   cardClassName?: string;
 }
 
@@ -58,23 +64,36 @@ export function InlineCardMessage({
   messages,
   t,
   onOpenUrl,
-  className,style,cardStyle,cardStyles,cardClassNames,initialValues,disabledReason,imagePolicy,formulas,hiddenExtraFieldKeys,cardClassName,
+  className,
+  style,
+  cardStyle,
+  cardStyles,
+  cardClassNames,
+  initialValues,
+  disabledReason,
+  imagePolicy,
+  formulas,
+  hiddenExtraFieldKeys,
+  cardClassName,
 }: InlineCardMessageProps) {
-  const { segments } = parseReply(text, { streaming });
+  const { segments } = useMemo(() => parseReply(text, { streaming }), [text, streaming]);
   let cardIndex = 0;
 
   const content = (
     <>
       {segments.map((segment, segIdx) => {
         if (segment.type === "text") {
-          const content = renderText
-            ? renderText(segment.text, segIdx)
-            : <div style={{ whiteSpace: "pre-wrap" }}>{segment.text}</div>;
+          const content = renderText ? (
+            renderText(segment.text, segIdx)
+          ) : (
+            <div style={{ whiteSpace: "pre-wrap" }}>{segment.text}</div>
+          );
           return <Fragment key={`text-${segIdx}`}>{content}</Fragment>;
         }
         const idx = cardIndex++;
         const candidate = records?.[idx];
-        const mismatch = candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
+        const mismatch =
+          candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
         const record = mismatch ? undefined : candidate;
         const readOnly = Boolean(mismatch || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
@@ -83,21 +102,37 @@ export function InlineCardMessage({
             card={record ? undefined : segment.card}
             record={record}
             readOnly={readOnly}
-            initialValues={mismatch?undefined:initialValues?.[idx]} disabledReason={disabledReason} imagePolicy={imagePolicy}
-            formulas={formulas} hiddenExtraFieldKeys={hiddenExtraFieldKeys}
+            initialValues={mismatch ? undefined : initialValues?.[idx]}
+            disabledReason={disabledReason}
+            imagePolicy={imagePolicy}
+            formulas={formulas}
+            hiddenExtraFieldKeys={hiddenExtraFieldKeys}
             skeleton={segment.streaming}
-            className={cardClassName} style={cardStyle} styles={cardStyles} classNames={cardClassNames}
+            className={cardClassName}
+            style={cardStyle}
+            styles={cardStyles}
+            classNames={cardClassNames}
             renderMarkdown={renderMarkdown}
             renderIcon={renderIcon}
             messages={messages}
             t={t}
             onOpenUrl={onOpenUrl}
             onAction={onAction ? (req) => onAction(req, { cardIndex: idx, card: record?.card ?? segment.card }) : undefined}
-            onValuesChange={onValuesChange ? (delta, opts) => onValuesChange(delta, { ...opts, cardIndex: idx, card: record?.card ?? segment.card }) : undefined}
+            onValuesChange={
+              onValuesChange
+                ? (delta, opts) => onValuesChange(delta, { ...opts, cardIndex: idx, card: record?.card ?? segment.card })
+                : undefined
+            }
           />
         );
       })}
     </>
   );
-  return className!==undefined || style ? <div data-siu-part="message" className={className} style={style}>{content}</div>:content;
+  return className !== undefined || style ? (
+    <div data-siu-part="message" className={className} style={style}>
+      {content}
+    </div>
+  ) : (
+    content
+  );
 }

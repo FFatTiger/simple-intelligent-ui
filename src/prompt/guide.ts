@@ -609,7 +609,7 @@ Show how parts make up a whole (budget breakdown, time allocation, space split).
 </share>
 \`\`\`
 
-\`<share>\` attributes: \`style\` (\`ring\` | \`bar\`), \`title\`, \`unit\`, \`total-label\`.  
+\`<share>\` attributes: \`style\` (\`ring\` | \`bar\`), \`title\`, \`unit\`, \`total-label\`.
 \`<part>\` attributes: \`label\` (required), \`value\` (non-negative number or percentage), \`sub\` (optional note).
 
 ### Trend \`<trend>\`

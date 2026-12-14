@@ -3,7 +3,20 @@ export const MAX_FORMULAS_PER_CARD = 200;
 export const MAX_FORMULA_DEPTH = 50;
 
 export const FORMULA_FUNCTIONS = [
-  "min", "max", "round", "floor", "ceil", "abs", "sqrt", "pow", "exp", "ln", "log10", "sum", "avg", "if",
+  "min",
+  "max",
+  "round",
+  "floor",
+  "ceil",
+  "abs",
+  "sqrt",
+  "pow",
+  "exp",
+  "ln",
+  "log10",
+  "sum",
+  "avg",
+  "if",
 ] as const;
 
 export type FormulaFunctionName = (typeof FORMULA_FUNCTIONS)[number];
@@ -96,8 +109,14 @@ export function isPlainNumberText(text: string): boolean {
 }
 
 export function isValidFormulaIdentifier(name: string): boolean {
-  if (!name || [...name].length > 64 || name.endsWith("__custom") || FUNCTION_ARITY.has(name) ||
-    ["__proto__", "constructor", "prototype", "true", "false", "and", "or", "not"].includes(name)) return false;
+  if (
+    !name ||
+    [...name].length > 64 ||
+    name.endsWith("__custom") ||
+    FUNCTION_ARITY.has(name) ||
+    ["__proto__", "constructor", "prototype", "true", "false", "and", "or", "not"].includes(name)
+  )
+    return false;
   let first = true;
   for (const ch of name) {
     if (first) {
@@ -116,12 +135,21 @@ export function findClosingBrace(src: string, openIndex: number): number {
   for (let i = openIndex; i < src.length; i += 1) {
     const ch = src[i]!;
     if (quote) {
-      if (ch === "\\" && i + 1 < src.length) { i += 1; continue; }
+      if (ch === "\\" && i + 1 < src.length) {
+        i += 1;
+        continue;
+      }
       if (ch === quote) quote = null;
       continue;
     }
-    if (ch === '"' || ch === "'") { quote = ch; continue; }
-    if (ch === "{") { depth += 1; continue; }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") {
+      depth += 1;
+      continue;
+    }
     if (ch === "}") {
       depth -= 1;
       if (depth === 0) return i;
@@ -157,17 +185,52 @@ function tokenize(input: string): { ok: true; tokens: Token[] } | { ok: false; e
   let i = 0;
   while (i < len) {
     const ch = input[i]!;
-    if (/\s/.test(ch)) { i += 1; continue; }
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
 
     // 全角与数学符号归一
-    if (ch === "(" || ch === "（") { tokens.push({ kind: "lparen", value: "(", pos: i }); i += 1; continue; }
-    if (ch === ")" || ch === "）") { tokens.push({ kind: "rparen", value: ")", pos: i }); i += 1; continue; }
-    if (ch === "," || ch === "，") { tokens.push({ kind: "comma", value: ",", pos: i }); i += 1; continue; }
-    if (ch === "?") { tokens.push({ kind: "question", value: "?", pos: i }); i += 1; continue; }
-    if (ch === ":") { tokens.push({ kind: "colon", value: ":", pos: i }); i += 1; continue; }
-    if (ch === "×") { tokens.push({ kind: "op", value: "*", pos: i }); i += 1; continue; }
-    if (ch === "÷") { tokens.push({ kind: "op", value: "/", pos: i }); i += 1; continue; }
-    if (ch === "－" || ch === "−") { tokens.push({ kind: "op", value: "-", pos: i }); i += 1; continue; }
+    if (ch === "(" || ch === "（") {
+      tokens.push({ kind: "lparen", value: "(", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === ")" || ch === "）") {
+      tokens.push({ kind: "rparen", value: ")", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === "," || ch === "，") {
+      tokens.push({ kind: "comma", value: ",", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === "?") {
+      tokens.push({ kind: "question", value: "?", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === ":") {
+      tokens.push({ kind: "colon", value: ":", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === "×") {
+      tokens.push({ kind: "op", value: "*", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === "÷") {
+      tokens.push({ kind: "op", value: "/", pos: i });
+      i += 1;
+      continue;
+    }
+    if (ch === "－" || ch === "−") {
+      tokens.push({ kind: "op", value: "-", pos: i });
+      i += 1;
+      continue;
+    }
 
     // 字符串字面量
     if (ch === "'" || ch === '"') {
@@ -187,7 +250,11 @@ function tokenize(input: string): { ok: true; tokens: Token[] } | { ok: false; e
           i += 2;
           continue;
         }
-        if (c === quote) { closed = true; i += 1; break; }
+        if (c === quote) {
+          closed = true;
+          i += 1;
+          break;
+        }
         out += c;
         i += 1;
       }
@@ -221,17 +288,43 @@ function tokenize(input: string): { ok: true; tokens: Token[] } | { ok: false; e
 
     // 多字符与单字符运算符
     const rest3 = input.slice(i, i + 3);
-    if (rest3 === "===") { tokens.push({ kind: "op", value: "==", pos: i }); i += 3; continue; }
-    if (rest3 === "!==") { tokens.push({ kind: "op", value: "!=", pos: i }); i += 3; continue; }
+    if (rest3 === "===") {
+      tokens.push({ kind: "op", value: "==", pos: i });
+      i += 3;
+      continue;
+    }
+    if (rest3 === "!==") {
+      tokens.push({ kind: "op", value: "!=", pos: i });
+      i += 3;
+      continue;
+    }
     const rest2 = input.slice(i, i + 2);
-    if (rest2 === "**") { tokens.push({ kind: "op", value: "^", pos: i }); i += 2; continue; }
+    if (rest2 === "**") {
+      tokens.push({ kind: "op", value: "^", pos: i });
+      i += 2;
+      continue;
+    }
     if (rest2 === "==" || rest2 === "!=" || rest2 === "<=" || rest2 === ">=" || rest2 === "&&" || rest2 === "||") {
       tokens.push({ kind: "op", value: rest2, pos: i });
       i += 2;
       continue;
     }
-    if (ch === "=") { tokens.push({ kind: "op", value: "==", pos: i }); i += 1; continue; }
-    if (ch === "+" || ch === "-" || ch === "*" || ch === "/" || ch === "%" || ch === "^" || ch === "<" || ch === ">" || ch === "!") {
+    if (ch === "=") {
+      tokens.push({ kind: "op", value: "==", pos: i });
+      i += 1;
+      continue;
+    }
+    if (
+      ch === "+" ||
+      ch === "-" ||
+      ch === "*" ||
+      ch === "/" ||
+      ch === "%" ||
+      ch === "^" ||
+      ch === "<" ||
+      ch === ">" ||
+      ch === "!"
+    ) {
       tokens.push({ kind: "op", value: ch, pos: i });
       i += 1;
       continue;
@@ -294,21 +387,14 @@ const TERNARY_LBP = 10;
 const TERNARY_RBP = 9;
 
 export function parseFormula(source: string): FormulaParseResult {
+  if (source.length > MAX_FORMULA_LENGTH) return { ok: false, code: "too_long", error: "too_long" };
   const trimmed = source.trim();
   if (!trimmed) {
-    return ({ ok: false, code: "syntax", error: "算式不能为空" });
+    return { ok: false, code: "syntax", error: "算式不能为空" };
   }
-  if (source.length > MAX_FORMULA_LENGTH) {
-    return ({
-      ok: false,
-      code: "too_long",
-      error: `单个算式长度不能超过 ${MAX_FORMULA_LENGTH} 字（当前 ${trimmed.length} 字）`,
-    });
-  }
-
   const lexed = tokenize(trimmed);
   if (!lexed.ok) {
-    return ({ ok: false, code: "syntax", error: lexed.error });
+    return { ok: false, code: "syntax", error: lexed.error };
   }
 
   const tokens = lexed.tokens;
@@ -321,11 +407,13 @@ export function parseFormula(source: string): FormulaParseResult {
 
   const enterDepth = () => {
     depth += 1;
-  if (depth > MAX_FORMULA_DEPTH) {
+    if (depth > MAX_FORMULA_DEPTH) {
       throw new FormulaParseFailure("too_deep", `算式嵌套深度超过上限（${MAX_FORMULA_DEPTH}）`);
     }
   };
-  const leaveDepth = () => { depth -= 1; };
+  const leaveDepth = () => {
+    depth -= 1;
+  };
 
   function parseExpr(minBp: number): FormulaAst {
     enterDepth();
@@ -370,9 +458,18 @@ export function parseFormula(source: string): FormulaParseResult {
 
   function parsePrefix(): FormulaAst {
     const tok = peek();
-    if (tok.kind === "number") { consume(); return { type: "number", value: tok.num! }; }
-    if (tok.kind === "string") { consume(); return { type: "string", value: tok.value }; }
-    if (tok.kind === "boolean") { consume(); return { type: "boolean", value: tok.bool! }; }
+    if (tok.kind === "number") {
+      consume();
+      return { type: "number", value: tok.num! };
+    }
+    if (tok.kind === "string") {
+      consume();
+      return { type: "string", value: tok.value };
+    }
+    if (tok.kind === "boolean") {
+      consume();
+      return { type: "boolean", value: tok.bool! };
+    }
     if (tok.kind === "op" && (tok.value === "-" || tok.value === "+" || tok.value === "!")) {
       consume();
       const arg = parseExpr(UNARY_BP);
@@ -399,7 +496,10 @@ export function parseFormula(source: string): FormulaParseResult {
         if (peek().kind !== "rparen") {
           while (true) {
             args.push(parseExpr(0));
-            if (peek().kind === "comma") { consume(); continue; }
+            if (peek().kind === "comma") {
+              consume();
+              continue;
+            }
             break;
           }
         }
@@ -408,7 +508,12 @@ export function parseFormula(source: string): FormulaParseResult {
         }
         consume();
         if (args.length < arity.min || args.length > arity.max) {
-          const expected = arity.min === arity.max ? `${arity.min}` : arity.max === Infinity ? `至少 ${arity.min}` : `${arity.min}–${arity.max}`;
+          const expected =
+            arity.min === arity.max
+              ? `${arity.min}`
+              : arity.max === Infinity
+                ? `至少 ${arity.min}`
+                : `${arity.min}–${arity.max}`;
           throw new FormulaParseFailure("arity", `函数 ${tok.value}() 需要 ${expected} 个参数，实际给了 ${args.length} 个`);
         }
         return { type: "call", name: tok.value as FormulaFunctionName, args };
@@ -424,21 +529,29 @@ export function parseFormula(source: string): FormulaParseResult {
     // Left associative chains can be much taller than the parser stack.
     function checkHeight(n: FormulaAst, height: number): void {
       if (height > MAX_FORMULA_DEPTH) throw new FormulaParseFailure("too_deep", "AST height");
-      const children = n.type === "binary" ? [n.left,n.right] : n.type === "call" ? n.args :
-        n.type === "ternary" ? [n.cond,n.then,n.else] : n.type === "unary" ? [n.arg] : [];
-      children.forEach(child => checkHeight(child, height + 1));
+      const children =
+        n.type === "binary"
+          ? [n.left, n.right]
+          : n.type === "call"
+            ? n.args
+            : n.type === "ternary"
+              ? [n.cond, n.then, n.else]
+              : n.type === "unary"
+                ? [n.arg]
+                : [];
+      children.forEach((child) => checkHeight(child, height + 1));
     }
     checkHeight(ast, 1);
     if (peek().kind !== "eof") {
       const extra = peek();
       throw new FormulaParseFailure("syntax", `位置 ${extra.pos} 存在多余内容「${extra.value}」`);
     }
-    return ({ ok: true, ast, refs: [...refsSet] });
+    return { ok: true, ast, refs: [...refsSet] };
   } catch (err) {
     if (err instanceof FormulaParseFailure) {
-      return ({ ok: false, code: err.code, error: err.message });
+      return { ok: false, code: err.code, error: err.message };
     }
-    return ({ ok: false, code: "syntax", error: err instanceof Error ? err.message : String(err) });
+    return { ok: false, code: "syntax", error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -530,7 +643,8 @@ export function charge(budget: Budget, count: number) {
 export function evaluateAst(
   ast: FormulaAst,
   scope: ReadonlyMap<string, FormulaScopeInput>,
-  budget: Budget, depth = 0,
+  budget: Budget,
+  depth = 0,
 ): FormulaEvalResult {
   if (--budget.ops < 0) throw LIMIT;
   if (depth > MAX_FORMULA_DEPTH) {
@@ -615,7 +729,8 @@ export function evaluateAst(
           const rn = toNumber(right);
           if (ln.ok && rn.ok) return checkFinite(ln.value + rn.value);
         }
-        const a = formatFormulaValue(left), b = formatFormulaValue(right);
+        const a = formatFormulaValue(left),
+          b = formatFormulaValue(right);
         if (!charge(budget, [...a].length + [...b].length)) return tooLong;
         return { ok: true, value: a + b };
       }
@@ -673,18 +788,30 @@ export function evaluateAst(
         nums.push(n.value);
       }
       switch (ast.name) {
-        case "min": return checkFinite(Math.min(...nums));
-        case "max": return checkFinite(Math.max(...nums));
-        case "floor": return checkFinite(Math.floor(nums[0]!));
-        case "ceil": return checkFinite(Math.ceil(nums[0]!));
-        case "abs": return checkFinite(Math.abs(nums[0]!));
-        case "sqrt": return checkFinite(Math.sqrt(nums[0]!));
-        case "pow": return checkFinite(Math.pow(nums[0]!, nums[1]!));
-        case "exp": return checkFinite(Math.exp(nums[0]!));
-        case "ln": return checkFinite(Math.log(nums[0]!));
-        case "log10": return checkFinite(Math.log10(nums[0]!));
-        case "sum": return checkFinite(nums.reduce((a, b) => a + b, 0));
-        case "avg": return checkFinite(nums.reduce((a, b) => a + b, 0) / nums.length);
+        case "min":
+          return checkFinite(Math.min(...nums));
+        case "max":
+          return checkFinite(Math.max(...nums));
+        case "floor":
+          return checkFinite(Math.floor(nums[0]!));
+        case "ceil":
+          return checkFinite(Math.ceil(nums[0]!));
+        case "abs":
+          return checkFinite(Math.abs(nums[0]!));
+        case "sqrt":
+          return checkFinite(Math.sqrt(nums[0]!));
+        case "pow":
+          return checkFinite(Math.pow(nums[0]!, nums[1]!));
+        case "exp":
+          return checkFinite(Math.exp(nums[0]!));
+        case "ln":
+          return checkFinite(Math.log(nums[0]!));
+        case "log10":
+          return checkFinite(Math.log10(nums[0]!));
+        case "sum":
+          return checkFinite(nums.reduce((a, b) => a + b, 0));
+        case "avg":
+          return checkFinite(nums.reduce((a, b) => a + b, 0) / nums.length);
         case "round": {
           const x = nums[0]!;
           const rawDigits = nums.length >= 2 ? nums[1]! : 0;
@@ -701,7 +828,6 @@ export function evaluateAst(
     }
   }
 }
-
 
 /**
  * 格式化算式计算出的展示文本：
@@ -724,7 +850,8 @@ export function formatFormulaValue(result: FormulaEvalOk): string {
       maximumFractionDigits: digits,
     }).format(safe);
   }
-  const clean = Number(num.toPrecision(12));
+  const rounded = Number(num.toPrecision(12));
+  const clean = Number.isFinite(rounded) ? rounded : num;
   const safe = Object.is(clean, -0) ? 0 : clean;
   if (safe === 0) return "0";
   const abs = Math.abs(safe);

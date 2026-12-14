@@ -396,7 +396,7 @@ export interface CardHeader {
 
 export interface Card {
   schema?: "2.0";
-  config?: { summary?: { content: CardText }; callback_tool?: string };
+  config?: { formulas?: false; summary?: { content: CardText }; callback_tool?: string };
   header?: CardHeader;
   body: { elements: CardElement[] };
 }

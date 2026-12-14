@@ -271,4 +271,4 @@ button { font: inherit; color: inherit; }
 .d-tile header > div { min-width:0; overflow-wrap:anywhere; }
 .d-tile header { flex-wrap:wrap; }
 .d-host-title { letter-spacing:.025em; }
-#host .d-tiles { grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); }
+#host .d-tiles { columns:auto; display:grid; align-items:start; gap:20px; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); }

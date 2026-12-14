@@ -530,8 +530,9 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
     if (code.fence) { i += 1; continue; }
     if (src[i] === "`") { i += code.backtick(i); continue; }
     if (code.ticks > 0) { code.newline(i); i += 1; continue; }
-    if (src[i] === "<") {
+    if (src[i] === "<" && src.slice(i,i+5).toLowerCase()==='<card') {
       const open = scanTagAt(src, i);
+      if (!open && /^<card(?:\s|$)/i.test(src.slice(i)))break;
       if (open?.name === "card") {
         const found = open.selfClosing ? { body: "", end: open.end, closed: true, beforeNext: false } : findCardEnd(src, open.end);
         pushText(src.slice(textStart, i));
@@ -588,13 +589,14 @@ interface Ctx {
   issues: CardIssue[];
   streaming: boolean;
   auto: number;
+  password?:boolean;
   strictNames?: boolean;
   depth?: number;
   interactionBroken: boolean;
 }
 
 function issue(ctx: Ctx, code: string, message: string, severity: CardIssue["severity"] = "warning"): void {
-  ctx.issues.push({ severity, code, message });
+  if(ctx.issues.length<10)ctx.issues.push({ severity, code, message });
 }
 
 function unknownAttrs(ctx: Ctx, tag: string, attrs: AttrMap): void {
@@ -703,14 +705,20 @@ function tableCell(raw: string, ctx: Ctx): string | CardBadge | CardTextWithBadg
   let out = "";
   const flushText = () => {
     if (!out) return;
-    const text = stripInline(out);
+    const text = out.includes("{") && out.includes("`") ? out.trim() : stripInline(out);
     out = "";
     if (text) parts.push(text);
   };
   let i = 0;
   while (i < raw.length) {
-    if (raw[i] === "<") {
+    if(raw[i]==='`') {
+      const close=raw.indexOf('`',i+1);
+      if(close<0){out+=raw.slice(i);break}
+      out+=raw.slice(i,close+1);i=close+1;continue;
+    }
+    if (raw[i] === "<" && raw[i-1]!=="\\") {
       const open = scanTagAt(raw, i);
+      if(!open && /^<badge\b/i.test(raw.slice(i))){out+=raw.slice(i);break}
       if (open?.name === "badge") {
         unknownAttrs(ctx, "badge", open.attrs);
         let label = trim(attrStr(open.attrs, "text")) ?? "";
@@ -769,6 +777,7 @@ function parseProse(md: string, ctx: Ctx): CardElement[] {
       const rows: Record<string, unknown>[] = [];
       index += 2;
       while (index < lines.length && TABLE_ROW.test(lines[index]!)) {
+        if((rows.length+1)*headers.length>MAX_CARD_ELEMENTS){return broken(ctx,'limit_exceeded','表格数据超出限制')}
         const cells = splitCells(lines[index]!);
         const row: Record<string, unknown> = {};
         headers.forEach((_, col) => { row[`c${col}`] = tableCell(cells[col] ?? "", ctx); });
@@ -1354,6 +1363,7 @@ function trendElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | 
     return [];
   }
 
+  if(series.length*Math.max(labels.length,...series.map(s=>s.entries.length))>200 || series.reduce((n,s)=>n+s.entries.length,0)>200) return broken(ctx,'limit_exceeded','趋势数据超限');
   const bad: string[] = [];
   const rawBuilt: Array<{ label?: string; positional: boolean; points: CardTrendPoint[] }> = [];
   let labelsMissing = false;
@@ -1411,6 +1421,7 @@ function trendElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | 
     if (parentLabels.length) seqs.push(parentLabels);
     for (const item of rawBuilt) seqs.push(item.points.map((p) => textOf(p.label)));
     const axis = mergeTrendLabels(seqs);
+    if(axis.length*rawBuilt.length>200)return broken(ctx,"limit_exceeded","趋势数据超限");
     points = rawBuilt.map((item) => {
       const byLabel = new Map<string, CardTrendPoint>();
       for (const pt of item.points) byLabel.set(textOf(pt.label), pt);
@@ -1567,6 +1578,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
   let i = 0;
   const len = body.length;
   const code = new CodeTracker(body);
+  let rowEnd=-1,isTable=false;
   const flushProse = () => {
     if (prose.trim()) raw.push(...parseProse(prose, ctx));
     prose = "";
@@ -1595,11 +1607,16 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
     if (raw.length > MAX_CARD_ELEMENTS) break;
     if (body[i] === "<" && body[i - 1] !== "\\") {
       // 表格行里的 `<badge>` 留给表格解析
-      const lineStart = body.lastIndexOf("\n", i - 1) + 1;
-      const lineEnd = body.indexOf("\n", i);
-      if (TABLE_ROW.test(body.slice(lineStart, lineEnd === -1 ? len : lineEnd))) { prose += body[i]!; i += 1; continue; }
+      if(i>rowEnd){
+        const start=body.lastIndexOf('\n',i-1)+1, end=body.indexOf('\n',i);
+        rowEnd=end<0?len:end;isTable=TABLE_ROW.test(body.slice(start,rowEnd));
+      }
+      if (isTable) { prose += body[i]!; i += 1; continue; }
       const open = scanTagAt(body, i);
       if (!open) {
+        const stray=matchCloseTagAt(body,i);
+        if(stray && ['when','steps','step','calc'].includes(stray.name)) {broken(ctx,'invalid_nesting','孤立闭合标签');i=stray.end;continue}
+        if(/^<[a-z][\w-]*(?:\s|$)/i.test(body.slice(i))){prose+=body.slice(i);break}
         // 流式里的半截标签：前面已经切掉了；这里是真的写错了的 `<`
         prose += body[i]!;
         i += 1;
@@ -1618,6 +1635,11 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
       if (open.name === "badge") {
         const beforeHasText = Boolean(prose.slice(prose.lastIndexOf("\n") + 1).trim());
         const found = open.selfClosing ? null : findMatchingClose(body, open.end, "badge", ctx.streaming);
+        if(found && !found.closed) {
+          if(!ctx.streaming)prose+=body.slice(i);
+          if(/<(button|input|choice|form)\b/i.test(body.slice(i)))ctx.interactionBroken=true;
+          break;
+        }
         const endPos = open.selfClosing ? open.end : (found?.closed ? found.end : open.end);
         const nl = body.indexOf("\n", endPos);
         const rest = (nl === -1 ? body.slice(endPos) : body.slice(endPos, nl)).trim();
@@ -1749,7 +1771,8 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const title = trim(attrStr(open.attrs, "title")) ?? trim(clean);
           const badgeText = trim(attrStr(open.attrs, "badge"));
           const value = trim(attrStr(open.attrs, "value"));
-          const badge = childBadge ?? (badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(open.attrs, "tone"), "item") } : undefined);
+          const badgeColor=formulaSource(attrStr(open.attrs,'tone'));
+          const badge = childBadge ?? (badgeText ? { text: badgeText,...(badgeColor!==undefined?{tone_formula:badgeColor}:{tone:badgeTone(ctx, attrStr(open.attrs, "tone"), "item")}) } : undefined);
           const score = parseDecimal(attrStr(open.attrs, "rating"));
           const rating = validScore(score) ? score : undefined;
           if ("rating" in open.attrs && rating === undefined) issue(ctx, "invalid_rating", "静态评分只能是 0–5，最多一位小数");
@@ -1786,7 +1809,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           unknownAttrs(ctx, "progress", open.attrs);
           const label = trim(attrStr(open.attrs, "label"));
           const steps = splitPipe(attrStr(open.attrs, "steps"));
-          const value = attrNum(open.attrs, "value");
+          const value = attrNum(open.attrs, "value")??attrNum(open.attrs,"current");
           const total = attrNum(open.attrs, "total");
           const cf=formulaSource(attrStr(open.attrs,'current','value')),tf=formulaSource(attrStr(open.attrs,'total'));
           if(cf!==undefined||tf!==undefined) {
@@ -2136,6 +2159,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           unknownAttrs(ctx, "input", open.attrs);
           const type = trim(attrStr(open.attrs, "type"))?.toLowerCase() ?? "text";
           if (type === "password") {
+            ctx.password=true;
             issue(ctx, "assistant_password_forbidden", `<input name="${attrStr(open.attrs, "name") ?? ""}"> 写了 type="password"：助手写的卡片里不能放密码框，密码和密钥这类值交给插件的卡片收（比如密码管理插件），这个字段已去掉`, "error");
             ctx.interactionBroken = true;
             i = next;
@@ -2440,7 +2464,12 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   const badgeText = trim(attrStr(block.attrs ?? {}, "badge"));
   const badge = badgeText ? { text: badgeText, tone: badgeTone(ctx, attrStr(block.attrs ?? {}, "tone", "badge-tone"), "card") } : undefined;
   const paged = boolAttr(ctx, block.attrs ?? {}, "paged").paged;
-  let elements = paged ? (closed ? pages(ctx, body, "siuPages") : []) : parseBody(body, ctx);
+  let tagCount=0;
+  for(const token of tokens(body)) {
+    if(token.open && token.name!=='br' && ++tagCount>MAX_CARD_ELEMENTS){broken(ctx,'limit_exceeded','组件过多');break}
+
+  }
+  let elements = tagCount>MAX_CARD_ELEMENTS?[]:paged ? (closed ? pages(ctx, body, "siuPages") : []) : parseBody(body, ctx);
   if (open) while (elements.at(-1)?.tag === "img") elements.pop();
   if (!closed && !open && paged) broken(ctx, "invalid_paging", "分页卡片未闭合");
   {
@@ -2450,6 +2479,7 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
       if (problem.code === "limit_exceeded" || elements.some(e=>["steps","when","calc"].includes(e.tag))) elements = [{ tag: "div", text: "…" }];
     }
   }
+  if(ctx.issues.some(d=>d.code==='limit_exceeded'))elements=[{tag:'div',text:'…'}];
   finalizeForm(ctx, elements, true);
   if (!elements.length && !title && !open) issue(ctx, "empty_card", "卡片是空的");
   const card: Card = {
@@ -2462,6 +2492,8 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     delete card.header;
     card.body.elements = [{ tag: "div", text: "…" }];
   }
+  // Keep the deny-only flag when a rejected password input is stripped.
+  if(ctx.password) card.config={formulas:false};
   if(!open && !ctx.interactionBroken) {
     const plan=compileCard(card);
     for(const d of plan.diagnostics) issue(ctx,d.code,d.path,d.code==='cycle'?'warning':'error');
@@ -2608,8 +2640,8 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
   const useState = mode === "current" || mode === "snapshot";
   const plan=compileCard(card,options);
   const hidden = new Set(options.hiddenExtraFieldKeys);
-  const values = mode==='snapshot' ? options.result?.values ?? options.values ?? options.result?.fields : useState ? options.values : undefined;
-  const fields=mode==='snapshot'?values??{}:{...defaults(plan.card),...values};
+  const values = mode==='snapshot' ? options.values ?? options.result?.values ?? options.result?.fields : useState ? options.values : undefined;
+  const fields=mode==='snapshot'?(options.result?.action?.kind==='ended'?{}:options.result?.values??values??{}):{...defaults(plan.card),...values};
   card=(plan.enabled?evaluateCard(plan,fields):staticCard(plan)).card;
   const hasVal = (name?: string): boolean => Boolean(useState && name && values && Object.prototype.hasOwnProperty.call(values, name));
   const valOf = (name?: string): unknown => (name && values ? values[name] : undefined);
@@ -2789,12 +2821,14 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
  */
 export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | "values" | "result">,policy:Policy={}): string {
   if (record.status === "done") {
-    const snapshotValues = { ...(record.result?.values??record.result?.fields) };
+    const snapshotValues = { ...record.result?.fields,...record.result?.values };
     const fields: Field[] = [];
-    collect(record.card.body.elements, fields, []);
+    const checked=compileCard(record.card,policy);
+    if(checked.invalid)return '…';
+    collect(checked.card.body.elements, fields, []);
     for (const field of fields) {
       const label = textOf(field.label) || (field.tag === "checker" ? textOf(field.text) : "");
-      if (field.name && label && !Object.hasOwn(snapshotValues, field.name) && Object.hasOwn(snapshotValues, label)) snapshotValues[field.name] = snapshotValues[label];
+      if (field.name && label && !policy.hiddenExtraFieldKeys?.includes(label) && !Object.hasOwn(snapshotValues, field.name) && Object.hasOwn(snapshotValues, label)) snapshotValues[field.name] = snapshotValues[label];
     }
     return cardPlainText(record.card, {
       ...policy,mode: "snapshot",
@@ -2904,7 +2938,8 @@ function boolAttr(ctx: Ctx, attrs: AttrMap, key: string) {
 }
 function badgeAttrs(ctx: Ctx, { name, attrs }: ScannedTag) {
   const text = trim(attrStr(attrs, "badge"));
-  return text ? { badge: { text, tone: badgeTone(ctx, attrStr(attrs, "badge-tone"), name) } } : {};
+  const tone=attrStr(attrs,'badge-tone'),f=formulaSource(tone);
+  return text ? { badge: { text,...(f!==undefined?{tone_formula:f}:{tone:badgeTone(ctx,tone,name)}) } } : {};
 }
 function numericElement(ctx: Ctx, { name: tag, attrs }: ScannedTag): CardElement[] {
   ctx.strictNames = true;
@@ -3082,6 +3117,7 @@ function semanticElements(ctx: Ctx, parent: ScannedTag, body: string): CardEleme
 function displayBody(source:string,ctx:Ctx):import('./types.js').CardDisplay[] {
   const allowed=new Set(['badge','stat','stats','progress','share','trend','series','point','bars','part','timeline','event','item','callout','br']);
   for(const t of tokens(source)) if(!allowed.has(t.name) || t.open && ['url','thumb','action','controls'].some(k=>k in t.open!.attrs)) return broken(ctx,'invalid_nesting','只允许展示内容');
+  if(/(?:https?:|mailto:|www\.|!\[|\]\s*\()/i.test(source))return broken(ctx,'invalid_nesting','展示区不能包含外部链接或图片');
   const children=parseBody(source,ctx);
   return children as import('./types.js').CardDisplay[];
 }

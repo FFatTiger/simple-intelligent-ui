@@ -28,6 +28,8 @@ If you use the React renderer (`simple-intelligent-ui/react`), install React 18 
 npm i react react-dom
 ```
 
+Run `npm ls simple-intelligent-ui` to see the installed version in the output.
+
 The core parser/validator (`simple-intelligent-ui`) and prompt helpers (`simple-intelligent-ui/prompt`) have zero runtime, DOM, or Node dependencies and work in any server or browser runtime.
 
 ## 5-Minute Quickstart
@@ -115,6 +117,8 @@ export function AssistantMessage({ text, streaming }: { text: string; streaming?
   );
 }
 ```
+
+You should see a card between two text blocks. Change a field and press the action button to inspect its submitted value.
 
 ## Subpath Exports
 

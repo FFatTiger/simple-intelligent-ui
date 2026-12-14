@@ -20,7 +20,9 @@ function useGate(image:Image|undefined,msg:Message,enabled=true) {
   if(!click || !image || !safeHttps(image.src))return null;
   const url=new URL(image.src);
   if(allowed.has(url.href))return null;
-  return <button type="button" className="hc-image-gate" disabled={!enabled} onClick={ev=>{ev.stopPropagation(); if(safeHttps(image.src))grant(url.href)}}>
+  return <button type="button" className="hc-image-gate" disabled={!enabled} onClick={ev=>{ev.stopPropagation();
+    ev.currentTarget.closest('.hc-lightbox')?.querySelector<HTMLButtonElement>('.hc-close-preview')?.focus({preventScroll:true});
+    if(safeHttps(image.src))grant(url.href)}}>
     <span>{image.alt}</span><small>{url.host}</small><strong>{msg('loadImage')}</strong>
   </button>;
 }

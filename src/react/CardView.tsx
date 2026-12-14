@@ -1,10 +1,8 @@
 import {InstanceTheme,useTheme,usePart,usePortalTheme,type Appearance} from './theme.js';
 import {flattenCard} from '../card-tree.js';
-import {validFieldValue} from '../formula.js';
-import {fragments} from '../fragments.js';
 import { rows, niceTrendTicks, type Sample } from '../sampling.js';
-import { compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
-import { type FragmentToken } from '../fragments.js';
+import { validFieldValue, compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
+import { fragments,type FragmentToken } from '../fragments.js';
 import { badgeToneName } from '../inline-cards.js';
 import { Carousel, ImageGroup,MediaPolicy,useImagePolicy } from "./Media.js";
 import { rangeLabelIndices } from "./range-axis.js";
@@ -70,7 +68,10 @@ function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) 
   const wrapper=subtitle?part('subtitle','qs'):{className:props.className};
   const click=useImagePolicy();
   if(click && !parts) parts=fragments(props.text);
-  if(!parts) return subtitle?<span {...wrapper}>{renderMarkdown(props)}</span>:<>{renderMarkdown(props)}</>;
+  if(!parts) {
+    if(subtitle && renderMarkdown===defaultRenderMarkdown)return <span {...wrapper}>{props.text}</span>;
+    return subtitle?<span {...wrapper}>{renderMarkdown(props)}</span>:<>{renderMarkdown(props)}</>;
+  }
   const Wrapper=props.inline?'span':'div';
   let strong=false,em=false;
   const totals={strong:parts.filter(t=>t.kind==='strong').length,em:parts.filter(t=>t.kind==='em').length};
@@ -210,21 +211,6 @@ function collectCardSnapshot(card: Card, values: Record<string, unknown>): Recor
   return snapshot;
 }
 
-/** 没答就结束的卡：保留输入默认值，清空所有选择和开关，保证任何选项都不选中。 */
-function expiredValues(card: Card): Record<string, unknown> {
-  const values: Record<string, unknown> = {};
-  const visit = (elements: readonly any[]) => {
-    for (const element of elements) {
-      if (typeof element.name === "string" && element.tag === "input" && element.default_value !== undefined) {
-        values[element.name] = element.default_value;
-      }
-      visit(cardElementChildren(element));
-    }
-  };
-  visit(card.body.elements);
-  return values;
-}
-
 type CardDoneDisplay = {
   ended: boolean;
   values: Record<string, unknown>;
@@ -293,10 +279,10 @@ function resolveOptionValue(options: any[], raw: unknown): string | undefined {
 }
 
 function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDoneDisplay {
-  if (!result) {
+  if (!result || result.action?.kind==="ended") {
     return {
       ended: true,
-      values: expiredValues(card),
+      values: {},
       unmatchedValues: {},
       extraFields: [],
     };
@@ -926,7 +912,7 @@ function CardShareView({ element }: { element: any }) {
           <span
             key={idx}
             className="hc-share-bar-seg"
-            style={{ flex: `${item.value} 1 0%`, background: SHARE_COLORS[idx % SHARE_COLORS.length] }}
+            style={{ "--_siu-flex": `${item.value} 1 0%`, "--_siu-color": SHARE_COLORS[idx % SHARE_COLORS.length] } as React.CSSProperties}
             {...probe.mark(idx)}
           />
         ) : null)}
@@ -935,7 +921,7 @@ function CardShareView({ element }: { element: any }) {
         {display.map((item, idx) => {
           const note = item.merged && item.mergedCount ? msg("otherItems", { count: item.mergedCount }) : item.note;
           return <div className="hc-share-row" key={idx} {...probe.control(idx)}>
-            <span className="hc-share-dot" style={{ background: SHARE_COLORS[idx % SHARE_COLORS.length] }} aria-hidden="true" />
+            <span className="hc-share-dot" style={{ "--_siu-color": SHARE_COLORS[idx % SHARE_COLORS.length] } as React.CSSProperties} aria-hidden="true" />
             <div className="hc-share-info">
               <div className="hc-share-name">{item.label}</div>
               {note ? <div className="hc-share-sub">{note}</div> : null}
@@ -992,7 +978,7 @@ function CardShareView({ element }: { element: any }) {
         {display.map((item, idx) => {
           const note = item.merged && item.mergedCount ? msg("otherItems", { count: item.mergedCount }) : item.note;
           return <div className="hc-share-row" key={idx} {...probe.control(idx)}>
-            <span className="hc-share-dot" style={{ background: SHARE_COLORS[idx % SHARE_COLORS.length] }} aria-hidden="true" />
+            <span className="hc-share-dot" style={{ "--_siu-color": SHARE_COLORS[idx % SHARE_COLORS.length] } as React.CSSProperties} aria-hidden="true" />
             <div className="hc-share-info">
               <div className="hc-share-name">{item.label}</div>
               {note ? <div className="hc-share-sub">{note}</div> : null}
@@ -1084,6 +1070,9 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
     if(Math.min(...ys)>=0) domain.min=Math.max(0,domain.min);
     else if(Math.max(...ys)<=0) domain.max=Math.min(0,domain.max);
   }
+  if(!Number.isFinite(domain.min) || !Number.isFinite(domain.max) || !Number.isFinite(domain.max-domain.min)) {
+    domain.min=-Number.MAX_VALUE/2;domain.max=Number.MAX_VALUE/2;
+  }
   const span = domain.max - domain.min || 1;
   const maxPoints = Math.max(...prepared.map((item) => item.points.length));
   const allZero = prepared.every((item) => item.points.every((point) => point.value === null || point.value === 0));
@@ -1108,7 +1097,7 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
   const padBottom = 10;
   const plotHeight = height - padTop - padBottom;
   const xAt = (index:number)=>gutter+xPositions[index];
-  const yAt = (value: number) => padTop + (1 - (value - domain.min) / span) * plotHeight;
+  const yAt = (value: number) => padTop + (1 - (Math.max(domain.min,Math.min(domain.max,value)) - domain.min) / span) * plotHeight;
   const zeroY = domain.min < 0 && domain.max > 0 ? yAt(0) : undefined;
   const labelIdx = new Set(trendLabelIndices(maxPoints, narrow ? 4 : 6));
   const xLabels = prepared.reduce((longest, item) => (item.points.length > longest.points.length ? item : longest), prepared[0]!).points;
@@ -1127,11 +1116,13 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
     measureLabels();document.fonts?.addEventListener('loadingdone',measureLabels);
     return ()=>document.fonts?.removeEventListener('loadingdone',measureLabels);
   },[samples,chartWidth]);
+  const compact=!!samples && ((measure[0]??0)+(measure.at(-1)??0)+8>plotWidth);
+  const xText=(i:number)=>compact && samples?samples[i].x.toLocaleString('en-US',{notation:'compact',maximumSignificantDigits:3}):xLabels[i].label;
   if(samples){
     const candidates=[0,maxPoints-1,...labelIdx];labelIdx.clear();
     const intervals:number[][]=[];
     for(const i of candidates){
-      const w=measure[i]??samples[i].label.length*7;
+      const w=compact?xText(i).length*8:measure[i]??samples[i].label.length*7;
       const x=xPositions[i]-(i===0?0:i===maxPoints-1?w:w/2);
       if(intervals.every(([a,b])=>a>=x+w+8||x>=b+8)){labelIdx.add(i);intervals.push([x,x+w])}
     }
@@ -1161,8 +1152,8 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
             transform: "translateX(-50%)",
             bottom: `${bottom}%`,
             height: `${barPct}%`,
-            background: prepared.length === 1 ? SHARE_COLORS[0] : SHARE_COLORS[seriesIndex % SHARE_COLORS.length],
-          }}
+            "--_siu-color": SHARE_COLORS[seriesIndex % SHARE_COLORS.length],
+          } as React.CSSProperties}
         />;
       })}
     </div>)}
@@ -1205,9 +1196,10 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
   return <div {...part("chart",`hc-trend hc-trend-${style}`)} ref={ref} role="group" aria-label={trendLabel}>
     {title ? <div className="hc-trend-title">{title}</div> : null}
     {probe.tip}
-    <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ height }}>
+    <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ "--_siu-height": `${height}px` } as React.CSSProperties}>
+      {samples && current>=0 && style==='bar' && <span className="hc-bar-current" style={{left:xAt(current)}}/>}
       {samples && current>=0 && <span className="hc-trend-current-label" style={{left:`clamp(36px, ${xAt(current)}px, 100% - 36px)`}}>{samples[current].label}</span>}
-      {probe.active >= 0 && (probe.active!==current || style==='bar') && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
+      {probe.active >= 0 && probe.active!==current && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
       {plot}
       <div className="hc-trend-yaxis" style={{ width: gutter }}>
         <span ref={probeRef} className="hc-trend-probe" style={{ top: 0 }}>{widestTick}</span>
@@ -1219,11 +1211,11 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
         key={index}
         className={`hc-trend-xlabel${style === "line" && index === 0 ? " first" : style === "line" && index === xLabels.length - 1 ? " last" : ""}`}
         style={{ left: `${xPositions[index] ?? 0}px` }}
-      >{point.label}</span> : null)}
+      >{xText(index)}</span> : null)}
     </div>
     {prepared.length > 1 ? <div className="hc-trend-legend" aria-hidden="true">
       {prepared.map((item, index) => <span className="hc-trend-legend-item" key={index}>
-        <span className="hc-share-dot" style={{ background: SHARE_COLORS[index % SHARE_COLORS.length] }} aria-hidden="true" />
+        <span className="hc-share-dot" style={{ "--_siu-color": SHARE_COLORS[index % SHARE_COLORS.length] } as React.CSSProperties} aria-hidden="true" />
         <span>{item.label ?? `${index + 1}`}</span>
       </span>)}
     </div> : null}
@@ -1784,11 +1776,15 @@ export interface CardViewProps extends Appearance {
   className?: string;
   /** Optional banner rendered above the card header. */
   sourceHeader?: ReactNode;
-  /** Extra result keys to hide from the fallback summary list. */
-  initialValues?:Record<string,unknown>;
-  disabledReason?:string;
-  imagePolicy?:'auto'|'click';
+  /** Seed validated, declared fields once, before persisted values. */
+  initialValues?: Record<string, unknown>;
+  /** Non-empty text disables replies and explains why. */
+  disabledReason?: string;
+  /** Require per-URL consent before loading card media. */
+  imagePolicy?: "auto" | "click";
+  /** Set false to replay literal templates. */
   formulas?: boolean;
+  /** Hide extra result keys and exclude them from the calculation scope. */
   hiddenExtraFieldKeys?: readonly string[];
   /** Custom Markdown renderer for card markdown blocks, subtitles, and callouts. */
   renderMarkdown?: (props: CardMarkdownProps) => ReactNode;
@@ -1804,14 +1800,16 @@ export interface CardViewProps extends Appearance {
 
 export function CardView(props: CardViewProps) {
   const { id, source } = props.record ?? {};
-  const identity = id && id !== "inline" ? id : source ? `${source.itemId}-${source.cardIndex}-${source.digest}` : `local-${JSON.stringify(props.record?.card??props.card)}`;
+  const sourceCard=props.record?.card??props.card;
+  const plan=useMemo(()=>compileCard(sourceCard??{body:{elements:[]}},{formulas:!props.skeleton && props.formulas!==false,hiddenExtraFieldKeys:props.hiddenExtraFieldKeys}),[sourceCard,props.formulas,props.hiddenExtraFieldKeys,props.skeleton]);
+  const identity = useMemo(() => id && id !== "inline" ? id : source ? `${source.itemId}-${source.cardIndex}-${source.digest}` : `local-${JSON.stringify(plan.card)}`, [id,source,plan]);
   const {part,renderers}=useTheme(props);
   const root=useRef<HTMLDivElement>(null);
-  return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root}/></InstanceTheme.Provider>;
+  return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root} plan={plan}/></InstanceTheme.Provider>;
 }
 
 function CardInstance({
-  cardRef,
+  cardRef,plan,
   card,
   record: providedRecord,
   onValuesChange,
@@ -1824,16 +1822,15 @@ function CardInstance({
   skeleton = false,
   className = "",
   sourceHeader,
-  initialValues:draft,disabledReason,imagePolicy,formulas,hiddenExtraFieldKeys,
+  initialValues: draft, disabledReason, imagePolicy, hiddenExtraFieldKeys,
   renderMarkdown,
   renderIcon,
   messages,
   t: translate,
   onOpenUrl,
-}: CardViewProps & {cardRef:React.RefObject<HTMLDivElement|null>}) {
+}: CardViewProps & {plan:ReturnType<typeof compileCard>;cardRef:React.RefObject<HTMLDivElement|null>}) {
   const part=usePart();
-  const sourceCard=providedRecord?.card??card;
-  const plan=useMemo(()=>compileCard(sourceCard??{body:{elements:[]}},{formulas:!skeleton && formulas!==false,hiddenExtraFieldKeys}),[sourceCard,formulas,hiddenExtraFieldKeys,skeleton]);
+
   readOnly=readOnly||plan.invalid;
   const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
@@ -1846,13 +1843,13 @@ function CardInstance({
   const persistValues = isAssistantMode && Boolean(onValuesChange) && !readOnly && !isQuickChoice;
   const blocked=!!disabledReason?.trim();
   const [values, setValues] = useState<Record<string, unknown>>(() => {
-    const initial=initialValues(record.card);
+    const initial=record.status==="done"?{} as Record<string,unknown>:initialValues(record.card);
     if(record.status==='open' && draft) for(const field of flattenCard(record.card.body.elements)) {
       if(!isCardField(field)||!field.name||!Object.hasOwn(draft,field.name)||hiddenExtraFieldKeys?.includes(field.name))continue;
       const v=draft[field.name];
       if(validFieldValue(field,v) && v!==CUSTOM_OPTION_VALUE)initial[field.name]=v;
     }
-    return {...initial,...record.values};
+    return record.status==="done"?{}:{...initial,...record.values};
   });
   const [errors, setErrors] = useState<Record<string, string>>(record.feedback?.errors ?? {});
   const [busy, setBusy] = useState(false);
@@ -2102,8 +2099,8 @@ function CardInstance({
   const subtitle = cardText(record.card.header?.subtitle);
   const isDone = record.status === "done";
   const disabled = skeleton || readOnly || busy || isDone || Boolean(record.processing);
-  const canNavigate = !skeleton;
-  const snapshot=useMemo(()=>plan.enabled?evaluateCard(plan,isDone ? record.result?.values??record.result?.fields??{} : values):staticCard(plan),[plan,isDone,record.result,values]);
+  const canNavigate = !skeleton && !plan.invalid;
+  const snapshot=useMemo(()=>plan.enabled?evaluateCard(plan,isDone ? (record.result?.action?.kind==='ended'?{}:record.result?.values??record.result?.fields??{}) : values):staticCard(plan),[plan,isDone,record.result,values]);
   const doneState = isDone ? resolveCardDoneState(snapshot.card, record.result) : undefined;
   const displayValues = doneState ? doneState.values : values;
   const unmatchedValues = doneState ? doneState.unmatchedValues : {};
@@ -2382,7 +2379,7 @@ function NumericControl({ element: e, values, unmatchedValues, errors, setValue,
     const unit = cardText(e.unit);
     control = <>
       <div className="hc-reading">{business ?? msg("empty")} {business && <small>{unit}</small>}</div>
-      {isDone ? value !== undefined && <div className="hc-meter"><div style={{ width: `${100 * index / steps}%` }} /></div> :
+      {isDone ? value !== undefined && <div className="hc-meter"><div style={{ "--_siu-percent": `${100 * index / steps}%` } as React.CSSProperties} /></div> :
         <input type="range" style={{"--_siu-percent":`${100*index/steps}%`} as React.CSSProperties} {...aria} min={0} max={steps} step={1} disabled={disabled} value={index} aria-valuetext={`${business ?? ""} ${unit}`.trim()}
           onChange={ev => change(scale.value(ev.target.valueAsNumber))} onKeyDown={ev => {
             const page = Math.max(1, Math.round(steps / 10));
@@ -2475,7 +2472,7 @@ function Score({ value }: { value: number }) {
   return <span className="hc-score"><Icon name="star" size={15} /> {value}/5</span>;
 }
 function TipDot({ index }: { index: number }) {
-  return <span className="hc-tip-dot" style={{ background: SHARE_COLORS[index % SHARE_COLORS.length] }} />;
+  return <span className="hc-tip-dot" style={{ "--_siu-color": SHARE_COLORS[index % SHARE_COLORS.length] } as React.CSSProperties} />;
 }
 function RangeView({ element }: { element: import("../types.js").CardRangeBars }) {
   const part=usePart();

@@ -38,8 +38,9 @@ const cell = (v: unknown) => v == null || ["string", "number", "boolean"].includ
  * Old leaf formats still go through validateElement in validate.ts. */
 export function checkExtensions(elements: unknown[], plugin = false) {
   let count = 0;
-  const calcNames = new Set<string>(), reserved = new Set<string>(), numericFields = new Set<string>();
-  const axes: string[] = [];
+  const calcNames = new Set<string>(), reserved = new Set<string>();
+  const axes: Obj[] = [];
+  const domains=new Map<string,Obj>();
   const formula = (x:unknown) => typeof x === 'string' && !!x.trim();
   function inert(x:any):boolean {
     if (typeof x === 'string') return !/(?:https?:|www\.|mailto:|\]\s*\(|!\[|<\/?(?:a\b|img|button|input)|\S+@\S+\.\w)/i.test(x);
@@ -76,12 +77,24 @@ export function checkExtensions(elements: unknown[], plugin = false) {
   }
   function walk(v: unknown, path: string, parent = "", depth = 1): Problem {
     if (++count > MAX_CARD_ELEMENTS) return fail(path, "limit_exceeded");
-    if (!object(v)) return;
+    if (!object(v)) return fail(path);
     const tag = v.tag;
     const root = !parent;
-    if ('className' in v || 'class' in v || (v.style!==undefined && !['share','trend'].includes(tag))) return fail(path);
+    if (typeof tag!=='string' || 'className' in v || 'class' in v || (v.style!==undefined && !['share','trend'].includes(tag))) return fail(path);
     if (tag==='form' || FIELD_TAGS.has(tag)) reserved.add(v.name);
-    if (tag==='slider'||tag==='rating'||(tag==='input' && v.input_type==='number')) numericFields.add(v.name);
+    if (tag==='slider'||tag==='rating'||(tag==='input' && v.input_type==='number')) {domains.set(v.name,v)}
+    if(tag==='input' && v.input_type==='password' && parent && ['when','step'].includes(parent)) return fail(path);
+    if(['bars','share'].includes(tag) && !Array.isArray(v.items))return fail(path);
+    if(['select_static','multi_select_static','overflow'].includes(tag) && (!Array.isArray(v.options)||v.options.some(o=>!object(o)||typeof o.value!=='string')))return fail(path);
+    if(tag==='table') {
+      if(!Array.isArray(v.rows)||!Array.isArray(v.columns)||v.rows.some(r=>!object(r))||v.columns.some(c=>!object(c)))return fail(path);
+      count+=v.rows.length+v.columns.length;
+      if(count>200 || v.rows.length*v.columns.length>200)return fail(path,'limit_exceeded');
+    }
+    if(tag==='item' && v.button && ++count>200)return fail(path,'limit_exceeded');
+    if(tag==='column_set' && Array.isArray(v.columns) && (count+=v.columns.length)>200)return fail(path,'limit_exceeded');
+    if(tag==='progress' && v.steps!==undefined && v.total_formula!==undefined)return fail(path);
+    if (v.badge?.tone_formula!==undefined && (!formula(v.badge.tone_formula)|| v.badge.tone!==undefined))return fail(path);
     if (tag==='calc') {
       if (!root || !only(v,'tag name value element_id') || typeof v.name!=='string' || !isValidFormulaIdentifier(v.name) || calcNames.has(v.name) || !formula(v.value)) return fail(path,'invalid_calc');
       calcNames.add(v.name);return;
@@ -105,17 +118,19 @@ export function checkExtensions(elements: unknown[], plugin = false) {
     for (const key of ['tone','current','total']) if (v[key+'_formula']!==undefined && (v[key]!==undefined || !formula(v[key+'_formula']) ||
         (key==='tone' ? !['stat','badge'].includes(tag) : tag!=='progress'))) return fail(path);
     if(tag==='trend') {
+      if(!v.series?.length && !v.formula_series)return fail(path);
       if(!Array.isArray(v.series)) return fail(path);
       if(['x_field','x_from','x_to','x_points','formula_series'].some(k=>k in v)) {
         const {x_field:x,x_from:a,x_to:b,x_points:n=40,formula_series:series}=v;
         if(v.series.length || typeof x!=='string' || !isValidFormulaIdentifier(x) || !Number.isInteger(n) || n<2 || n>100 ||
            ![a,b].every(k=>formula(k)||(Number.isFinite(k)&&Math.abs(k)<=1e9)) || (typeof a==='number'&&typeof b==='number'&&a>=b) ||
            !Array.isArray(series)||!series.length||series.length>3||series.some(f=>!object(f)||!only(f,'label value')||!formula(f.value)||(f.label!==undefined&&!short(f.label)))) return fail(path,'invalid_domain');
-        axes.push(x);
+        axes.push(v);
       }
     }
     const data=tag==='trend' ? (v.formula_series??v.series) : tag==='timeline'?v.events:tag==='progress'?v.steps:['bars','share'].includes(tag)?v.items:undefined;
     if(Array.isArray(data)) {
+      if((parent==='step'||parent==='when'||parent==='tab') && depth>=4)return fail(path,'limit_exceeded');
       count+=data.length;
       for(const d of data) {
         if(!object(d)) return fail(path);
@@ -235,5 +250,8 @@ export function checkExtensions(elements: unknown[], plugin = false) {
   const problem=list(elements,"body.elements","",1);
   if(problem) return problem;
   if([...calcNames].some(n=>reserved.has(n))) return fail('body','invalid_calc');
-  if(axes.some(n=>!numericFields.has(n))) return fail('body','invalid_domain');
+  for(const axis of axes){
+    const field=domains.get(axis.x_field);
+    if(!field || [axis.x_from,axis.x_to].some(x=>typeof x==='number' && checkNumericFieldValue({tag:field.tag,...field},x,{strict:true})))return fail('body','invalid_domain');
+  }
 }

@@ -582,12 +582,14 @@ export function cardSummary(card: Card): string {
 export function validateCard(input: unknown, options: { mode?: CardValidationMode } = {}): CardValidationResult {
   if (!isObject(input)) return failure("卡片", "必须是对象");
   if (input.schema !== undefined && input.schema !== "2.0") return failure("卡片", "的 schema 只能是「2.0」");
-  let serialized: string;
-  try { serialized = JSON.stringify(input, (_, value) => {
+  let serialized: string, size=0;
+  try { serialized = JSON.stringify(input, (key, value) => {
+    size+=key.length+(typeof value==='string'?value.length:1);
+    if(size>MAX_CARD_BYTES)throw new RangeError();
     if ((typeof value === "number" && !Number.isFinite(value)) || typeof value === "function" || typeof value === "symbol") throw new TypeError();
     return value;
   }); }
-  catch { return failure("卡片", "不是有效的 JSON"); }
+  catch(e) { return failure("卡片",e instanceof RangeError?"不能超过 100 KB":"不是有效的 JSON"); }
   if (utf8ByteLength(serialized) > MAX_CARD_BYTES) return failure("卡片", "不能超过 100 KB");
   if (!isObject(input.body)) return failure("卡片", "缺 body");
   const headerError = validateHeader(input.header);

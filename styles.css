@@ -1324,3 +1324,37 @@
 .hc .hc-probe-line { position: absolute; inset-block: 0; border-left: 1px dashed var(--_siu-text2); pointer-events: none; }
 .hc-chart-tip { position: fixed; visibility: hidden; pointer-events: none; box-sizing: border-box; max-width: min(320px, 100vw - 16px); overflow-wrap: anywhere; padding: 8px 10px; border-radius: 10px; color: var(--_siu-text); background: var(--hc-surface); border: 1px solid color-mix(in srgb,var(--_siu-text) 12%, transparent); box-shadow: 0 3px 12px var(--_siu-shadow); font: 13px/1.5 system-ui,sans-serif; z-index: var(--_siu-z-sheet); }
 .hc-chart-tip .hc-tip-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+
+/* Responsive media strips and previews */
+.hc .hc-preview { display: grid; position: relative; overflow: hidden; min-width: 0; place-items: center; background: var(--_siu-field); cursor: zoom-in; }
+.hc .hc-img { width: 100%; aspect-ratio: 16/10; }
+.hc .hc-media-img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
+.hc .hc-img .hc-media-img { object-fit: contain; }
+.hc-media-img.loading { background: linear-gradient(110deg, transparent 30%, color-mix(in srgb,var(--_siu-text) 9%, transparent) 48%, transparent 66%); background-size: 200% 100%; animation: hc-shimmer 1.6s linear infinite; }
+.hc-img-error { display: grid; gap: 6px; justify-items: center; padding: 6px; font-size: 12px; overflow-wrap: anywhere; }
+.hc .hc-collage { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); aspect-ratio: 4/3; gap: 4px; border-radius: var(--_siu-inner-radius); overflow: hidden; }
+.hc .hc-collage[data-count="2"] { grid-template-rows: minmax(0,1fr); }
+.hc .hc-collage[data-count="3"] .hc-tile:first-child { grid-row: span 2; }
+.hc .hc-img-more { position: absolute; inset: 0; background: rgb(0 0 0 / 55%); color: white; display: grid; place-items: center; font-size: 22px; font-weight: 600; }
+.hc .hc-track { position: relative; display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; padding-block: 8px; }
+.hc .hc-slide { scroll-snap-align: start; flex: 0 0 calc(100% - 36px); display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--_siu-inner-line); border-radius: var(--_siu-inner-radius); overflow: hidden; }
+.hc .hc-carousel { container-type: inline-size; min-width: 0; }
+@container (min-width: 500px) { .hc .hc-slide { flex-basis: calc((100% - 48px) / 2); } }
+.hc .hc-cover { aspect-ratio: 16/10; }
+.hc .hc-credit { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 12px; color: white; font-size: 12px; background: rgb(0 0 0 / 60%); }
+.hc .hc-slide-content { display: flex; flex-direction: column; flex: 1; padding: 12px; gap: 8px; overflow-wrap: anywhere; }
+.hc .hc-slide-content small,.hc .hc-slide-content ul { font-size: 12px; color: var(--_siu-text2); }
+.hc .hc-slide-content ul { margin: 0; padding-left: 16px; }
+.hc .hc-slide-content > .hc-between + .hc-between,.hc .hc-slide-content > :is(ul,small) + .hc-between { margin-top: auto; }
+.hc-img-nav { display: flex; gap: 8px; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+.hc .hc-img-nav .hc-local,.hc-lightbox button { font-size: 24px; line-height: 1; }
+.hc-lightbox { position: fixed; inset: 0; height: 100vh; height: 100dvh; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px); display: grid; grid-template-rows: auto minmax(0,1fr) auto; justify-items: center; align-items: center; gap: 12px; color: white; background: rgb(14 14 16 / 94%); z-index: var(--siu-z-lightbox, calc(var(--_siu-z-sheet, 1300) + 1)); font: 14px/1.5 system-ui,sans-serif; overscroll-behavior: contain; }
+.hc-lightbox img { object-fit: contain; max-width: 100%; max-height: 100%; }
+.hc-lightbox button { border-radius: 50%; min-width: 44px; height: 44px; border: 0; background: #ffffff20; color: inherit; cursor: pointer; display: grid; place-items: center; }
+.hc-lightbox button:disabled { opacity: .45; }
+.hc-lightbox button:focus-visible { outline: 2px solid white; }
+.hc-lightbox .hc-close-preview { justify-self: end; }
+.hc-lightbox .hc-img-nav span { overflow-wrap: anywhere; max-height: 16vh; overflow: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .hc *, .hc *::after, .hc *::before, .hc-lightbox * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

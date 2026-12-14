@@ -1,3 +1,4 @@
+import { Carousel, ImageGroup } from "./Media.js";
 import { useChartTooltip } from "./ChartTooltip.js";
 import { safeHttps } from "../semantic.js";
 import { createPortal } from "react-dom";
@@ -1398,8 +1399,19 @@ type Submit = (element?: any, formElements?: any[], directValue?: unknown, actio
 type ElementProps = { readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
   const { isDone, keepSubmitOnDone } = props;
+  const { msg } = useCardCtx();
   const result: ReactNode[] = [];
   for (let index = 0; index < elements.length;) {
+    if (elements[index]?.tag === "img" && safeHttps(elements[index].src)) {
+      const start = index;
+      const images = [];
+      while (elements[index]?.tag === "img" && safeHttps(elements[index].src) && images.length < 12) {
+        const image = elements[index++];
+        images.push({ src: image.src, alt: cardText(image.alt) });
+      }
+      result.push(<ImageGroup key={`images-${start}`} images={images} msg={msg} enabled={props.canNavigate} />);
+      continue;
+    }
     if (elements[index]?.tag === "stat") {
       const stats: any[] = [];
       while (elements[index]?.tag === "stat") stats.push(elements[index++]);
@@ -1485,10 +1497,28 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     return <div className="hc-div">{cardText(element.text)}</div>;
   }
   if (element.tag === "hr") return <hr className="hc-hr" />;
-  if (element.tag === "img") {
-    const src = typeof element.src === "string" ? element.src.trim() : "";
-    if (!/^https:\/\/\S+$/i.test(src)) return <div className="hc-div">{cardText(element.alt) || src}</div>;
-    return <img className="hc-img" src={src} alt={cardText(element.alt)} />;
+  if (element.tag === "img" || element.tag === "collage") {
+    if (element.tag === "img" && !safeHttps(element.src)) return <div className="hc-div">{cardText(element.alt)}</div>;
+    const images = (element.images ?? [element]).map((e: any) => ({ src: e.src, alt: cardText(e.alt) }));
+    return <ImageGroup images={images} msg={msg} enabled={canNavigate} />;
+  }
+  if (element.tag === "carousel") {
+    const slides: import("../types.js").CardSlide[] = element.slides;
+    const images = slides.map(s => ({ src: s.cover, alt: cardText(s.alt) || cardText(s.title) }));
+    const selected = isDone ? slides.findIndex(s => s.button && (chosenActionId ? s.button.action_id === chosenActionId : chosenButton === s.button)) : -1;
+    return <section>{element.title && <strong>{cardText(element.title)}</strong>}
+      <Carousel images={images} enabled={canNavigate} msg={msg} selected={selected} render={(i, cover) => {
+        const slide = slides[i];
+        return <>{cover(cardText(slide.source))}
+          <div className="hc-slide-content">
+            <div className="hc-between"><strong>{cardText(slide.title)}</strong>{slide.badge && <CardBadgeView badge={slide.badge} />}</div>
+            {slide.subtitle && <small>{cardText(slide.subtitle)}</small>}
+            {slide.points && <ul>{slide.points.map((point, k) => <li key={k}>{cardText(point)}</li>)}</ul>}
+            <div className="hc-between"><strong>{cardText(slide.value)}</strong>{slide.rating !== undefined && <Score value={slide.rating} />}</div>
+            {slide.button && <EmbeddedButton button={slide.button} {...props} />}
+          </div></>;
+      }} />
+    </section>;
   }
   if (element.tag === "badge") return <div className="hc-badge-line"><CardBadgeView badge={element} /></div>;
   if (element.tag === "stat") return <div className="hc-stats" data-count={1}><CardStatView element={element} /></div>;
@@ -1511,7 +1541,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     };
     const iconName: CardIconName | undefined = typeof element.icon === "string" && isCardIconName(element.icon) ? element.icon : undefined;
     return <div className={`hc-item${hasClick ? " hc-clickable" : ""}`} onClick={hasClick ? onItemClick : undefined}>
-      {element.thumb ? <img className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
+      {safeHttps(element.thumb) ? <ImageGroup thumb images={[{ src: element.thumb, alt: cardText(element.title) }]} msg={msg} enabled={canNavigate} /> : typeof element.thumb === "string" && /^data:image\//i.test(element.thumb) ? <img className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
       <div className="hc-item-main">
         <div className="hc-item-title">{cardText(element.title)}</div>
         {desc ? <div className="hc-item-desc">{desc}</div> : null}
@@ -2067,7 +2097,7 @@ function CardInstance({
       <div ref={cardRef} className={`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`}>
         {sourceHeader}
         <div className="hc-head">
-          <div className="qt">{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
+          <div className="qt" tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
           {showSubmittedBadge ? <span className="hc-badge hc-badge-success hc-done-badge">{msg("submitted")}</span> : record.card.header?.badge ? <CardBadgeView badge={record.card.header.badge} /> : null}
           {doneState?.ended ? <span className="hob-tag hc-ended-tag">{msg("ended")}</span> : null}
         </div>

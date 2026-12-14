@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { safeHttps } from "../semantic.js";
+import { inheritPalette } from "./ChartTooltip.js";
+import { CardIcon } from "./icons.js";
+import type { createMessageLookup } from "./messages.js";
+
+type Message = ReturnType<typeof createMessageLookup>;
+type Image = { src: string; alt: string };
+type Gallery = { images: Image[]; msg: Message; enabled: boolean };
+
+function CardImage({ image: { src, alt }, msg, large = false }: { image: Image; msg: Message; large?: boolean }) {
+  const [status, set] = useState<"loading" | "ready" | "failed">("loading");
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (ref.current?.complete && ref.current.naturalWidth > 0) set("ready");
+  }, []);
+  if (status === "failed" || !safeHttps(src)) return <span className="hc-img-error"><CardIcon name="image" size={20} />{msg("imageFailed")} {alt}</span>;
+  return <img ref={ref} className={`hc-media-img ${status}`} src={src} alt={alt} referrerPolicy="no-referrer"
+    loading={large ? "eager" : "lazy"} decoding="async" onLoad={() => set("ready")} onError={() => set("failed")} />;
+}
+
+function Lightbox({ images, msg, initial, trigger, close }: Omit<Gallery, "enabled"> & { initial: number; trigger: HTMLElement; close: () => void }) {
+  const [index, select] = useState(initial);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current!;
+    inheritPalette(trigger, el);
+    const fallback = trigger.closest(".hc")?.querySelector<HTMLElement>(".qt");
+    const siblings = Array.from(document.body.children).filter((e): e is HTMLElement => e !== el && e instanceof HTMLElement && !e.hasAttribute("inert"));
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    siblings.forEach(e => e.setAttribute("inert", ""));
+    el.querySelector("button")?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      siblings.forEach(e => e.removeAttribute("inert"));
+      (trigger.isConnected ? trigger : fallback)?.focus({ preventScroll: true });
+    };
+  }, [trigger]);
+  const move = (delta: number) => select(i => Math.max(0, Math.min(images.length - 1, i + delta)));
+  const image = images[index];
+  if (!image || typeof document === "undefined") return null;
+  return createPortal(<div ref={root} className="hc-lightbox" role="dialog" aria-modal="true" aria-label={image.alt || msg("viewImage")} data-siu-gesture=""
+    onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
+    onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) close(); }}
+    onKeyDown={e => {
+      e.stopPropagation();
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowLeft") move(-1);
+      if (e.key === "ArrowRight") move(1);
+      if (e.key === "Tab") {
+        const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+        const pos = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        e.preventDefault();
+        buttons[(pos + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      }
+    }}>
+    <button type="button" className="hc-close-preview" aria-label={msg("closePreview")} onClick={close}><CardIcon name="close" /></button>
+    <CardImage key={image.src} image={image} msg={msg} large />
+    <div className="hc-img-nav">
+      <button type="button" aria-label={msg("previousImage")} disabled={!index} onClick={() => move(-1)}>‹</button>
+      <span aria-live="polite">{index + 1}/{images.length} · {image.alt}</span>
+      <button type="button" aria-label={msg("nextImage")} disabled={index === images.length - 1} onClick={() => move(1)}>›</button>
+    </div>
+  </div>, document.body);
+}
+
+function Preview({ images, msg, enabled, index, className, more = 0, children }: Gallery & { index: number; className: string; more?: number; children?: ReactNode }) {
+  const [trigger, open] = useState<HTMLElement | null>(null);
+  const image = images[index];
+  if (!image) return null;
+  const start = more ? 4 : index;
+  return <>
+    <button type="button" className={`hc-preview ${className}`} disabled={!enabled || !safeHttps(images[start]?.src)}
+      aria-label={more ? msg("moreImages", { count: more }) : `${msg("viewImage")} · ${image.alt}`} aria-haspopup="dialog"
+      onClick={e => { e.stopPropagation(); if (safeHttps(images[start]?.src)) open(e.currentTarget); }}>
+      <CardImage image={image} key={image.src} msg={msg} />
+      {children}{more > 0 && <span className="hc-img-more">+{more}</span>}
+    </button>
+    {trigger && <Lightbox images={images} initial={start} msg={msg} trigger={trigger} close={() => open(null)} />}
+  </>;
+}
+export function ImageGroup(props: Gallery & { thumb?: boolean }) {
+  const count = props.images.length;
+  if (count === 1) return <Preview {...props} index={0} className={props.thumb ? "hc-item-thumb" : "hc-img"} />;
+  return <div className="hc-collage" data-count={count}>{props.images.slice(0, 4).map((_, i) =>
+    <Preview key={i} {...props} index={i} className="hc-tile" more={i === 3 ? count - 4 : 0} />)}</div>;
+}
+
+export function Carousel({ selected, render, ...props }: Gallery & { selected: number; render: (i: number, cover: (source: string) => ReactNode) => ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState({ index: 0, start: true, end: false });
+  const { images, enabled, msg } = props;
+  const sync = () => {
+    const el = track.current;
+    if (!el) return;
+    const left = el.scrollLeft;
+    const max = el.scrollWidth - el.clientWidth;
+    const end = left >= max - 1;
+    const positions = Array.from(el.children, c => (c as HTMLElement).offsetLeft);
+    const index = end && max > 1 ? positions.length - 1 : positions.reduce((best, pos, i) => Math.abs(pos - left) < Math.abs(positions[best] - left) ? i : best, 0);
+    setAt({ index, start: left < 1, end });
+  };
+  const scroll = (index: number, smooth = true) => {
+    const el = track.current;
+    if (!el) return;
+    const page = el.children[index] as HTMLElement | undefined;
+    el.scrollTo({ left: page?.offsetLeft ?? 0, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+  };
+  const jump = (delta: number) => {
+    const el = track.current!;
+    const positions = Array.from(el.children, c => (c as HTMLElement).offsetLeft);
+    const i = delta > 0 ? positions.findIndex(x => x > el.scrollLeft + 1) : positions.findLastIndex(x => x < el.scrollLeft - 1);
+    if (i >= 0) scroll(i);
+  };
+  useEffect(() => {
+    const el = track.current!;
+    if (selected >= 0) scroll(selected, false);
+    sync();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [selected, images.length]);
+  return <div className="hc-carousel">
+    <div ref={track} className="hc-track" data-siu-gesture="" onScroll={sync} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
+      {images.map((image, i) => <div key={i} className="hc-slide">{render(i, source => <Preview {...props} index={i} className="hc-cover">
+        {source && <span className="hc-credit">{source}</span>}
+      </Preview>)}</div>)}
+    </div>
+    <div className="hc-img-nav">
+      <button className="hc-local" type="button" aria-label={msg("previousImage")} disabled={!enabled || at.start} onClick={() => jump(-1)}>‹</button>
+      <span aria-live="polite">{at.index + 1}/{images.length}</span>
+      <button className="hc-local" type="button" aria-label={msg("nextImage")} disabled={!enabled || at.end} onClick={() => jump(1)}>›</button>
+    </div>
+  </div>;
+}

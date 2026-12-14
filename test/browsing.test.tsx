@@ -37,3 +37,21 @@ it("renders explicit grid, static zero and an accessible hint", () => {
   const html = renderToStaticMarkup(<InlineCardMessage text={'<card><stats><stat icon="clock" label="A" value="1" badge="ok"/><stat label="B" value="2"/></stats><item title="test" rating="0"/><button hint="go">OK</button></card>'} />);
   for (const token of ["hc-stats-grid", "hc-score", "0/5", "aria-describedby", "go"]) expect(html).toContain(token);
 });
+it.each([2, 3, 4, 6, 13])("groups %i consecutive images without rewriting the tree", n => {
+  const text = `<card>${Array.from({ length: n }, (_, i) => `![${i}](https://example.org/${i}.jpg)`).join("\n")}</card>`;
+  const html = renderToStaticMarkup(<InlineCardMessage text={text} />);
+  expect(parseReply(text).segments.filter(s => s.type === "card")[0].card.body.elements).toHaveLength(n);
+  expect(html.match(/<img /g)).toHaveLength(n === 13 ? 5 : Math.min(4, n));
+  if (n === 6) expect(html).toContain("+2");
+  expect(html).toContain('referrerPolicy="no-referrer"');
+  expect(html).not.toContain('role="dialog"');
+});
+it("filters unsafe media and embedded links even for unvalidated cards", () => {
+  const html = renderToStaticMarkup(<CardView card={{ body: { elements: [
+    { tag: "item", title: "Bad", thumb: "javascript:bad" },
+    { tag: "carousel", slides: [{ title: "A", cover: "https://a.test/x" }, { title: "B", cover: "http://unsafe.test", button: { tag: "button", text: "test", behaviors: [{ type: "open_url", default_url: "http://unsafe.test" }] } }] },
+  ] } }} />);
+  expect(html).toContain("data-siu-gesture");
+  expect(html).toContain("Invalid link");
+  expect(html).not.toMatch(/javascript:|unsafe.test/);
+});

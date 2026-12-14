@@ -278,10 +278,13 @@ import { scenes } from "./semantic.js";
 
 function semanticExamples(zh: boolean): DemoExample[] {
   const t = (en: string, cn: string) => zh ? cn : en;
-  const { logs, care, slider, rating, range, grid, accordion, carousel, photos, questions, study } = scenes(zh);
+  const { live,curve,walkthrough,logs, care, slider, rating, range, grid, accordion, carousel, photos, questions, study } = scenes(zh);
   const card = (title: string, body: string) => `<card title="${title}">\n${body}\n</card>`;
   const weights = [25, 18, 14, 12, 10, 8, 6, 4, 3].map((v, i) => `<part label="${t("Zone", "区域")} ${i + 1}" value="${v}"/>`).join("\n");
   return [
+    {id:'live-calc',label:t('Calculator','计算器'),prompt:t('Convert brew temperature.','换算冲煮温度。'),reply:card(t('Temperature converter','温度换算'),live)},
+    {id:'computed-trend',label:t('Storage','存储费用'),prompt:t('Compare sample storage rates.','比较两种示例存储费率。'),reply:card(t('Storage estimate','存储费用估算'),curve)},
+    {id:'walkthrough',label:t('TCP handshake','三次握手'),prompt:t('Explain a TCP connection.','分步解释 TCP 连接。'),reply:card(t('TCP handshake','TCP 三次握手'),walkthrough)},
     { id: "logs", label: t("Logs", "日志"), prompt: t("What happened at release time?", "发布时发生了什么？"),
       reply: t("One probe timed out after the build.", "构建完成后有一次探测超时。") + "\n\n" + card(t("Release log", "发布日志"), `${logs}\n<button primary action="review">${t("Review timeout", "排查超时")}</button>`) },
     { id: "care", label: t("Care", "养护"), prompt: t("Track the coffee machine maintenance.", "帮我记一下咖啡机养护进度。"),

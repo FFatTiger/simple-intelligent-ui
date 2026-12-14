@@ -6,9 +6,9 @@ import { classifyCard, parseReply, prepareCardActions, validateCard } from "../s
 import { InlineCardMessage } from "../src/react/index.js";
 
 it("keeps both galleries and replies aligned", () => {
-  expect(new Set(GALLERY.map(g => g.id)).size).toBe(25);
+  expect(new Set(GALLERY.map(g => g.id)).size).toBe(27);
   expect(DEMO_EXAMPLES.map(e => e.id)).toEqual(DEMO_EXAMPLES_ZH.map(e => e.id));
-  expect(DEMO_EXAMPLES).toHaveLength(15);
+  expect(DEMO_EXAMPLES).toHaveLength(18);
 });
 for (const lang of ["en", "zh"] as const) {
   const examples = lang === "en" ? DEMO_EXAMPLES : DEMO_EXAMPLES_ZH;

@@ -52,5 +52,43 @@ ${[t("Morning blend", "晨光拼配"), t("Highland roast", "山岚深焙"), t("C
   <flash front="404" back="${t("Not found", "未找到资源。")}" />
   <flash front="503" back="${t("Service unavailable", "服务暂时不可用。")}" />
 </flashcards>`;
-  return { logs, care, slider, rating, range, grid, accordion, carousel, photos, questions, study };
+  const live=`${slider}
+<calc name="fahrenheit" value="{temp*1.8+32}"/>
+<stat label="${t('Fahrenheit','华氏温度')}" value="{round(fahrenheit,1)}" unit="°F" />
+<when test="{temp >= 95}"><callout tone="warning">${t('Try a coarser grind for a longer brew.','长时间浸泡时可尝试稍粗的研磨度。')}</callout></when>`;
+  const curve=`<slider name="gb" label="${t('Storage','存储容量')}" min="100" max="5000" step="100" default="1000" unit="GB" />
+<slider name="reads" label="${t('Monthly reads','每月读取次数')}" min="10" max="1000" step="10" default="100" unit="${t('× 10k','万次')}" />
+<calc name="standard" value="{gb*0.12+reads*0.01}" />
+<calc name="archive" value="{gb*0.03+reads}" />
+<stats layout="grid">
+  <stat label="${t('Standard','标准存储')}" value="¥{round(standard,2)}" />
+  <stat label="${t('Archive','归档存储')}" value="¥{round(archive,2)}" />
+</stats>
+<when test="{standard >= archive}"><callout tone="success">${t('Archive saves','归档每月可省')} ¥{round(standard-archive,2)}</callout></when>
+<when test="{archive > standard}"><callout tone="warning">${t('Standard saves','标准存储每月可省')} ¥{round(archive-standard,2)}</callout></when>
+<trend title="${t('Monthly cost by capacity (GB)','月费用随容量变化（GB）')}" unit="¥" x="gb" from="100" to="5000" points="40">
+  <series label="${t('Standard','标准存储')}" value="{standard}" />
+  <series label="${t('Archive','归档存储')}" value="{archive}" />
+</trend>`;
+  const walkthrough=`<steps>
+<step title="SYN">
+**${t('Client requests a connection','客户端发起连接')}**
+<item title="${t('Client','客户端')}" badge="SYN_SENT" tone="info"/>
+<item title="${t('Server','服务端')}" badge="LISTEN"/>
+<callout>${t('Send the initial sequence number','发送初始序号')} <badge>Seq = 1000</badge></callout>
+</step>
+<step title="SYN + ACK">
+**${t('Server acknowledges','服务端确认请求')}**
+<item title="${t('Client','客户端')}" badge="SYN_SENT" tone="info"/>
+<item title="${t('Server','服务端')}" badge="SYN_RCVD" tone="warning"/>
+<callout>${t('Return acknowledgment','返回确认号')} <badge tone="success">Ack = 1001</badge></callout>
+</step>
+<step title="ACK">
+**${t('Client confirms','客户端完成确认')}**
+<item title="${t('Client','客户端')}" badge="ESTABLISHED" tone="success"/>
+<item title="${t('Server','服务端')}" badge="ESTABLISHED" tone="success"/>
+<callout tone="success">${t('Ready to transfer data','连接建立，可以传输数据。')}</callout>
+</step>
+</steps>`;
+  return { live,curve,walkthrough,logs, care, slider, rating, range, grid, accordion, carousel, photos, questions, study };
 }

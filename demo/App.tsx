@@ -1,3 +1,6 @@
+import {CardThemeProvider} from '../src/react/index.js';
+import {PHOTOS} from './semantic.js';
+import {getCardCheatsheet} from '../src/prompt/index.js';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { parseReply, prepareCardActions, type Card, type CardActionRequest, type CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
@@ -468,6 +471,30 @@ function GalleryTile({ item, s, lang }: { item: (typeof GALLERY)[number]; s: Str
   );
 }
 
+function HostExamples({lang}:{lang:Lang}) {
+  const zh=lang==='zh';
+  const source=`<card title="${zh?'每周计划':'Weekly plan'}">
+<slider name="days" label="${zh?'天数':'Days'}" min="1" max="7" default="3"/>
+<choice name="time" label="${zh?'时间':'Time'}" options="${zh?'早晨|中午|傍晚|夜间|不限':'AM|Noon|PM|Night|Any'}" display="dropdown"/>
+<trend x="days" from="1" to="7" unit="min"><series value="{days*20}"/></trend>
+${zh?'练习':'Practice'} · {days*20} min
+![${zh?'咖啡':'Coffee'}](${PHOTOS[0]})
+<button primary>${zh?'确认':'Confirm'}</button>
+</card>`;
+  return <section className="d-gallery" id="host">
+    <h2>{zh?'宿主设置':'Host settings'}</h2>
+    <p className="d-section-lede">{zh?'同一张卡，两套主题。打开菜单、点图或查看曲线，浮层跟随各自的配色。':'One card, two palettes. Try the menu, image and chart tooltip.'}</p>
+    <CardThemeProvider value={{messages:zh?ZH_CARD_MESSAGES:undefined,classNames:{title:'d-host-title'},styles:{root:{'--siu-r-card':'16px'}}}}>
+      <div className="d-tiles">
+        {['#216f61','#99522e'].map((color,i)=><InlineCardMessage key={color} text={source} imagePolicy="click" disabledReason={zh?'示例仅供预览，仍可调整天数。':'Preview only. Adjust the days to explore.'}
+          cardStyle={{'--siu-control':color,'--siu-chart-0':color,'--siu-live':color,'--siu-focus':color,'--siu-panel':i?'#271f1c':'#142623','--siu-bg':i?'#fff9f4':'#f6fbfa'}}
+          cardStyles={{title:{color},menu:{borderColor:color},tooltip:{borderColor:color}}} />)}
+        <InlineCardMessage formulas={false} text={'<card title="'+(zh?'关闭公式':'Formulas off')+'"><slider label="N" name="n" default="8"/> {n*2}</card>'}/>
+      </div>
+    </CardThemeProvider>
+  </section>;
+}
+
 export function App() {
   const [theme, toggleTheme] = useTheme();
   const [lang, setLang] = useLang();
@@ -515,13 +542,14 @@ export function App() {
 
       <section className="d-gallery" id="gallery">
         <h2>{s.galleryTitle}</h2>
-        <p className="d-section-lede">{s.galleryLede}</p>
+        <p className="d-section-lede">{s.galleryLede} {GALLERY.length} {lang==='zh'?'项组件':'components'} · {DEMO_EXAMPLES.length} {lang==='zh'?'条回复':'replies'} · {lang==='zh'?'速查':'Cheatsheet'} {new TextEncoder().encode(getCardCheatsheet(lang)).length} B</p>
         <div className="d-tiles">
           {GALLERY.map((item) => <GalleryTile key={`${lang}-${item.id}`} item={item} s={s} lang={lang} />)}
         </div>
         <ProgrammaticForm key={lang} lang={lang} />
       </section>
 
+      <HostExamples lang={lang}/>
       <section className="d-start" id="start">
         <div className="d-start-text">
           <h2>{s.startTitle}</h2>

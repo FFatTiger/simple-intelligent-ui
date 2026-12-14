@@ -268,3 +268,7 @@ button { font: inherit; color: inherit; }
 }
 .d-chat-head { flex-wrap:wrap; }
 .d-chat-head > :first-child { min-width:0; overflow-wrap:anywhere; }
+.d-tile header > div { min-width:0; overflow-wrap:anywhere; }
+.d-tile header { flex-wrap:wrap; }
+.d-host-title { letter-spacing:.025em; }
+#host .d-tiles { grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); }

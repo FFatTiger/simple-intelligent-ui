@@ -342,7 +342,9 @@ function tile(id: string, tag: string, name: string, cn: string, desc: string, d
 GALLERY.push(
   tile("tabs", "tabs", "Log levels", "日志级别", "Browse read-only panels using arrow keys.", "用方向键切换只读面板。", en.logs, zh.logs),
   tile("checklist", "checklist", "Daily care", "每日养护", "Restore only the original checks in this group.", "只恢复这个分组的初始勾选。", en.care, zh.care),
-  tile("slider", "slider", "Brew temperature", "冲煮温度", "Half-degree increments from 80 to 100 °C.", "从 80 到 100 °C，每格半度。", en.slider, zh.slider),
+  tile("slider", "slider", "Brew temperature", "冲煮温度", "Half-degree increments from 80 to 100 °C.", "从 80 到 100 °C，每格半度。", en.live, zh.live),
+  tile("computed-trend","trend x","Storage cost","存储费用对比","Sample rates for illustration only.","调整滑块，比较两种示例费率。",en.curve,zh.curve),
+  tile("walkthrough","steps","TCP handshake","TCP 三次握手","Read one step at a time.","按步骤查看连接状态。",en.walkthrough,zh.walkthrough),
   tile("rating", "rating", "Taste test", "试饮打分", "Choose one to five stars, or clear your rating.", "选 1 至 5 星，也可以清除评分。", en.rating, zh.rating),
   tile("carousel", "carousel", "Roast finder", "咖啡豆对比", "Swipe to compare. Only the button chooses a roast.", "横滑比较，点击按钮选款。", en.carousel, zh.carousel),
   tile("collage", "collage", "Coffee studies", "咖啡剪影", "Open the last tile to see the hidden photos.", "点击末格查看折叠的原图。", `<collage>\n${en.photos(6)}\n</collage>`, `<collage>\n${zh.photos(6)}\n</collage>`),

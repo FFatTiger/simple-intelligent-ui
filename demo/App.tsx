@@ -68,8 +68,8 @@ const system = ["You are a helpful assistant.", getCardCheatsheet("en")].join("\
     docs: "文档",
     gallery: "组件",
     eyebrow: "开源 · MIT · React 渲染器，核心不依赖任何框架",
-    h1a: "卡片，",
-    h1b: "长在对话里。",
+    h1a: "随意在对话中",
+    h1b: "组合的卡片",
     lede: (c: ReactNode) => <>让模型在普通的 Markdown 回复里直接写一个 {c}。它边生成边出现在文字之间，对话还是对话，不会变成一个应用。</>,
     start: "开始使用",
     copy: "复制",
@@ -153,7 +153,7 @@ function useLang() {
   });
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-    document.title = lang === "zh" ? "simple-intelligent-ui · 长在对话里的卡片" : "simple-intelligent-ui — cards that live inside the chat";
+    document.title = lang === "zh" ? "simple-intelligent-ui · 随意在对话中组合的卡片" : "simple-intelligent-ui — cards that live inside the chat";
   }, [lang]);
   return [lang, setLang] as const;
 }
@@ -443,7 +443,7 @@ export function App() {
 
       <header className="d-hero" id="top">
         <p className="d-eyebrow">{s.eyebrow}</p>
-        <h1>{s.h1a} <br className="d-br" />{s.h1b}</h1>
+        <h1>{s.h1a}{lang === "en" ? " " : null}<br className={lang === "en" ? "d-br" : undefined} />{s.h1b}</h1>
         <p className="d-lede">{s.lede(<code>&lt;card&gt;</code>)}</p>
         <div className="d-cta">
           <div className="d-install"><span>$</span><code>{INSTALL}</code><CopyButton text={INSTALL} s={s} /></div>

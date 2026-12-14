@@ -85,3 +85,45 @@ describe("425 CardView 动作标识与旧记录回退", () => {
     expect(html).toContain("选择");
   });
 });
+
+const form: CardState["card"] = { body: { elements: [{ tag: "form", paged: true, name: "questions", elements: [
+  { tag: "slider", name: "temp", label: "Temp", min: 80, step: .5, unit: "°C" },
+  { tag: "rating", name: "taste", label: "Taste", required: true },
+  { tag: "input", input_type: "multiline_text", name: "note", label: "Note" },
+  { tag: "button", form_action_type: "submit", text: "Send" },
+] }] } };
+it("mounts only the first page with integer slider indices", () => {
+  const html = renderCard({ card: form, status: "open", values: { temp: 92.5 } });
+  expect(html).toContain("1/3");
+  expect(html).toContain('aria-valuetext="92.5 °C"');
+  expect(html).toContain('value="25"');
+  expect(html).not.toMatch(/Taste|Note|type="submit"/);
+});
+it("expands a receipt with typed numeric values and label fallback", () => {
+  const html = renderCard({ card: form, status: "done", result: { action: {}, fields: { Note: "long\ntext", taste: 2 }, values: { temp: 80, taste: 4 } } });
+  expect(html).toContain("long\ntext");
+  expect(html).toContain("4/5");
+  expect(html).not.toMatch(/type="range"|role="radio"|下一题/);
+});
+it("never manufactures an expired answer", () => {
+  const html = renderCard({ card: form, status: "done" });
+  expect(html).toContain("已结束");
+  expect(html).toContain("未评分");
+  expect(html).not.toContain('class="hc-reading">80');
+});
+it("mounts numeric fields on ordinary forms and preserves empty ratings", () => {
+  const element = form.body.elements[0];
+  if (element.tag !== "form") throw Error();
+  const html = renderCard({ card: { body: { elements: [{ ...element, paged: false }] } }, status: "open" });
+  expect(html.match(/role="radio"/g)).toHaveLength(5);
+  expect(html).toContain('aria-valuetext="80.0 °C"');
+  expect(html).not.toContain('aria-checked="true"');
+});
+it("counts only grouped boolean fields and does not reset other toggles", () => {
+  const a = { tag: "checker" as const, text: "A", name: "a", checked: true };
+  const card: CardState["card"] = { body: { elements: [{ tag: "checklist", elements: [a, { ...a, name: "b" }, { ...a, name: "c", checked: false }] }, { ...a, name: "d" }] } };
+  const html = renderCard({ card, status: "open", values: { b: false } });
+  expect(html).toContain('aria-valuenow="1"');
+  expect(html).toContain("恢复初始勾选");
+  expect(renderCard({ card, status: "done" })).not.toMatch(/progressbar|恢复初始勾选/);
+});

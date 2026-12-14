@@ -23,6 +23,6 @@ it("masks password snapshots", () => {
   const card: Card = { body: { elements: [{ tag: "input", name: "p", label: "Password", input_type: "password" }] } };
   const record = { card, status: "done" as const, result: { action: {}, values: { p: "synthetic" } } };
   const plain = cardRecordPlainText(record);
-  expect(plain + renderToStaticMarkup(<CardView record={record} />).replace(/<[^>]+>/g, "")).not.toContain("synthetic");
+  expect(plain + renderToStaticMarkup(<CardView record={record} />)).not.toContain("synthetic");
   expect(plain).toMatchSnapshot();
 });

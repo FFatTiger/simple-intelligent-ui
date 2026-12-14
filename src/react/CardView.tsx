@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, Fragment, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import type { CardTabs, CardFlashcards, CardCollapsiblePanel, Card, CardActionRequest, CardElement, CardState } from "../types.js";
+import type { CardSlider, CardRating, CardChecklist, CardTabs, CardFlashcards, CardCollapsiblePanel, Card, CardActionRequest, CardElement, CardState } from "../types.js";
 import { cardButtonAction, cardIsQuickChoice, CUSTOM_OPTION_VALUE, formatShareNumber, prepareBarItems, prepareShareItems, prepareTrendSeries, tidyTrendDomain, trendDomain, trendLabelIndices, trendXPositions } from "../inline-cards.js";
 import { CardDisclosure } from "./Disclosure.js";
 import { useMenu } from "./use-menu.js";
@@ -103,7 +103,8 @@ function cardText(value: unknown): string {
   return "";
 }
 
-import { cardElementChildren } from "../card-tree.js";
+import { checkNumericFieldValue, sliderScale } from "../numeric-fields.js";
+import { cardElementChildren, isCardField } from "../card-tree.js";
 
 function cardLabel(element: any): string {
   return cardText(element.label) || cardText(element.text) || element.name || "";
@@ -122,11 +123,13 @@ function initialValues(card: Card): Record<string, unknown> {
   const visit = (elements: readonly any[]) => {
     for (const element of elements) {
       if (typeof element.name === "string") {
+        if (element.tag === "slider") values[element.name] = element.default_value ?? element.min ?? 0;
+        if (element.tag === "rating") values[element.name] = element.default_value ?? "";
         if (element.tag === "input" && element.default_value !== undefined) values[element.name] = element.default_value;
         if (element.tag === "select_static" && element.initial_option !== undefined) values[element.name] = element.initial_option;
         if (element.tag === "multi_select_static" && Array.isArray(element.initial_options)) values[element.name] = [...element.initial_options];
         if (["date_picker", "picker_time", "picker_datetime"].includes(element.tag)) values[element.name] = element.initial_date ?? element.initial_time ?? element.initial_datetime ?? "";
-        if (element.tag === "checker" && element.checked !== undefined) values[element.name] = element.checked;
+        if (element.tag === "checker") values[element.name] = element.checked === true;
       }
       visit(cardElementChildren(element));
     }
@@ -144,7 +147,9 @@ function collectCardSnapshot(card: Card, values: Record<string, unknown>): Recor
         const name = element.name;
         const val = values[name];
         if (element.tag === "checker") {
-          snapshot[name] = Boolean(val);
+          snapshot[name] = val === true;
+        } else if (element.tag === "slider" || element.tag === "rating") {
+          snapshot[name] = val ?? "";
         } else if (element.tag === "multi_select_static") {
           snapshot[name] = Array.isArray(val) ? [...val] : [];
         } else if (element.tag === "select_static") {
@@ -272,7 +277,7 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
 
   const visit = (elements: readonly any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string") {
+      if (typeof element.name === "string" && element.tag !== "form") {
         const name = element.name;
         const label = cardLabel(element);
         if (label) labelByName.set(name, label);
@@ -293,6 +298,7 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
         }
         consumedFieldKeys.add(`${name}__custom`);
 
+        if (element.input_type === "password" && label) consumedFieldKeys.add(label);
         if (hasRaw) {
           if (element.tag === "select_static" || element.tag === "overflow") {
             const options = element.options ?? [];
@@ -333,6 +339,9 @@ function resolveCardDoneState(card: Card, result?: CardState["result"]): CardDon
             if (typeof raw === "boolean") values[name] = raw;
             else if (raw === "true" || raw === "false") values[name] = raw === "true";
             else if (raw !== undefined && raw !== null && raw !== "") unmatchedValues[name] = raw;
+          } else if (element.tag === "slider" || element.tag === "rating") {
+            if (!checkNumericFieldValue(element, raw, { strict: false })) values[name] = raw;
+            else if (typeof raw === "string" && raw) unmatchedValues[name] = raw;
           } else if (raw !== undefined && raw !== null) {
             values[name] = raw;
           }
@@ -367,7 +376,7 @@ function fieldDefinitions(card: Card): Map<string, { signature: string; initial:
   const result = new Map<string, { signature: string; initial: unknown }>();
   const visit = (elements: readonly any[]) => {
     for (const element of elements) {
-      if (typeof element.name === "string") {
+      if (typeof element.name === "string" && element.tag !== "form") {
         const initial = initialValues({ body: { elements: [element] } } as Card)[element.name];
         result.set(element.name, { signature: JSON.stringify(element), initial });
       }
@@ -390,39 +399,45 @@ function isFieldEmpty(element: any, values: Record<string, unknown>): boolean {
 }
 
 function isFormComplete(elements: readonly any[], values: Record<string, unknown>): boolean {
-  for (const element of elements) {
-    if (typeof element.name === "string" && element.required) {
-      if (isFieldEmpty(element, values)) return false;
-      const value = values[element.name];
-      if (element.input_type === "number") {
-        const num = typeof value === "number" ? value : Number(String(value).trim());
-        if (!Number.isFinite(num)) return false;
-      }
-      if (element.tag === "date_picker" && !/^\d{4}-\d{2}-\d{2}$/.test(String(value).trim())) return false;
-      if (element.tag === "picker_time" && !/^\d{2}:\d{2}$/.test(String(value).trim())) return false;
-    }
-    if (!isFormComplete(cardElementChildren(element), values)) return false;
-  }
-  return true;
+  return !Object.keys(validateElements(elements, values, key => key)).length;
 }
 
-function validateElements(elements: readonly any[], values: Record<string, unknown>, msg: MsgFn): Record<string, string> {
-  const errors: Record<string, string> = {};
+function validateElements(elements: readonly any[], values: Record<string, unknown>, msg: MsgFn, strict = true): Record<string, string> {
+  const errors: Record<string, string> = Object.create(null);
   const visit = (children: readonly any[]) => {
-    for (const element of children) {
-      if (typeof element.name === "string") {
-        const value = values[element.name];
-        const empty = isFieldEmpty(element, values);
-        if (element.required && empty) errors[element.name] = msg("required");
-        const length = typeof value === "string" ? [...value].length : 0;
-        if (!empty && element.min_length !== undefined && length < element.min_length) errors[element.name] = msg("minLength", { count: element.min_length });
-        if (!empty && element.max_length !== undefined && length > element.max_length) errors[element.name] = msg("maxLength", { count: element.max_length });
-        if (!empty && element.input_type === "number" && typeof value === "number") {
-          if (element.min !== undefined && value < element.min) errors[element.name] = msg("minValue", { value: element.min });
-          if (element.max !== undefined && value > element.max) errors[element.name] = msg("maxValue", { value: element.max });
-        }
+    for (const e of children) {
+      visit(cardElementChildren(e));
+      if (!e.name || e.tag === "form") continue;
+      const key = e.name, value = values[key];
+      if (e.tag === "slider" || e.tag === "rating") {
+        const reason = checkNumericFieldValue(e, value, { strict });
+        if (reason) errors[key] = msg(reason === "required" ? "required" : reason === "step" ? "invalidStep" : "invalidValue");
+        continue;
       }
-      visit(cardElementChildren(element));
+      if (isFieldEmpty(e, values)) {
+        if (strict && (e.required || value === CUSTOM_OPTION_VALUE)) errors[key] = msg("required");
+        continue;
+      }
+      const length = typeof value === "string" ? [...value].length : 0;
+      if (length < e.min_length) errors[key] = msg("minLength", { count: e.min_length });
+      if (length > e.max_length) errors[key] = msg("maxLength", { count: e.max_length });
+      if (e.input_type === "number") {
+        const n = typeof value === "string" ? Number(value) : value;
+        if (typeof n !== "number" || !Number.isFinite(n)) errors[key] = msg("invalidValue");
+        else if (n < e.min) errors[key] = msg("minValue", { value: e.min });
+        else if (n > e.max) errors[key] = msg("maxValue", { value: e.max });
+      }
+      if (e.tag === "checker" && typeof value !== "boolean") errors[key] = msg("invalidValue");
+      if (Array.isArray(e.options)) {
+        const selected = e.tag === "multi_select_static" ? value : [value];
+        if (!Array.isArray(selected) || selected.some(v => !(e.allow_custom && v === CUSTOM_OPTION_VALUE) && !e.options.some((o: any) => o.value === v))) errors[key] = msg("invalidValue");
+      }
+      if (["date_picker", "picker_time", "picker_datetime"].includes(e.tag)) {
+        const [date, time] = e.tag === "picker_time" ? ["", String(value)] : String(value).split(/[T ]/);
+        const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+        const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time);
+        if ((e.tag !== "picker_time" && !validDate) || (e.tag !== "date_picker" && !validTime) || (e.tag === "date_picker" && date !== value)) errors[key] = msg("invalidValue");
+      }
     }
   };
   visit(elements);
@@ -1236,7 +1251,7 @@ function CardInputControl({
     if (unmatchedValue !== undefined && unmatchedValue !== null && unmatchedValue !== "") {
       return <div className="hc-checker"><span>{rowText}</span><span className="hc-empty">{String(unmatchedValue)}</span></div>;
     }
-    return <label className="hc-checker"><span>{rowText}</span><input type="checkbox" checked={Boolean(isDone ? value : (value ?? element.checked))} disabled={disabled} onChange={(event) => onChange(event.target.checked)} /></label>;
+    return <label className="hc-checker"><span>{rowText}{element.hint && <small className="hc-hint">{cardText(element.hint)}</small>}</span><input type="checkbox" checked={Boolean(isDone ? value : (value ?? element.checked))} disabled={disabled} onChange={(event) => onChange(event.target.checked)} /></label>;
   }
   if (element.tag === "select_static") {
     const presetOptions = element.options ?? [];
@@ -1356,7 +1371,7 @@ function CardInputControl({
   if (element.input_type === "multiline_text") return <textarea className="hc-input hc-area" disabled={disabled} value={text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} />;
   if (element.tag === "input" && element.name === "to" && text.includes("<") && text.endsWith(">")) return <div className="hc-input hc-recipient"><span>{text}</span><Icon name="close" size={13} /></div>;
   const password = element.input_type === "password";
-  const field = <span className="hc-input-wrap"><input className="hc-input" disabled={disabled} type={password && (disabled || !show) ? "password" : "text"} value={text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} onBlur={onCommit} onKeyDown={(event) => { if (event.key !== "Enter") return; if (event.nativeEvent.isComposing) { event.preventDefault(); return; } if (onCommit) { event.preventDefault(); onCommit(); } }} />{password ? <button type="button" className="hc-eye" disabled={disabled} aria-label={msg("showPassword")} onClick={() => setShow((current) => !current)}><Icon name="eye" size={16} /></button> : null}</span>;
+  const field = <span className="hc-input-wrap"><input className="hc-input" disabled={disabled} type={password && (disabled || !show) ? "password" : "text"} value={password && disabled && text ? MASKED_VALUE : text} placeholder={cardText(element.placeholder)} maxLength={element.max_length} onChange={(event) => onChange(event.target.value)} onBlur={onCommit} onKeyDown={(event) => { if (event.key !== "Enter") return; if (event.nativeEvent.isComposing) { event.preventDefault(); return; } if (onCommit) { event.preventDefault(); onCommit(); } }} />{password ? <button type="button" className="hc-eye" disabled={disabled} aria-label={msg("showPassword")} onClick={() => setShow((current) => !current)}><Icon name="eye" size={16} /></button> : null}</span>;
   // 「生成」是输入框旁边独立的按钮（效果图 1），不在输入框里面
   if (password && element.generate) return <span className="hc-input-row">{field}<button type="button" className="hc-generate" disabled={disabled} onClick={() => onChange(generatedPassword())}><Icon name="dice" size={15} />{msg("generate")}</button></span>;
   return field;
@@ -1367,7 +1382,7 @@ const isRow = (element: any) => element?.tag === "interactive_container" || (ele
 
 type Submit = (element?: any, formElements?: any[], directValue?: unknown, actionId?: string) => void;
 
-type ElementProps = { values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
+type ElementProps = { readOnly?: boolean; expired?: boolean; applyDelta: (delta: Record<string, unknown>) => void; values: Record<string, unknown>; unmatchedValues: Record<string, unknown>; setValue: (name: string, value: unknown) => void; errors: Record<string, string>; disabled: boolean; canNavigate: boolean; isDone: boolean; keepSubmitOnDone?: boolean; quickChoice?: boolean; chosenButton?: any; chosenActionId?: string; submit: Submit; openUrl: (url: string) => void; formElements?: any[]; formIncomplete?: boolean; disableIncompleteSubmit?: boolean };
 function CardElementList({ elements, ...props }: ElementProps & { elements: any[] }) {
   const { isDone, keepSubmitOnDone } = props;
   const result: ReactNode[] = [];
@@ -1434,8 +1449,19 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   const { msg } = useCardCtx();
   const labelId = useId();
   const field = typeof element.name === "string" ? element.name : undefined;
-  const interactive = ["input", "select_static", "multi_select_static", "date_picker", "picker_time", "picker_datetime", "checker", "overflow"].includes(element.tag);
+  const interactive: boolean = isCardField(element);
   const inForm = Boolean(formElements);
+  if (element.tag === "checklist") return <Checklist element={element} {...props} />;
+  if (element.tag === "slider" || element.tag === "rating") return <NumericControl element={element} {...props} />;
+  if (element.tag === "form" && element.paged && isDone) return <div className="hc-form hc-receipt">
+    {element.elements.map((q: any, i: number) => {
+      if (["slider", "rating", "button"].includes(q.tag)) return <CardElementView key={i} element={q} {...props} />;
+      const answer = props.expired ? "" : (unmatchedValues[q.name] ?? values[q.name]);
+      const display = (v: unknown) => v === CUSTOM_OPTION_VALUE ? values[`${q.name}__custom`] : cardText(q.options?.find((o: any) => o.value === v)?.text) || v;
+      return <div className="hc-field" key={i}><strong>{cardLabel(q)}</strong><CardValue value={Array.isArray(answer) ? answer.map(display) : display(answer)} /></div>;
+    })}
+  </div>;
+  if (element.tag === "form" && element.paged && !isDone && !props.readOnly) return <PagedForm fields={element.elements} {...props} />;
   if (element.tag === "tabs") return <TabViews element={element} {...props} />;
   if (element.tag === "flashcards") return <Study element={element} enabled={canNavigate} />;
   if (element.tag === "markdown") return <CardMd className="hc-md" text={cardText(element.content)} />;
@@ -1569,7 +1595,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
         <span>{fieldLabel}{element.required && !isDone && !isQuickSelect ? <b>*</b> : null}</span>
         {element.min_length !== undefined ? <span className="hc-aside">{msg("minCharsHint", { count: element.min_length })}</span> : element.tag === "multi_select_static" ? <span className="hc-aside">{msg("multipleAllowed")}</span> : null}
       </span> : null}
-      {hint ? <span className="hc-hint">{hint}</span> : null}
+      {hint && element.tag !== "checker" ? <span className="hc-hint">{hint}</span> : null}
       <CardInputControl
         element={element}
         value={values[field]}
@@ -1724,9 +1750,15 @@ function CardInstance({
   };
 
   /** Persist pending value changes via onValuesChange; keep a retry banner on failure without clearing submit errors. */
+  const saving = useRef(false);
+  const submitting = useRef(false);
   const persist = (delta: Record<string, unknown>, options?: { keepalive?: boolean }) => {
     const handler = onValuesChangeRef.current;
     if (!handler) return;
+    if (submitting.current || (saving.current && !options?.keepalive)) {
+      pendingDirtyRef.current = { ...delta, ...pendingDirtyRef.current };
+      return;
+    }
     const merged = { ...unsavedRef.current, ...delta };
     const keys = Object.keys(merged);
     if (!keys.length) return;
@@ -1735,6 +1767,7 @@ function CardInstance({
       sentSeq[name] = fieldEditSeqRef.current[name] ?? 0;
       delete unsavedRef.current[name];
     }
+    if (!options?.keepalive) saving.current = true;
     void Promise.resolve()
       .then(() => handler(merged, options))
       .then(
@@ -1766,6 +1799,10 @@ function CardInstance({
         const next: CardFailure = { text: result.message, final: Boolean(result.final) };
         saveRetryRef.current = next.final ? null : () => persist({ ...unsavedRef.current });
         setSaveFailure(next);
+      }).finally(() => {
+        if (options?.keepalive) return;
+        saving.current = false;
+        if (!submitting.current && !saveTimerRef.current && Object.keys(pendingDirtyRef.current).length) flushPendingRef.current(false);
       });
   };
 
@@ -1786,7 +1823,8 @@ function CardInstance({
   /** Dispatch a card action via onAction; keep a retry banner on failure without clearing save errors. */
   const sendAction = async (request: CardActionRequest): Promise<boolean> => {
     const handler = onActionRef.current;
-    if (!handler) return false;
+    if (!handler || submitting.current || recordRef.current.status !== "open") return false;
+    submitting.current = true;
     setBusy(true);
     try {
       let result: CardActionOutcome;
@@ -1810,11 +1848,13 @@ function CardInstance({
         applyConflictCard(result.conflictRecord);
       }
       const next: CardFailure = { text: result.message, final: Boolean(result.final) };
-      submitRetryRef.current = next.final ? null : () => { void sendAction(request); };
+      submitRetryRef.current = next.final || result.conflictRecord ? null : () => { void sendAction(request); };
       setSubmitFailure(next);
       return false;
     } finally {
+      submitting.current = false;
       setBusy(false);
+      if (Object.keys(pendingDirtyRef.current).length) flushPendingRef.current(false);
     }
   };
 
@@ -1887,6 +1927,7 @@ function CardInstance({
   useEffect(() => { setErrors(record.feedback?.errors ?? {}); }, [record.feedback?.errors]);
   useEffect(() => {
     if (record.status === "open") return;
+    clearTimeout(saveTimerRef.current);
     fieldEditSeqRef.current = {};
     pendingDirtyRef.current = {};
     unsavedRef.current = {};
@@ -1899,40 +1940,45 @@ function CardInstance({
   const title = cardText(record.card.header?.title) || msg("untitled");
   const subtitle = cardText(record.card.header?.subtitle);
   const isDone = record.status === "done";
-  const disabled = readOnly || busy || isDone || Boolean(record.processing);
+  const disabled = skeleton || readOnly || busy || isDone || Boolean(record.processing);
   const canNavigate = !skeleton;
-  const doneState = isDone && !readOnly ? resolveCardDoneState(record.card, record.result) : undefined;
+  const doneState = isDone ? resolveCardDoneState(record.card, record.result) : undefined;
   const displayValues = doneState ? doneState.values : values;
   const unmatchedValues = doneState ? doneState.unmatchedValues : {};
   const openUrl = (url: string) => {
     if (!/^https?:\/\//i.test(url)) return;
     if (onOpenUrl) onOpenUrl(url);
-    else window.open(url, "_blank", "noopener");
+    else window.open(url, "_blank", "noopener,noreferrer");
   };
-  const handleSetValue = (name: string, value: unknown) => {
+  const handleSetValue = (name: string, value: unknown) => applyFieldDelta({ [name]: value });
+  const applyFieldDelta = (delta: Record<string, unknown>) => {
+    if (disabled || submitting.current) return;
     if (submitRetryRef.current || submitFailure) {
       submitRetryRef.current = null;
       setSubmitFailure(null);
     }
-    const clearCustomKey = value !== CUSTOM_OPTION_VALUE && !name.endsWith("__custom")
-      ? `${name}__custom`
-      : undefined;
-    setValues((current) => {
-      const next = { ...current, [name]: value };
-      if (clearCustomKey && Object.prototype.hasOwnProperty.call(next, clearCustomKey)) {
-        delete next[clearCustomKey];
-      }
+    const entries = Object.entries(delta);
+    const clear = entries.filter(([key, value]) => !key.endsWith("__custom") && value !== CUSTOM_OPTION_VALUE).map(([key]) => `${key}__custom`);
+    setValues(current => {
+      const next = { ...current, ...delta };
+      for (const key of clear) delete next[key];
       return next;
     });
-    setErrors((current) => { const next = { ...current }; delete next[name]; return next; });
+    setErrors(current => {
+      const next = { ...current };
+      for (const [key] of entries) delete next[key.replace(/__custom$/, "")];
+      return next;
+    });
     if (persistValues && record.status === "open") {
-      fieldEditSeqRef.current[name] = ++editSeqRef.current;
-      delete unsavedRef.current[name];
-      pendingDirtyRef.current[name] = value;
-      if (clearCustomKey) {
-        delete fieldEditSeqRef.current[clearCustomKey];
-        delete unsavedRef.current[clearCustomKey];
-        delete pendingDirtyRef.current[clearCustomKey];
+      for (const [key, value] of entries) {
+        fieldEditSeqRef.current[key] = ++editSeqRef.current;
+        delete unsavedRef.current[key];
+        pendingDirtyRef.current[key] = value;
+      }
+      for (const key of clear) {
+        delete fieldEditSeqRef.current[key];
+        delete unsavedRef.current[key];
+        delete pendingDirtyRef.current[key];
       }
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
@@ -1945,13 +1991,15 @@ function CardInstance({
   };
   const submit: Submit = async (element, formElements, directValue, explicitActionId) => {
     if (disabled) return;
-    if (disableIncompleteSubmit && formElements && !isFormComplete(formElements, values)) return;
+    if (disableIncompleteSubmit && element?.form_action_type === "submit" && formElements && !isFormComplete(formElements, values)) return;
     const shouldValidate = !element || element.tag === "form" || element.form_action_type === "submit";
-    const validation = shouldValidate ? validateElements(formElements ?? (element ? [element] : []), values, msg) : {};
+    const validation = { ...errors, ...validateElements(formElements ?? [], values, msg, shouldValidate) };
     if (Object.keys(validation).length) {
       setErrors((current) => ({ ...current, ...validation }));
       window.requestAnimationFrame?.(() => {
-        cardRef.current?.querySelector(".hc-field.has-error")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        const field = cardRef.current?.querySelector(".hc-field.has-error");
+        field?.scrollIntoView?.({ block: "center" });
+        field?.querySelector<HTMLElement>("input, textarea, button:not(:disabled)")?.focus();
       });
       return;
     }
@@ -1959,7 +2007,6 @@ function CardInstance({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = undefined;
     }
-    pendingDirtyRef.current = {};
     const nextValues = element?.name && directValue !== undefined ? { ...values, [element.name]: directValue } : values;
     if (element && directValue !== undefined) setValues(nextValues);
     const actionElement = element ?? { tag: "button" };
@@ -2009,7 +2056,7 @@ function CardInstance({
         </div>
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div className="hc-elements"><CardElementList elements={elements} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
+        <div className="hc-elements"><CardElementList elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} /></div>
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}
@@ -2099,4 +2146,127 @@ function PanelGroup({ panels, ...props }: ElementProps & { panels: CardCollapsib
       <div className="hc-collapse-body"><CardElementList elements={p.elements} {...props} /></div>
     </CardDisclosure>)}
   </div>;
+}
+
+function Checklist({ element, ...props }: ElementProps & { element: CardChecklist }) {
+  const { msg } = useCardCtx();
+  const items = element.elements;
+  const count = items.filter(e => props.values[e.name] === true).length;
+  const total = items.length;
+  const changed = items.some(e => (props.values[e.name] === true) !== !!e.checked);
+  return <section className="hc-list">
+    <div className="hc-between"><strong>{cardText(element.title)}</strong>
+      {!props.expired && <span>{count === total && <Icon name="check" />} {count}/{total} · {Math.round(100 * count / total)}%</span>}
+    </div>
+    {!props.expired && <div className="hc-meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={count}
+      aria-label={cardText(element.title) || msg("checklistProgress", { count, total })} aria-valuetext={msg("checklistProgress", { count, total })}>
+      <div style={{ width: `${100 * count / total}%` }} />
+    </div>}
+    <CardElementList elements={items} {...props} />
+    {!props.isDone && !props.readOnly && element.reset !== false && <button type="button" className="hc-local" disabled={props.disabled || !changed}
+      onClick={() => props.applyDelta(Object.fromEntries(items.map(e => [e.name, !!e.checked])))}>{msg("restoreChecks")}</button>}
+  </section>;
+}
+
+function NumericControl({ element: e, values, unmatchedValues, errors, setValue, disabled, isDone }: ElementProps & { element: CardSlider | CardRating }) {
+  const { msg } = useCardCtx();
+  const id = useId();
+  const [hover, setHover] = useState(0);
+  const group = useRef<HTMLDivElement>(null);
+  const raw = values[e.name];
+  const value = typeof raw === "number" && !checkNumericFieldValue(e, raw, { strict: false }) ? raw : undefined;
+  const error = errors[e.name], hint = cardText(e.hint);
+  const aria = { "aria-labelledby": id, "aria-describedby": [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
+    "aria-invalid": !!error, "aria-required": e.required };
+  const change = (v: number | "") => { if (!disabled && v !== raw) setValue(e.name, v); };
+  let control: ReactNode;
+  if (e.tag === "slider") {
+    const scale = sliderScale(e);
+    if (!scale) return null;
+    const { min, max, precision, steps } = scale;
+    const index = value === undefined ? 0 : scale.index(value);
+    const business = value?.toFixed(precision);
+    const unit = cardText(e.unit);
+    control = <>
+      <div className="hc-reading">{business ?? msg("empty")} {business && <small>{unit}</small>}</div>
+      {isDone ? value !== undefined && <div className="hc-meter"><div style={{ width: `${100 * index / steps}%` }} /></div> :
+        <input type="range" {...aria} min={0} max={steps} step={1} disabled={disabled} value={index} aria-valuetext={`${business ?? ""} ${unit}`.trim()}
+          onChange={ev => change(scale.value(ev.target.valueAsNumber))} onKeyDown={ev => {
+            const page = Math.max(1, Math.round(steps / 10));
+            const next = { Home: 0, End: steps, PageUp: index + page, PageDown: index - page, ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1, ArrowDown: index - 1 }[ev.key];
+            if (next !== undefined) { ev.preventDefault(); change(scale.value(Math.min(steps, Math.max(0, next)))); }
+          }} />}
+      <div className="hc-between hc-hint"><span>{min.toFixed(precision)}</span><span>{max.toFixed(precision)}</span></div>
+    </>;
+  } else {
+    const focus = (n: number) => group.current?.querySelectorAll("button")[n - 1]?.focus();
+    control = <div className="hc-between">
+      <div {...(!isDone ? { ...aria, role: "radiogroup" } : {})} ref={group} className="hc-stars" onMouseLeave={() => setHover(0)}>
+        {[1, 2, 3, 4, 5].map(n => {
+          const star = <span aria-hidden="true" className={n <= (hover || value || 0) ? "filled" : ""}><Icon name="star" size={24} /></span>;
+          return isDone ? <Fragment key={n}>{star}</Fragment> : <button type="button" key={n} role="radio" aria-checked={value === n}
+            aria-label={msg("stars", { count: n })} disabled={disabled} tabIndex={(value ?? 1) === n ? 0 : -1}
+            onMouseEnter={() => !disabled && setHover(n)} onClick={() => change(n)} onKeyDown={ev => {
+              const next = { Home: 1, End: 5, ArrowRight: n % 5 + 1, ArrowDown: n % 5 + 1, ArrowLeft: (n + 3) % 5 + 1, ArrowUp: (n + 3) % 5 + 1 }[ev.key];
+              if (next) { ev.preventDefault(); setHover(0); change(next); focus(next); }
+            }}>{star}</button>;
+        })}
+      </div>
+      <span className="hc-hint">{value ? `${value}/5` : msg("notRated")}</span>
+      {!isDone && value && <button type="button" className="hc-local" disabled={disabled} onClick={() => { setHover(0); change(""); focus(1); }}>{msg("clearRating")}</button>}
+    </div>;
+  }
+  return <div className={`hc-field hc-numeric${error ? " has-error" : ""}`}>
+    <span className="hc-label" id={id}><span>{cardText(e.label)}{e.required && !isDone && <b>*</b>}</span></span>
+    {hint && <span id={`${id}-hint`} className="hc-hint">{hint}</span>}{control}
+    {unmatchedValues[e.name] !== undefined && <CardValue value={unmatchedValues[e.name]} />}
+    {error && <span className="hc-error" id={`${id}-error`} role="alert">{error}</span>}
+  </div>;
+}
+
+function PagedForm({ fields, ...props }: ElementProps & { fields: any[] }) {
+  const { msg } = useCardCtx();
+  const [page, go] = useState(0);
+  const [attempted, attempt] = useState(false);
+  const question = useRef<HTMLDivElement>(null);
+  const pages = fields.slice(0, -1);
+  const total = pages.length, current = pages[page], last = page === total - 1;
+  const errors = { ...validateElements(pages, props.values, msg), ...props.errors };
+  const firstError = pages.findIndex(q => errors[q.name]);
+  const focus = () => question.current?.querySelector<HTMLElement>(".hc-custom-input,input,textarea,button:not(:disabled)")?.focus();
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (mounted.current) focus();
+    mounted.current = true;
+  }, [page]);
+  useEffect(() => {
+    const index = pages.findIndex(q => props.errors[q.name]);
+    if (index >= 0) { go(index); attempt(true); }
+  }, [props.errors]);
+  const move = (i: number) => { go(i); attempt(false); };
+  const advance = () => {
+    if (props.disabled || !current) return;
+    const invalid = last ? firstError : errors[current.name] ? page : -1;
+    if (invalid >= 0) { go(invalid); attempt(true); requestAnimationFrame(focus); return; }
+    if (last) props.submit(fields.at(-1), fields);
+    else move(page + 1);
+  };
+  if (!current) return null;
+  const issue = attempted && errors[current.name];
+  return <form className="hc-form hc-pages" noValidate onSubmit={ev => { ev.preventDefault(); advance(); }}
+    onKeyDown={ev => {
+      if (ev.key !== "Enter" || ev.defaultPrevented || ev.nativeEvent.isComposing || !(ev.target instanceof HTMLInputElement) || ["checkbox", "range"].includes(ev.target.type)) return;
+      ev.preventDefault(); advance();
+    }}>
+    <span aria-live="polite" className="hc-hint">{msg("pageOf", { page: page + 1, total })}</span>
+    <div ref={question} key={page}>
+      <CardElementView element={current} {...props} formElements={fields} errors={issue ? { [current.name]: issue } : props.errors} />
+    </div>
+    {last && firstError >= 0 && firstError < page && <button type="button" className="hc-local" onClick={() => { go(firstError); attempt(true); }}>{msg("fixPage", { page: firstError + 1 })}</button>}
+    <div className="hc-between">
+      <button type="button" className="hc-local" disabled={props.disabled || !page} onClick={() => move(page - 1)}>{msg("previous")}</button>
+      {last ? <CardElementView element={fields.at(-1)} {...props} submit={advance} formElements={fields} formIncomplete={props.disableIncompleteSubmit && firstError >= 0} /> :
+        <button type="button" className="hob-btn hob-btn-primary" disabled={props.disabled} onClick={advance}>{msg("next")}</button>}
+    </div>
+  </form>;
 }

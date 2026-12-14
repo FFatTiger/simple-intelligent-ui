@@ -1274,3 +1274,19 @@
 .hc .hc-face::before,.hc .hc-face::after { content: ""; position: absolute; z-index: -1; inset: -6px 8px auto; height: 6px; border: 1px solid var(--_siu-inner-line); border-bottom: 0; border-radius: 10px 10px 0 0; }
 .hc .hc-face::after { inset: -11px 16px auto; }
 .hc .hc-face small { position: absolute; bottom: 8px; justify-self: center; font-size: 12px; color: var(--_siu-text2); }
+.hc .hc-hint { color: var(--_siu-text2); }
+.hc .hc-checker small { display: block; margin-top: 3px; }
+.hc .hc-list .hc-field + .hc-field { border-top: 1px solid var(--_siu-divider); }
+.hc .hc-list .hc-checker { min-height: 44px; background: transparent; padding-inline: 0; }
+.hc .hc-checker input { flex-shrink: 0; }
+.hc .hc-meter { border-radius: 999px; height: 6px; background: var(--_siu-field); margin: 10px 0; }
+.hc .hc-meter > div { height: 100%; border-radius: inherit; background: var(--_siu-ok); }
+.hc .hc-stars { display: inline-flex; color: var(--_siu-text2); }
+.hc .hc-stars button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; }
+.hc .hc-stars .filled svg { color: var(--_siu-warn); fill: currentColor; }
+.hc .hc-reading { font-size: 24px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.hc .hc-reading small { font-size: 13px; font-weight: 400; }
+.hc .hc-numeric input { width: 100%; margin: 0; height: 32px; accent-color: var(--_siu-text); }
+.hc .hc-pages .hob-btn { min-height: 44px; }
+.hc .hc-custom-readonly { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hc .hc-receipt .hc-field { white-space: pre-wrap; overflow-wrap: anywhere; }

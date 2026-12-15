@@ -1,6 +1,6 @@
 ---
 name: simple-intelligent-ui
-description: Write inline cards for chat replies with scannable metrics, charts, local calculations, guided steps and interactive forms.
+description: Write inline cards and Mermaid diagrams for chat replies with scannable metrics, charts, local calculations, guided steps and interactive forms.
 ---
 
 # Writing Inline Cards
@@ -382,6 +382,13 @@ Use named fields on the same card. A root-level `<calc>` defines a unique interm
 Use arithmetic, comparisons (`== != < > <= >=`, no chaining, write ranges as `1 < x && x < 10`), `and`, `or`, `not`, `condition ? yes : no` and the functions `min max round floor ceil abs sqrt pow exp ln log10 sum avg if`. Use `round(x, digits)` with integer digits from −10 to 10. Keep expressions within 500 characters and the card within 200 formula slots. A curve takes a slider, rating or number input, 1–3 series and 2–100 samples. Match the field’s legal endpoints. Keep script, network access and external hooks out of the card.
 
 Place `when` and `steps` at the root. Use 2–10 titled steps. Put 1–24 display items in each step or condition. Keep fields, actions, links, images, switches and nested containers outside. Keep prompts, controls, receipt titles and URLs static. Inline badge text can also use `<badge text="Ready" />`. For the Chinese guide see `references/zh.md`.
+
+## Mermaid Diagrams
+
+- **Renders as a card automatically**: a fenced ```mermaid block in normal reply text renders as a standalone card on its own; wrap ```mermaid inside `<card title="…">…</card>` when you want a title, subtitle, badge, metrics, callout, or buttons with the diagram.
+- **Prefer native card components first (when NOT to use Mermaid)**: use `<share>` for proportions/pie data, `<trend>` / `<bars>` for trends and numeric comparisons, `<timeline>` for short event logs, `<progress>` / `<steps>` for linear progress, and native cards for all metrics, lists, tables, and interactive forms. Use Mermaid only for relational or structural diagrams (flows, sequences, state machines, class/ER models, architecture, etc.).
+- **Sandbox rules**: styling is handled by the card renderer—do not include `%%{init: ...}%%` directives, frontmatter `config` blocks, HTML tags, `click` / `links` directives, or external image/icon URLs. Prefer vertical `TD` layouts and concise labels for mobile readability.
+- **Read the separate Mermaid reference only when needed**: write familiar diagrams (flowchart, sequence, class, state, ER) directly without loading extra docs; read `references/mermaid.md` **only** when using an unfamiliar diagram type, checking exact opening keywords, or fixing a syntax/render error.
 
 ## When to Use Cards
 

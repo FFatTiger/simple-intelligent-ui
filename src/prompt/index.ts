@@ -1,17 +1,51 @@
-import { CARD_CHEATSHEET_EN, CARD_CHEATSHEET_ZH } from "./cheatsheet.js";
-import { CARD_GUIDE_EN, CARD_GUIDE_ZH } from "./guide.js";
+import {
+  CARD_CHEATSHEET_EN,
+  CARD_CHEATSHEET_EN_BASE,
+  CARD_CHEATSHEET_ZH,
+  CARD_CHEATSHEET_ZH_BASE,
+} from "./cheatsheet.js";
+import {
+  CARD_GUIDE_EN,
+  CARD_GUIDE_MERMAID_EN,
+  CARD_GUIDE_MERMAID_ZH,
+  CARD_GUIDE_ZH,
+} from "./guide.js";
+import { MERMAID_GUIDE_EN, MERMAID_GUIDE_ZH } from "./mermaid.js";
 
 export { CARD_CHEATSHEET_EN, CARD_CHEATSHEET_ZH } from "./cheatsheet.js";
 export { CARD_GUIDE_EN, CARD_GUIDE_ZH } from "./guide.js";
+export { MERMAID_GUIDE_EN, MERMAID_GUIDE_ZH } from "./mermaid.js";
 
 export type CardPromptLocale = "en" | "zh";
 
+export interface CardPromptOptions {
+  /** Include Mermaid diagram boundaries & guardrails (default: true). */
+  mermaid?: boolean;
+}
+
 /** Returns the concise system-prompt card cheatsheet in the requested language. */
-export function getCardCheatsheet(locale: CardPromptLocale = "en"): string {
-  return locale === "zh" ? CARD_CHEATSHEET_ZH : CARD_CHEATSHEET_EN;
+export function getCardCheatsheet(
+  locale: CardPromptLocale = "en",
+  options?: CardPromptOptions,
+): string {
+  const includeMermaid = options?.mermaid ?? true;
+  if (locale === "zh") return includeMermaid ? CARD_CHEATSHEET_ZH : CARD_CHEATSHEET_ZH_BASE;
+  return includeMermaid ? CARD_CHEATSHEET_EN : CARD_CHEATSHEET_EN_BASE;
 }
 
 /** Returns the complete inline card authoring guide in the requested language. */
-export function getCardGuide(locale: CardPromptLocale = "en"): string {
-  return locale === "zh" ? CARD_GUIDE_ZH : CARD_GUIDE_EN;
+export function getCardGuide(
+  locale: CardPromptLocale = "en",
+  options?: CardPromptOptions,
+): string {
+  const includeMermaid = options?.mermaid ?? true;
+  if (locale === "zh") {
+    return includeMermaid ? CARD_GUIDE_ZH : CARD_GUIDE_ZH.replace(CARD_GUIDE_MERMAID_ZH, "");
+  }
+  return includeMermaid ? CARD_GUIDE_EN : CARD_GUIDE_EN.replace(CARD_GUIDE_MERMAID_EN, "");
+}
+
+/** Returns the on-demand Mermaid diagram reference in the requested language. */
+export function getMermaidGuide(locale: CardPromptLocale = "en"): string {
+  return locale === "zh" ? MERMAID_GUIDE_ZH : MERMAID_GUIDE_EN;
 }

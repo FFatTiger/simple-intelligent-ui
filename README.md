@@ -131,13 +131,38 @@ You should see a card between two text blocks. Change a field and press the acti
 |---|---|---|
 | `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
 | `simple-intelligent-ui/react` | `CardView`, `InlineCardMessage`, bundled icons, default messages (`DEFAULT_CARD_MESSAGES`, `ZH_CARD_MESSAGES`) | `react`, `react-dom` (peer) |
+| `simple-intelligent-ui/mermaid` | `MermaidDiagram`, `MermaidMarkdown`, `defaultLoadMermaid` (lazy-loaded by default from `/react`) | `react`, `react-dom` (peer) |
+| `simple-intelligent-ui/mermaid.css` | Standalone diagram styles (already included in `styles.css` and `styles.layer.css`) | None |
 | `simple-intelligent-ui/styles.css` | Scoped card styles (`.hc`) with `--siu-*` light & dark CSS variables | None |
 | `simple-intelligent-ui/styles.layer.css` | Same styles inside `@layer siu` | None |
-| `simple-intelligent-ui/prompt` | `CARD_CHEATSHEET_EN`, `CARD_CHEATSHEET_ZH`, `CARD_GUIDE_EN`, `CARD_GUIDE_ZH`, `getCardCheatsheet`, `getCardGuide` | None |
+| `simple-intelligent-ui/prompt` | `CARD_CHEATSHEET_*`, `CARD_GUIDE_*`, `MERMAID_GUIDE_*`, `getCardCheatsheet`, `getCardGuide`, `getMermaidGuide` | None |
+
+### Mermaid diagrams in chat
+
+Mermaid diagrams are enabled by default in `<InlineCardMessage />` and `<CardView />`—existing integrations get support by upgrading `simple-intelligent-ui` with no extra setup or CSS import. The bundled Mermaid 12.4.1 runtime is code-split and lazy-loaded inside a sandboxed iframe only when a reply actually contains a fenced `mermaid` block; ordinary chat messages never download or parse it.
+
+- **Bare ` ```mermaid ` blocks** in reply text render directly as standalone `.hc` cards (bubble → card → bubble) without shifting `records` or `onAction` indices for `<card>` blocks.
+- **Inside `<card title="…">`** wraps the diagram with a card header, notes, metrics, or action buttons.
+- **Opt out or override**: pass `mermaid={false}` on `CardThemeProvider`, `InlineCardMessage`, or `CardView` to disable built-in rendering (and pass `{ mermaid: false }` to `getCardCheatsheet` / `getCardGuide`), or pass `mermaid={{ loadMermaid }}` to supply your own self-hosted Mermaid bundle.
+
+```tsx
+import { CardThemeProvider, InlineCardMessage } from "simple-intelligent-ui/react";
+import "simple-intelligent-ui/styles.css";
+
+// Works out of the box for both bare ```mermaid blocks and <card> blocks:
+<InlineCardMessage text={reply} streaming={streaming} />;
+
+// Disable globally (or per message / per card) when needed:
+<CardThemeProvider value={{ mermaid: false }}>
+  <InlineCardMessage text={reply} streaming={streaming} />
+</CardThemeProvider>;
+```
+
+When supplying a custom `loadMermaid`, keep its URL and contents strictly under application control—never from model output. Model output belongs only in `text` or `source`.
 
 ## Built-in authoring skill
 
-Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese. Both come from the same source as `getCardGuide()`. Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts`.
+Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese; `references/mermaid.md` and `references/mermaid-zh.md` are loaded only on demand when an agent needs unfamiliar Mermaid syntax or troubleshooting (`getMermaidGuide()`). Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts`.
 
 ### Local calculations and host policies
 
@@ -289,6 +314,12 @@ To build a static site (e.g., for GitHub Pages) into `demo/dist/`:
 
 ```bash
 npm run demo:build
+```
+
+To build the standalone Mermaid preview page from the repository root after `npm ci`:
+
+```bash
+node scripts/diagram-preview.mjs diagrams.html
 ```
 
 ## Component Catalog & Examples

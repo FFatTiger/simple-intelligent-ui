@@ -6,7 +6,10 @@ import {
   CARD_GUIDE_EN,
   CARD_GUIDE_ZH,
   getCardCheatsheet,
+  MERMAID_GUIDE_EN,
+  MERMAID_GUIDE_ZH,
   getCardGuide,
+  getMermaidGuide,
 } from "../src/prompt/index.ts";
 
 const tags = new Set("card stat badge item progress share bars trend timeline callout columns details form button input choice date time datetime toggle tabs checklist slider rating carousel collage stats flashcards calc steps when".split(" "));
@@ -68,5 +71,15 @@ it('ships one bilingual skill with byte-exact guide bodies and neutral prompts',
  expect(files).toEqual([`${dir}/SKILL.md`])
  expect(readFileSync(files[0],'utf8').replace(/^---\nname: simple-intelligent-ui\ndescription: [^\n]+\n---\n\n/, '')).toBe(CARD_GUIDE_EN)
  expect(readFileSync(`${dir}/references/zh.md`,'utf8')).toBe(CARD_GUIDE_ZH)
- for(const text of [CARD_GUIDE_EN,CARD_GUIDE_ZH,CARD_CHEATSHEET_EN,CARD_CHEATSHEET_ZH])expect(text).not.toMatch(/hob|ask_user|send_card|web\/src/i)
+ expect(readFileSync(`${dir}/references/mermaid.md`,'utf8')).toBe(MERMAID_GUIDE_EN)
+ expect(readFileSync(`${dir}/references/mermaid-zh.md`,'utf8')).toBe(MERMAID_GUIDE_ZH)
+ expect(getMermaidGuide('en')).toBe(MERMAID_GUIDE_EN)
+ expect(getMermaidGuide('zh')).toBe(MERMAID_GUIDE_ZH)
+ expect(getCardCheatsheet('zh', { mermaid: false })).not.toMatch(/mermaid/i)
+ expect(getCardCheatsheet('en', { mermaid: false })).not.toMatch(/mermaid/i)
+ expect(getCardGuide('zh', { mermaid: false })).not.toContain('## Mermaid')
+ expect(getCardGuide('en', { mermaid: false })).not.toContain('## Mermaid')
+ expect(CARD_GUIDE_EN).toContain('references/mermaid.md')
+ expect(CARD_GUIDE_ZH).toContain('references/mermaid-zh.md')
+ for(const text of [CARD_GUIDE_EN,CARD_GUIDE_ZH,CARD_CHEATSHEET_EN,CARD_CHEATSHEET_ZH,MERMAID_GUIDE_EN,MERMAID_GUIDE_ZH])expect(text).not.toMatch(/hob|ask_user|send_card|web\/src/i)
 })

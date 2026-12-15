@@ -1,7 +1,7 @@
 /**
  * 卡片速查（中文原稿）：放进系统提示词，够模型一轮直接写出常见卡片。
  */
-export const CARD_CHEATSHEET_ZH = [
+export const CARD_CHEATSHEET_ZH_BASE = [
   "回复正文里直接写 `<card title=\"…\" subtitle=\"…\" badge=\"…\" tone=\"…\">…</card>` 出卡片，和前后的文字按写的顺序一起显示。卡片里照常写 Markdown（段落、列表、表格、`---`、图片），再加上这些组件：",
   "- 关键数字：`<stat label=\"名\" value=\"数\" note=\"说明\" tone=\"good|bad\" trend=\"…\" />`（要一眼看到的几个数，连写横排；有近几期的数，写进 trend 画成小走势线）",
   "- 徽标：`<badge tone=\"success|info|warning|danger|neutral\">词</badge>`（短状态词，可放在标题、条目、表格单元格里）",
@@ -24,7 +24,7 @@ export const CARD_CHEATSHEET_ZH = [
  * Inline card cheatsheet (English): concise system-prompt reference covering the
  * core card syntax and components so models can author cards in a single turn.
  */
-export const CARD_CHEATSHEET_EN = [
+export const CARD_CHEATSHEET_EN_BASE = [
   "Write `<card title=\"…\" subtitle=\"…\" badge=\"…\" tone=\"…\">…</card>` inline between chat bubbles. Cards accept Markdown, tables, `---`, images and these components:",
   "- Key metrics: `<stat label=\"Name\" value=\"Value\" note=\"Note\" tone=\"good|bad\" trend=\"…\" />` (2–4 numbers to scan at a glance, auto-arranged horizontally; pass comma-separated recent numbers in `trend` for a sparkline)",
   "- Badge: `<badge tone=\"success|info|warning|danger|neutral\">Label</badge>` (short status word for card headers, items, lists, or table cells)",
@@ -42,3 +42,6 @@ export const CARD_CHEATSHEET_EN = [
   "Use `{n*2}` with a field or define `<calc name=\"v\" value=\"{n*2}\" />`. Keep `<when test=\"{n>0}\">…</when>` and `<steps><step title=\"…\">…</step></steps>` display-only. Plot `<trend x=\"n\" from=\"0\" to=\"100\"><series value=\"{v}\" /></trend>`.",
   "- Edits update fields. A reply button sends the whole card. Links only navigate. A lone single choice without a reply button answers immediately. Put long material in files or pages.",
 ].join("\n");
+
+export const CARD_CHEATSHEET_ZH = `${CARD_CHEATSHEET_ZH_BASE}\n${'- 图示：```mermaid 自动成卡（需标题/按钮可套 `<card>`）。优先原生组件（占比 share、趋势 trend/bars、时间线 timeline、步骤 progress/steps），仅结构关系图用 Mermaid；禁 `%%{init}%%`、HTML、`click` 和外链。'}`;
+export const CARD_CHEATSHEET_EN = `${CARD_CHEATSHEET_EN_BASE}\n${'- Diagrams: ```mermaid renders as a card (wrap in `<card>` for title/actions). Prefer share/trend/bars/timeline/progress/steps first; use Mermaid for flows/relations. No `%%{init}%%`, HTML, `click`, or external URLs.'}`;

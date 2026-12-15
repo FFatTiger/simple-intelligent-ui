@@ -484,6 +484,13 @@ carousel 放 2–10 个 slide。title 和 cover 必填，alt 默认标题。sour
 
 \`when\` 和 \`steps\` 都放在根级。每组 2–10 步，每步有标题。每步或条件块放 1–24 个纯展示组件，字段、动作、链接、图片、开关和其他容器放在外面。题干、控件、回执标题和地址保持静态。行内徽标也可写成 \`<badge text="就绪" />\`。
 
+## Mermaid 图示
+
+- **直接成卡**：正文里直接写标准的 \`\`\`mermaid 代码块，前端会自动渲染成一张独立卡片；需要卡片标题、副标题、徽标，或搭配指标、提示框、按钮时，把 \`\`\`mermaid 放进 \`<card title="…">…</card>\` 即可。
+- **自带卡片优先（什么时候别用 Mermaid）**：能用原生卡片组件表达的内容，不要画 Mermaid——占比和饼图优先 \`<share>\`，折线和柱状图优先 \`<trend>\` / \`<bars>\`，简单时间线优先 \`<timeline>\`，线性步骤优先 \`<progress>\` / \`<steps>\`，指标、清单、表格和所有交互表单一律用原生卡片。只有在表达分支流程、时序交互、状态流转、类/ER 建模或系统架构等结构关系时才用 Mermaid。
+- **沙箱禁区**：外观主题由卡片统一接管，禁止写 \`%%{init: ...}%%\` 配置指令或 frontmatter 的 \`config\`，不要写 HTML 标签、点击链接（\`click\` / \`links\`）和外部图片或图标地址；流程图优先竖向 \`TD\`，节点保持精简以适配手机屏。
+- **按需查参考文档**：常见的流程图、时序图、类图、状态图、ER 图等直接按标准语法写即可，不必先读文档；**仅在用到不熟悉的图类、不确定首行关键字，或语法报错需要排查时**，再读取 \`references/mermaid-zh.md\`。
+
 ## 什么时候写卡片
 
 - 先看信息形状：有能单独认出、看状态或接着操作的东西，或几样东西要按同样几个方面比，才做成卡片；一句话能说清的，就是一句话。
@@ -877,9 +884,33 @@ Use arithmetic, comparisons (\`== != < > <= >=\`, no chaining, write ranges as \
 
 Place \`when\` and \`steps\` at the root. Use 2–10 titled steps. Put 1–24 display items in each step or condition. Keep fields, actions, links, images, switches and nested containers outside. Keep prompts, controls, receipt titles and URLs static. Inline badge text can also use \`<badge text="Ready" />\`. For the Chinese guide see \`references/zh.md\`.
 
+## Mermaid Diagrams
+
+- **Renders as a card automatically**: a fenced \`\`\`mermaid block in normal reply text renders as a standalone card on its own; wrap \`\`\`mermaid inside \`<card title="…">…</card>\` when you want a title, subtitle, badge, metrics, callout, or buttons with the diagram.
+- **Prefer native card components first (when NOT to use Mermaid)**: use \`<share>\` for proportions/pie data, \`<trend>\` / \`<bars>\` for trends and numeric comparisons, \`<timeline>\` for short event logs, \`<progress>\` / \`<steps>\` for linear progress, and native cards for all metrics, lists, tables, and interactive forms. Use Mermaid only for relational or structural diagrams (flows, sequences, state machines, class/ER models, architecture, etc.).
+- **Sandbox rules**: styling is handled by the card renderer—do not include \`%%{init: ...}%%\` directives, frontmatter \`config\` blocks, HTML tags, \`click\` / \`links\` directives, or external image/icon URLs. Prefer vertical \`TD\` layouts and concise labels for mobile readability.
+- **Read the separate Mermaid reference only when needed**: write familiar diagrams (flowchart, sequence, class, state, ER) directly without loading extra docs; read \`references/mermaid.md\` **only** when using an unfamiliar diagram type, checking exact opening keywords, or fixing a syntax/render error.
+
 ## When to Use Cards
 
 - Use a card when the information has structure worth scanning (key numbers, status items, side-by-side comparison) or needs user input. Keep simple answers as plain chat text.
 - Keep each card focused; put long-form prose or detailed reports in files/pages instead of stuffing a document into a card.
 - Never collect passwords or API secrets inside model-authored cards.
+`;
+
+export const CARD_GUIDE_MERMAID_ZH = `
+## Mermaid 图示
+
+- **直接成卡**：正文里直接写标准的 \`\`\`mermaid 代码块，前端会自动渲染成一张独立卡片；需要卡片标题、副标题、徽标，或搭配指标、提示框、按钮时，把 \`\`\`mermaid 放进 \`<card title="…">…</card>\` 即可。
+- **自带卡片优先（什么时候别用 Mermaid）**：能用原生卡片组件表达的内容，不要画 Mermaid——占比和饼图优先 \`<share>\`，折线和柱状图优先 \`<trend>\` / \`<bars>\`，简单时间线优先 \`<timeline>\`，线性步骤优先 \`<progress>\` / \`<steps>\`，指标、清单、表格和所有交互表单一律用原生卡片。只有在表达分支流程、时序交互、状态流转、类/ER 建模或系统架构等结构关系时才用 Mermaid。
+- **沙箱禁区**：外观主题由卡片统一接管，禁止写 \`%%{init: ...}%%\` 配置指令或 frontmatter 的 \`config\`，不要写 HTML 标签、点击链接（\`click\` / \`links\`）和外部图片或图标地址；流程图优先竖向 \`TD\`，节点保持精简以适配手机屏。
+- **按需查参考文档**：常见的流程图、时序图、类图、状态图、ER 图等直接按标准语法写即可，不必先读文档；**仅在用到不熟悉的图类、不确定首行关键字，或语法报错需要排查时**，再读取 \`references/mermaid-zh.md\`。
+`;
+export const CARD_GUIDE_MERMAID_EN = `
+## Mermaid Diagrams
+
+- **Renders as a card automatically**: a fenced \`\`\`mermaid block in normal reply text renders as a standalone card on its own; wrap \`\`\`mermaid inside \`<card title="…">…</card>\` when you want a title, subtitle, badge, metrics, callout, or buttons with the diagram.
+- **Prefer native card components first (when NOT to use Mermaid)**: use \`<share>\` for proportions/pie data, \`<trend>\` / \`<bars>\` for trends and numeric comparisons, \`<timeline>\` for short event logs, \`<progress>\` / \`<steps>\` for linear progress, and native cards for all metrics, lists, tables, and interactive forms. Use Mermaid only for relational or structural diagrams (flows, sequences, state machines, class/ER models, architecture, etc.).
+- **Sandbox rules**: styling is handled by the card renderer—do not include \`%%{init: ...}%%\` directives, frontmatter \`config\` blocks, HTML tags, \`click\` / \`links\` directives, or external image/icon URLs. Prefer vertical \`TD\` layouts and concise labels for mobile readability.
+- **Read the separate Mermaid reference only when needed**: write familiar diagrams (flowchart, sequence, class, state, ER) directly without loading extra docs; read \`references/mermaid.md\` **only** when using an unfamiliar diagram type, checking exact opening keywords, or fixing a syntax/render error.
 `;

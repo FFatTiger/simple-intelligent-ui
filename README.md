@@ -6,7 +6,7 @@ Lightweight inline semantic cards for AI chat streams.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-streaming-dark.webp">
-  <img src="docs/media/hero-streaming-light.webp" alt="Progressive streaming card with live local calculations, conditional callout, and reactive curve tooltip">
+  <img src="docs/media/hero-streaming-light.webp" alt="A temperature converter and a weekly report appear in chat. A storage cost chart draws itself, then updates as the slider moves.">
 </picture>
 
 ## What it is (and is not)
@@ -279,11 +279,11 @@ Interactive tabs, guided steps, self-study flashcards, and comparison carousels 
   <img src="docs/media/interactions-light.webp" alt="Interactive card components in motion: tabs, guided steps, 3D flashcards, and comparison carousel">
 </picture>
 
-Overview of metric grids, range bars, share charts, choice forms, photo collages, and dual-theme host styling with click-to-load images:
+The component gallery includes charts, forms, and media cards. Here are eight examples.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/components-dark.webp">
-  <img src="docs/media/components-light.webp" alt="Overview of semantic card components including metrics grid, range bars, share ring, choices, collage, and custom host themes">
+  <img src="docs/media/components-light.webp" alt="Metric grid, range bars, share charts, order form, photo collage, checklist, star rating, and paged form">
 </picture>
 
 ### Display Components
@@ -527,6 +527,10 @@ Quick-reply form (a single `<choice>` with no other fields or buttons renders di
 ## Origin & Relationship to Hob
 
 `simple-intelligent-ui` was extracted from [Hob](https://github.com/FFatTiger/hob), a resident personal AI assistant where inline `<card>` blocks were designed and battle-tested for everyday chat conversations across desktop and mobile. Packaging it separately makes the parser, prompt kit, CSS theme tokens, and React renderer reusable in any AI chat application without depending on Hob.
+
+## Friends
+
+[LINUX DO](https://linux.do/)
 
 ## License
 

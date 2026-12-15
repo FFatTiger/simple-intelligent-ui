@@ -44,12 +44,43 @@ export type CardClassNames = Partial<Record<CardSlot, string>>;
 export type CardStyles = Partial<Record<CardSlot, CardStyle>>;
 export interface Appearance {
   motion?: CardMotion;
+  /** Enable or configure built-in Mermaid diagram rendering (default: true). */
+  mermaid?: CardMermaidOption;
   style?: CardStyle;
   classNames?: CardClassNames;
   styles?: CardStyles;
 }
-export type CardTheme = Pick<CardViewProps, "motion" | "classNames" | "styles" | "renderMarkdown" | "renderIcon" | "messages">;
+export type CardMermaidLoader = () => Promise<string>;
+export type CardMermaidOption =
+  | boolean
+  | {
+      enabled?: boolean;
+      loadMermaid?: CardMermaidLoader;
+    };
+export interface ResolvedCardMermaid {
+  enabled: boolean;
+  loadMermaid?: CardMermaidLoader;
+}
+export function resolveMermaidLayers(layers: readonly (CardMermaidOption | undefined)[]): ResolvedCardMermaid {
+  let enabled = true;
+  let loadMermaid: CardMermaidLoader | undefined;
+  for (const layer of layers) {
+    if (layer === undefined) continue;
+    if (typeof layer === "boolean") {
+      enabled = layer;
+    } else {
+      if (layer.enabled !== undefined) enabled = layer.enabled;
+      if (layer.loadMermaid !== undefined) loadMermaid = layer.loadMermaid;
+    }
+  }
+  return { enabled, loadMermaid };
+}
+export type CardTheme = Pick<CardViewProps, "motion" | "mermaid" | "classNames" | "styles" | "renderMarkdown" | "renderIcon" | "messages">;
 const Themes = createContext<readonly CardTheme[]>([]);
+export function useMermaid(override?: CardMermaidOption): ResolvedCardMermaid {
+  const parents = useContext(Themes);
+  return resolveMermaidLayers([...parents.map((layer) => layer.mermaid), override]);
+}
 export function CardThemeProvider({ value, children }: { value: CardTheme; children: ReactNode }) {
   const parents = useContext(Themes);
   return <Themes.Provider value={[...parents, value]}>{children}</Themes.Provider>;
@@ -113,6 +144,7 @@ function showReveal(motion: ResolvedCardMotion) {
 
 export function useTheme(props: CardViewProps) {
   const layers = [...useContext(Themes), props];
+  const mermaid = resolveMermaidLayers(layers.map((layer) => layer.mermaid));
   const reduced = useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false);
   const settings = resolveMotionLayers(reduced ? [{ preset: "none" }] : layers.map(layer => layer.motion));
   const { motion } = settings;
@@ -149,7 +181,7 @@ export function useTheme(props: CardViewProps) {
       ...scope?.attrs,
     };
   }
-  return { part, renderers, motion };
+  return { part, renderers, motion, mermaid };
 }
 type Part = ReturnType<typeof useTheme>["part"];
 export const InstanceTheme = createContext<{ part: Part; motion: ResolvedCardMotion; root: RefObject<HTMLElement | null> } | null>(null);

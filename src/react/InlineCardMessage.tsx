@@ -1,6 +1,8 @@
 import type { CardMotion } from "./motion.js";
-import { CardThemeProvider } from "./theme.js";
-import type { CardStyle, CardStyles, CardClassNames } from "./theme.js";
+import { CardThemeProvider, useMermaid } from "./theme.js";
+import type { CardMermaidOption, CardStyle, CardStyles, CardClassNames } from "./theme.js";
+import { splitMermaidMarkdown } from "./mermaid/fences.js";
+import { LazyMermaidDiagram } from "./mermaid/LazyDiagram.js";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { parseReply } from "../inline-cards.js";
 import type { Card, CardActionRequest, CardState } from "../types.js";
@@ -54,6 +56,8 @@ export interface InlineCardMessageProps {
   style?: CardStyle;
   /** Host policy for all card segments in this message. */
   motion?: CardMotion;
+  /** Enable or configure built-in Mermaid diagram rendering (default: true). */
+  mermaid?: CardMermaidOption;
   /** Sparse, zero-based overrides, aligned with records, not text segments. */
   motionByCard?: Readonly<Record<number, CardMotion | undefined>>;
   cardStyle?: CardStyle;
@@ -66,6 +70,12 @@ export interface InlineCardMessageProps {
  * Parses a model reply containing `<card>...</card>` tags and renders interleaved
  * text segments and interactive `<CardView />` cards in order.
  */
+const BARE_MERMAID_SLOT = "__siu_bare_mermaid__";
+const BARE_MERMAID_CARD: Card = {
+  schema: "2.0",
+  body: { elements: [{ tag: "markdown", content: BARE_MERMAID_SLOT }] },
+};
+
 export function InlineCardMessage({
   text,
   streaming = false,
@@ -83,6 +93,7 @@ export function InlineCardMessage({
   style,
   motion,
   motionByCard,
+  mermaid,
   cardStyle,
   cardStyles,
   cardClassNames,
@@ -95,18 +106,65 @@ export function InlineCardMessage({
   cardClassName,
 }: InlineCardMessageProps) {
   const { segments } = useMemo(() => parseReply(text, { streaming }), [text, streaming]);
+  const resolvedMermaid = useMermaid(mermaid);
   let cardIndex = 0;
 
   const content = (
     <>
       {segments.map((segment, segIdx) => {
         if (segment.type === "text") {
-          const content = renderText ? (
-            renderText(segment.text, segIdx)
-          ) : (
-            <div style={{ whiteSpace: "pre-wrap" }}>{segment.text}</div>
+          const renderChunk = (chunk: string, idx: number) =>
+            renderText ? renderText(chunk, idx) : <div style={{ whiteSpace: "pre-wrap" }}>{chunk}</div>;
+          if (!resolvedMermaid.enabled) {
+            return <Fragment key={`text-${segIdx}`}>{renderChunk(segment.text, segIdx)}</Fragment>;
+          }
+          const parsed = splitMermaidMarkdown(segment.text, { streaming });
+          if (!parsed.hasMermaid && !parsed.pending) {
+            return <Fragment key={`text-${segIdx}`}>{renderChunk(segment.text, segIdx)}</Fragment>;
+          }
+          let textPart = 0;
+          let diagramPart = 0;
+          return (
+            <Fragment key={`text-${segIdx}`}>
+              {parsed.segments.map((part) => {
+                if (part.kind === "text") {
+                  const key = `text-${segIdx}-${textPart++}`;
+                  return <Fragment key={key}>{renderChunk(part.text, segIdx)}</Fragment>;
+                }
+                const dIdx = diagramPart++;
+                const diagramStreaming = Boolean(streaming && !part.closed);
+                return (
+                  <CardThemeProvider key={`mermaid-${segIdx}-${dIdx}`} value={{ motion, mermaid }}>
+                    <CardRenderer
+                      hideHeader
+                      streamingReply={Boolean(streaming)}
+                      card={BARE_MERMAID_CARD}
+                      readOnly={Boolean(streaming || !part.closed)}
+                      formulas={false}
+                      skeleton={diagramStreaming}
+                      className={cardClassName}
+                      style={cardStyle}
+                      styles={cardStyles}
+                      classNames={cardClassNames}
+                      mermaid={false}
+                      renderMarkdown={() => (
+                        <LazyMermaidDiagram
+                          source={part.source}
+                          loadMermaid={resolvedMermaid.loadMermaid}
+                          streaming={diagramStreaming}
+                          lang={messages ? (messages.closePreview === "关闭预览" ? "zh" : "en") : undefined}
+                        />
+                      )}
+                      renderIcon={renderIcon}
+                      messages={messages}
+                      t={t}
+                      onOpenUrl={onOpenUrl}
+                    />
+                  </CardThemeProvider>
+                );
+              })}
+            </Fragment>
           );
-          return <Fragment key={`text-${segIdx}`}>{content}</Fragment>;
         }
         const idx = cardIndex++;
         const held = holdCards?.includes(idx) ?? false;
@@ -116,7 +174,7 @@ export function InlineCardMessage({
         const record = mismatch ? undefined : candidate;
         const readOnly = Boolean(held || mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
-          <CardThemeProvider key={`card-${idx}`} value={{ motion }}>
+          <CardThemeProvider key={`card-${idx}`} value={{ motion, mermaid }}>
             <CardRenderer
               motion={motionByCard?.[idx]}
               streamingReply={streaming || held}

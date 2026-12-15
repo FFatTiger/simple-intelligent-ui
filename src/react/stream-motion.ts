@@ -60,13 +60,22 @@ function observeGrowth(card: HTMLElement, previous: Size, motion: ResolvedCardMo
     animation = card.animate({ height: heights, overflow: ["hidden", "hidden"] }, {
       duration, easing: spring && easing === defaultEasing ? "linear" : easing,
     });
-    animation.onfinish = event => { if (event.target === animation) animation = undefined; };
+    animation.onfinish = event => {
+      if (event.target === animation) {
+        animation = undefined;
+        if (!streaming) {
+          observer?.disconnect();
+          observer = undefined;
+        }
+      }
+    };
   };
   sync();
-  // Only track asynchronous content changes while the preview is live. Closed
-  // cards always return to natural layout independently of the reply duration.
+  // Track asynchronous content changes while live, or until a closing growth
+  // animation finishes so late renders (such as Mermaid diagrams) expand
+  // smoothly instead of clipping at a stale target height.
   const body = card.querySelector(":scope > .hc-elements");
-  if (streaming && body && typeof ResizeObserver !== "undefined") {
+  if ((streaming || animation) && body && typeof ResizeObserver !== "undefined") {
     observer = new ResizeObserver(sync);
     observer.observe(body);
   }

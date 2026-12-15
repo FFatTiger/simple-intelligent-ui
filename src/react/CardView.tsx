@@ -1,6 +1,8 @@
 import { useStreamMotion } from "./stream-motion.js";
 import { StreamDots } from "./StreamDots.js";
-import {InstanceTheme,useBeforePaint,useTheme,usePart,usePortalTheme,useMotion,type Appearance} from './theme.js';
+import {InstanceTheme,useBeforePaint,useTheme,usePart,usePortalTheme,useMotion,type Appearance,type CardMermaidOption,type ResolvedCardMermaid} from './theme.js';
+import { splitMermaidMarkdown } from "./mermaid/fences.js";
+import { LazyMermaidDiagram } from "./mermaid/LazyDiagram.js";
 import {flattenCard} from '../card-tree.js';
 import { rows, niceTrendTicks, type Sample } from '../sampling.js';
 import { validFieldValue, compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
@@ -45,6 +47,8 @@ type MsgFn = (key: CardMessageKey, params?: Record<string, string | number>) => 
 interface CardRenderCtx {
   msg: MsgFn;
   title?: string;
+  mermaid: ResolvedCardMermaid;
+  streaming: boolean;
   renderMarkdown: (props: CardMarkdownProps) => ReactNode;
   renderIcon?: (name: string, props: { size: number; w?: number; className?: string }) => ReactNode;
 }
@@ -56,6 +60,8 @@ function defaultRenderMarkdown({ text, className, inline }: CardMarkdownProps): 
 
 const CardRenderContext = createContext<CardRenderCtx>({
   msg: createMessageLookup(),
+  mermaid: { enabled: true },
+  streaming: false,
   renderMarkdown: defaultRenderMarkdown,
 });
 
@@ -65,10 +71,38 @@ function useCardCtx(): CardRenderCtx {
 
 function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) {
   const part=usePart();
-  const { renderMarkdown,msg } = useCardCtx();
+  const { renderMarkdown, msg, mermaid, streaming } = useCardCtx();
   const subtitle=props.className==='qs';
   const wrapper=subtitle?part('subtitle','qs'):{className:props.className};
   const click=useImagePolicy();
+  if (!props.inline && !subtitle && !parts && mermaid.enabled) {
+    const parsed = splitMermaidMarkdown(props.text, { streaming });
+    if (parsed.hasMermaid || parsed.pending) {
+      let textIdx = 0;
+      let diagramIdx = 0;
+      return (
+        <div className={props.className ? `siu-mmd-md ${props.className}` : "siu-mmd-md"}>
+          {parsed.segments.map((seg) => {
+            if (seg.kind === "text") {
+              return <CardMd key={`t-${textIdx++}`} text={seg.text} inline={false} />;
+            }
+            const idx = diagramIdx++;
+            const diagramSource = streaming && seg.closed ? `${seg.source}\n` : seg.source;
+            const diagramLang = msg("closePreview") === "关闭预览" ? "zh" : "en";
+            return (
+              <LazyMermaidDiagram
+                key={`mmd-${idx}`}
+                source={diagramSource}
+                loadMermaid={mermaid.loadMermaid}
+                streaming={streaming}
+                lang={diagramLang}
+              />
+            );
+          })}
+        </div>
+      );
+    }
+  }
   if(click && !parts) parts=fragments(props.text);
   if(!parts) {
     if(subtitle && renderMarkdown===defaultRenderMarkdown)return <span {...wrapper}>{props.text}</span>;
@@ -1830,7 +1864,7 @@ export function CardView(props: CardViewProps) {
   return <CardRenderer {...props} />;
 }
 
-export function CardRenderer(props: CardViewProps & { streamingReply?: boolean }) {
+export function CardRenderer(props: CardViewProps & { streamingReply?: boolean; hideHeader?: boolean }) {
   const { id, source } = props.record ?? {};
   const sourceCard=props.record?.card??props.card;
   const plan = useMemo(() => compileCard(sourceCard ?? { body: { elements: [] } }, {
@@ -1841,17 +1875,17 @@ export function CardRenderer(props: CardViewProps & { streamingReply?: boolean }
     if (source) return `${source.itemId}-${source.cardIndex}-${source.digest}`;
     return props.skeleton ? "streaming" : `local-${JSON.stringify(plan.card)}`;
   }, [id, source, plan, props.skeleton]);
-  const { part, renderers, motion } = useTheme(props);
+  const { part, renderers, motion, mermaid } = useTheme(props);
   const root = useRef<HTMLDivElement>(null);
   const { settled, interrupt, beforeDetach } = useStreamMotion(root, !!props.skeleton, !!props.streamingReply, identity, motion);
   return <InstanceTheme.Provider value={{ part, root, motion }}>
-    <CardInstance key={identity} {...props} {...renderers} cardRef={root} settledFromStream={settled}
+    <CardInstance key={identity} {...props} {...renderers} resolvedMermaid={mermaid} cardRef={root} settledFromStream={settled}
       interrupt={interrupt} beforeDetach={beforeDetach} plan={plan} />
   </InstanceTheme.Provider>;
 }
 
 function CardInstance({
-  cardRef, settledFromStream, plan, interrupt, beforeDetach, streamingReply,
+  cardRef, settledFromStream, plan, interrupt, beforeDetach, streamingReply, hideHeader = false, resolvedMermaid,
   card,
   record: providedRecord,
   onValuesChange,
@@ -1874,6 +1908,8 @@ function CardInstance({
   plan: ReturnType<typeof compileCard>;
   cardRef: React.RefObject<HTMLDivElement | null>;
   streamingReply?: boolean;
+  hideHeader?: boolean;
+  resolvedMermaid: ResolvedCardMermaid;
   interrupt: () => void;
   beforeDetach: () => void;
   settledFromStream: boolean;
@@ -1884,8 +1920,8 @@ function CardInstance({
   const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
   const ctxValue = useMemo<CardRenderCtx>(
-    () => ({ msg, title: cardText(record.card.header?.title), renderMarkdown: renderMarkdown ?? defaultRenderMarkdown, renderIcon }),
-    [msg, renderMarkdown, renderIcon, record.card.header?.title],
+    () => ({ msg, title: cardText(record.card.header?.title), mermaid: resolvedMermaid, streaming: skeleton, renderMarkdown: renderMarkdown ?? defaultRenderMarkdown, renderIcon }),
+    [msg, resolvedMermaid, skeleton, renderMarkdown, renderIcon, record.card.header?.title],
   );
   const isAssistantMode = mode === "assistant";
   const isQuickChoice = isAssistantMode && cardIsQuickChoice(record.card);
@@ -2266,11 +2302,13 @@ function CardInstance({
       }} onKeyDownCapture={e => { interrupt(); e.currentTarget.dataset.interacted = "true"; }}
         onInputCapture={interrupt} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...rootPart}>
         {sourceHeader}
+        {hideHeader ? null : (
         <div {...part("header","hc-head")}>
           <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
           {showSubmittedBadge ? <span className="hc-badge hc-badge-success hc-done-badge">{msg("submitted")}</span> : record.card.header?.badge ? <CardBadgeView badge={record.card.header.badge} /> : null}
           {doneState?.ended ? <span className="hob-tag hc-ended-tag">{msg("ended")}</span> : null}
         </div>
+        )}
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}

@@ -299,6 +299,11 @@ function scanTagAt(src: string, start: number): ScannedTag | null {
       continue;
     }
     if (ch === '"' || ch === "'" || ch === "“") { quote = ch; i += 1; continue; }
+    // 漏了 `/>`：下一行直接是另一个标签，这个标签到这一行末尾为止，按自闭合算（不然下一行的标签会被当成它的属性吞掉）
+    if (ch === "\n" && /^[ \t]*<\/?[A-Za-z]/.test(src.slice(i + 1, i + 64))) {
+      const inner = src.slice(start + 1 + rawName.length, i).replace(/\/?\s*$/, "");
+      return { name, rawName, attrs: parseAttrs(inner), selfClosing: true, end: i, raw: src.slice(start, i) };
+    }
     if (ch === ">") {
       const inner = src.slice(start + 1 + rawName.length, i);
       const selfClosing = /\/\s*$/.test(inner);

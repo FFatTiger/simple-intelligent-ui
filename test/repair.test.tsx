@@ -35,6 +35,13 @@ it("marks only fallbacks the user can see as degraded", () => {
   expect(cards(broken.split("\n").slice(0, 5).join("\n"), true)[0]!.degraded).toBe(false);
 });
 
+it("ends a tag that lost its /> before the tag on the next line instead of swallowing it", () => {
+  const text = ['<card title="书单">', '<item icon="doc" title="甲" sub="280 页"', '<item icon="doc" title="乙" sub="340 页" />', '<item icon="doc" title="丙" sub="190 页" />', "</card>"].join("\n");
+  const [card] = cards(text);
+  expect(card!.card.body.elements.map((e) => (e as { title?: string }).title)).toEqual(["甲", "乙", "丙"]);
+  expect(card!.degraded).toBe(false);
+});
+
 it("keeps range and degraded out of the serialized segments", () => {
   const [segment] = cards(broken);
   expect(segment!.range[0]).toBe(broken.indexOf("<card"));

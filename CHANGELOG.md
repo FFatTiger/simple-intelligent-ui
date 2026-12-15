@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A tag that lost its `/>` now ends at its line when the next line starts another tag. Previously the next tag was read as its attributes, and its content silently disappeared.
 - A card that stops inside a half-written tag (an attribute quote or `>` never arrives) and has no `</card>` now ends where the tag breaks, with the new issue code `card_cut`. The broken paragraph is dropped, and the prose and cards after it render normally instead of being swallowed into the first card as raw markup. A `</card>` inside the broken tag's quotes is still ignored.
 
 ## [0.3.0] - 2026-12-15

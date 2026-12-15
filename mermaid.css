@@ -1,0 +1,540 @@
+/* Optional Mermaid diagram and viewer styles for simple-intelligent-ui/mermaid. */
+
+.siu-mmd,
+.siu-mmd-viewer {
+  --_mmd-bg: var(--hc-surface, var(--siu-surface, var(--_siu-bg, var(--siu-bg, #ffffff))));
+  --_mmd-panel: var(--_siu-panel, var(--siu-panel, #fafaf8));
+  --_mmd-field: var(--_siu-field, var(--siu-field, #f2f2ef));
+  --_mmd-sel: var(--_siu-sel, var(--siu-sel, #eaeae6));
+  --_mmd-line: var(--_siu-line, var(--siu-line, #e6e6e2));
+  --_mmd-text: var(--_siu-text, var(--siu-text, #18181a));
+  --_mmd-text2: var(--_siu-text2, var(--siu-text2, #6d6d72));
+  --_mmd-text3: var(--_siu-text3, var(--siu-text3, #9b9ba1));
+  --_mmd-warn: var(--_siu-warn, var(--siu-warn, #b45309));
+  --_mmd-accent: var(--_siu-accent, var(--siu-accent, #18181a));
+  --_mmd-focus: var(--siu-focus, var(--_mmd-text));
+  --_mmd-radius: var(--_siu-r-lg, var(--siu-r-lg, 14px));
+  --_mmd-z: var(--siu-z-lightbox, calc(var(--_siu-z-sheet, 1300) + 1));
+  --_mmd-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--_mmd-text);
+  box-sizing: border-box;
+}
+
+.siu-mmd *,
+.siu-mmd-viewer * {
+  box-sizing: border-box;
+}
+
+.siu-mmd[data-theme="light"],
+.siu-mmd-viewer[data-theme="light"] {
+  --_mmd-bg: var(--siu-surface, var(--siu-bg, #ffffff));
+  --_mmd-panel: var(--siu-panel, #fafaf8);
+  --_mmd-field: var(--siu-field, #f2f2ef);
+  --_mmd-sel: var(--siu-sel, #eaeae6);
+  --_mmd-line: var(--siu-line, #e6e6e2);
+  --_mmd-text: var(--siu-text, #18181a);
+  --_mmd-text2: var(--siu-text2, #6d6d72);
+  --_mmd-text3: var(--siu-text3, #9b9ba1);
+  --_mmd-warn: var(--siu-warn, #b45309);
+}
+
+:is(.dark, [data-theme="dark"]) :is(.siu-mmd:not([data-theme="light"]), .siu-mmd-viewer:not([data-theme="light"])),
+.siu-mmd[data-theme="dark"],
+.siu-mmd-viewer[data-theme="dark"] {
+  --_mmd-bg: var(--hc-surface, var(--siu-surface, var(--_siu-bg, var(--siu-bg, #151516))));
+  --_mmd-panel: var(--_siu-panel, var(--siu-panel, #1c1c1f));
+  --_mmd-field: var(--_siu-field, var(--siu-field, #232326));
+  --_mmd-sel: var(--_siu-sel, var(--siu-sel, #2a2a2d));
+  --_mmd-line: var(--_siu-line, var(--siu-line, #2b2b30));
+  --_mmd-text: var(--_siu-text, var(--siu-text, #ececed));
+  --_mmd-text2: var(--_siu-text2, var(--siu-text2, #a1a1a7));
+  --_mmd-text3: var(--_siu-text3, var(--siu-text3, #6b6b71));
+  --_mmd-warn: var(--_siu-warn, var(--siu-warn, #f0b429));
+}
+
+.siu-mmd-md {
+  display: flex;
+  flex-direction: column;
+  gap: var(--_siu-sp-5, 10px);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.siu-mmd {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--_mmd-line);
+  border-radius: var(--_mmd-radius);
+  background: var(--_mmd-bg);
+  overflow: hidden;
+}
+
+.siu-mmd-title {
+  padding: 10px 14px 0;
+  font-size: var(--_siu-fs-md, 13px);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--_mmd-text);
+  overflow-wrap: anywhere;
+}
+
+.siu-mmd-canvas {
+  position: relative;
+  padding: 14px 14px 44px;
+  background: var(--_mmd-bg);
+}
+
+.siu-mmd-entry {
+  position: relative;
+  min-width: 0;
+}
+
+.siu-mmd-entry.is-interactive {
+  cursor: zoom-in;
+}
+
+.siu-mmd-entry.is-interactive:focus-visible {
+  outline: 2px solid var(--_mmd-focus);
+  outline-offset: 2px;
+  border-radius: calc(var(--_mmd-radius) - 4px);
+}
+
+.siu-mmd[data-streaming="true"] .siu-mmd-entry {
+  cursor: default;
+}
+
+.siu-mmd-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  color: var(--_mmd-text);
+}
+
+.siu-mmd-stage > svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.siu-mmd-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 12px;
+  font-size: var(--_siu-fs-sm, 12px);
+  color: var(--_mmd-text2);
+}
+
+.siu-mmd-bar {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--_mmd-text) 9%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--_mmd-bg) 86%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+  transition: opacity 160ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+:is(.dark, [data-theme="dark"]) .siu-mmd:not([data-theme="light"]) .siu-mmd-bar,
+.siu-mmd[data-theme="dark"] .siu-mmd-bar {
+  border-color: color-mix(in srgb, var(--_mmd-text) 12%, transparent);
+  background: color-mix(in srgb, var(--_mmd-panel) 86%, transparent);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 28%);
+}
+
+.siu-mmd-bar:hover,
+.siu-mmd-bar:focus-within {
+  border-color: color-mix(in srgb, var(--_mmd-text) 16%, transparent);
+  background: var(--_mmd-bg);
+}
+
+:is(.dark, [data-theme="dark"]) .siu-mmd:not([data-theme="light"]) .siu-mmd-bar:hover,
+:is(.dark, [data-theme="dark"]) .siu-mmd:not([data-theme="light"]) .siu-mmd-bar:focus-within,
+.siu-mmd[data-theme="dark"] .siu-mmd-bar:hover,
+.siu-mmd[data-theme="dark"] .siu-mmd-bar:focus-within {
+  background: var(--_mmd-panel);
+}
+
+.siu-mmd[data-streaming="true"] .siu-mmd-bar,
+.siu-mmd[data-state="idle"] .siu-mmd-bar,
+.siu-mmd[data-state="rendering"] .siu-mmd-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.siu-mmd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--_mmd-text2);
+  font: inherit;
+  font-size: var(--_siu-fs-sm, 12px);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.siu-mmd-btn-icon {
+  width: 26px;
+  padding: 0;
+}
+
+.siu-mmd-btn[aria-expanded="true"] {
+  background: var(--_mmd-field);
+  color: var(--_mmd-text);
+}
+
+.siu-mmd-btn:not(:disabled):hover {
+  background: var(--_mmd-field);
+  color: var(--_mmd-text);
+}
+
+.siu-mmd-btn:focus-visible {
+  outline: 2px solid var(--_mmd-focus);
+  outline-offset: 1px;
+}
+
+.siu-mmd-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.siu-mmd-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 8px;
+  font-size: var(--_siu-fs-md, 13px);
+  line-height: 1.45;
+  color: var(--_mmd-text2);
+}
+
+.siu-mmd-error > svg {
+  flex: none;
+  color: var(--_mmd-warn);
+}
+
+.siu-mmd-src {
+  margin: 0;
+  padding: 12px 14px;
+  border-top: 1px solid var(--_mmd-line);
+  background: var(--_mmd-panel);
+  color: var(--_mmd-text);
+  font-family: var(--_mmd-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  overflow: auto;
+  max-width: 100%;
+  max-height: 260px;
+  tab-size: 2;
+}
+
+.siu-mmd-failed .siu-mmd-src {
+  margin: 0 12px 12px;
+  border: 1px solid var(--_mmd-line);
+  border-radius: 10px;
+}
+
+/* Inside an SIU card the outer card already supplies the surface and frame. */
+.hc .siu-mmd {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.hc .siu-mmd .siu-mmd-canvas {
+  padding: 6px 0 36px;
+  background: transparent;
+}
+
+.hc > .hc-elements:first-child .siu-mmd .siu-mmd-canvas {
+  padding-top: 2px;
+}
+
+.hc .siu-mmd .siu-mmd-bar {
+  right: -8px;
+  bottom: 0;
+}
+
+.hc > .hc-elements > .siu-mmd:last-child > .siu-mmd-canvas:last-child,
+.hc > .hc-elements > :last-child .siu-mmd:last-child > .siu-mmd-canvas:last-child {
+  margin-bottom: -6px;
+}
+
+.hc .siu-mmd .siu-mmd-src {
+  margin-top: 8px;
+  border: 1px solid var(--_mmd-line);
+  border-radius: 10px;
+}
+
+/* Modal Viewer */
+.siu-mmd-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--_mmd-z);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + 12px)
+    calc(env(safe-area-inset-right, 0px) + 12px)
+    calc(env(safe-area-inset-bottom, 0px) + 12px)
+    calc(env(safe-area-inset-left, 0px) + 12px);
+  background: rgb(14 14 16 / 78%);
+  backdrop-filter: blur(2px);
+}
+
+.siu-mmd-viewer-card {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, calc(100vw - 24px));
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--_mmd-line);
+  border-radius: 16px;
+  background: var(--_mmd-bg);
+  color: var(--_mmd-text);
+  overflow: hidden;
+  box-shadow: 0 18px 48px -16px rgb(0 0 0 / 28%);
+}
+
+.siu-mmd-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--_mmd-line);
+  background: var(--_mmd-bg);
+  flex: none;
+}
+
+.siu-mmd-viewer-title {
+  min-width: 0;
+  font-size: var(--_mmd-title-fs, 14px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--_mmd-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.siu-mmd-viewer-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.siu-mmd-vbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--_mmd-text2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.siu-mmd-vbtn-icon {
+  padding: 0;
+}
+
+.siu-mmd-vbtn:not(:disabled):hover {
+  background: var(--_mmd-field);
+  color: var(--_mmd-text);
+}
+
+.siu-mmd-vbtn[aria-pressed="true"] {
+  background: var(--_mmd-sel);
+  color: var(--_mmd-text);
+  font-weight: 600;
+}
+
+.siu-mmd-vbtn:focus-visible {
+  outline: 2px solid var(--_mmd-focus);
+  outline-offset: 1px;
+}
+
+.siu-mmd-vbtn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.siu-mmd-vsep {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--_mmd-line);
+  flex: none;
+}
+
+.siu-mmd-zoom-readout {
+  min-width: 42px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--_mmd-text2);
+}
+
+.siu-mmd-viewport {
+  flex: 1 1 auto;
+  min-height: 160px;
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  display: flex;
+  background: var(--_mmd-bg);
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-overflow-scrolling: touch;
+  outline: none;
+}
+
+.siu-mmd-viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--_mmd-focus);
+}
+
+.siu-mmd-viewport[data-fit="false"] {
+  cursor: grab;
+}
+
+.siu-mmd-viewport[data-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.siu-mmd-viewer-stage {
+  margin: auto;
+  flex: none;
+  min-width: 0;
+  max-width: none;
+  color: var(--_mmd-text);
+}
+
+.siu-mmd-viewer-stage > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none !important;
+}
+
+@media (max-width: 520px) {
+  .siu-mmd-canvas {
+    padding: 10px 10px 44px;
+  }
+
+  .siu-mmd-bar {
+    right: 6px;
+    bottom: 6px;
+  }
+
+  .hc .siu-mmd .siu-mmd-canvas {
+    padding: 4px 0 38px;
+  }
+
+  .hc .siu-mmd .siu-mmd-bar {
+    right: -4px;
+    bottom: 0;
+  }
+
+  .hc > .hc-elements > .siu-mmd:last-child > .siu-mmd-canvas:last-child,
+  .hc > .hc-elements > :last-child .siu-mmd:last-child > .siu-mmd-canvas:last-child {
+    margin-bottom: -4px;
+  }
+
+  .siu-mmd-btn {
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .siu-mmd-btn-icon {
+    width: 30px;
+  }
+
+  .siu-mmd-viewer {
+    padding:
+      calc(env(safe-area-inset-top, 0px) + 6px)
+      calc(env(safe-area-inset-right, 0px) + 6px)
+      calc(env(safe-area-inset-bottom, 0px) + 6px)
+      calc(env(safe-area-inset-left, 0px) + 6px);
+  }
+
+  .siu-mmd-viewer-card {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px);
+    border-radius: 14px;
+  }
+
+  .siu-mmd-viewer-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 8px 8px 6px;
+  }
+
+  .siu-mmd-viewer-title {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+
+  .siu-mmd-viewer-tools {
+    width: 100%;
+    justify-content: space-between;
+    gap: 1px;
+  }
+
+  .siu-mmd-vbtn {
+    min-height: 36px;
+    min-width: 34px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  .siu-mmd-vsep {
+    margin: 0 2px;
+  }
+
+  .siu-mmd-zoom-readout {
+    min-width: 36px;
+    font-size: 11.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siu-mmd-bar,
+  .siu-mmd-btn,
+  .siu-mmd-vbtn {
+    transition: none;
+  }
+}

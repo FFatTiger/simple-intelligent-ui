@@ -506,6 +506,7 @@ export function pendingCardStart(tail: string): number {
 
 interface Block {
   kind: "text" | "card";
+  openFence?: boolean;
   text?: string;
   attrs?: AttrMap;
   body?: string;
@@ -533,10 +534,11 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
   let textStart = 0;
   const len = src.length;
   while (i < len) {
+    const wasFenced = code.fence !== null;
     const line = code.line(i);
     if (line.handled) {
       // 围栏开始：看看这个代码块是不是只装了一张卡片（流式时要等闭合）
-      if (code.fence && line.next > i) {
+      if (!wasFenced && code.fence && line.next > i) {
         const close = findFenceEnd(src, line.next, code.fence!, code.fenceLen);
         const inner = src.slice(line.next, close?.bodyEnd ?? len).trim();
         const lowerInner = inner.toLowerCase();
@@ -575,7 +577,7 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
         const found = open.selfClosing ? { body: "", end: open.end, closed: true, beforeNext: false } : findCardEnd(src, open.end);
         pushText(src.slice(textStart, i));
         // 流式时表格最后一行还没写完（没换行），先不画，免得半行带着 `|` 和半截标签露出来
-        const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1") : found.body;
+        const body = streaming && !found.closed ? stripStreamingTailPipe(found.body) : found.body;
         blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext, cut: found.cut, start: i, end: found.end });
         i = found.end;
         textStart = i;
@@ -593,7 +595,22 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
     }
   }
   pushText(tail);
+  // A completed line inside a streaming code block must retain its delimiter.
+  // Otherwise the host Markdown renderer cannot distinguish it from a partial line.
+  const last = blocks.at(-1);
+  if (streaming && tail && code.fence && last?.kind === "text") last.openFence = true;
   return { blocks, pending };
+}
+
+/** 流式时只剥除代码块之外的半截表格尾行，避免误伤未闭合代码围栏内的管道符。 */
+function stripStreamingTailPipe(body: string): string {
+  const tracker = new CodeTracker(body);
+  for (let i = 0; i < body.length; ) {
+    const line = tracker.line(i);
+    if (line.handled) { i = line.next; continue; }
+    i += 1;
+  }
+  return tracker.fence ? body : body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1");
 }
 
 /** 从 bodyStart 起找围栏的结束行；返回 null 表示到结尾都没闭合（流式中）。 */
@@ -797,7 +814,8 @@ function parseProse(md: string, ctx: Ctx): CardElement[] {
   let buf: string[] = [];
   let fence: string | null = null;
   const flush = () => {
-    const content = buf.join("\n").trim();
+    const joined = buf.join("\n");
+    const content = ctx.streaming && fence ? joined.trimStart() : joined.trim();
     if (content) out.push({ tag: "markdown", content });
     buf = [];
   };
@@ -2487,11 +2505,34 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     return withPlacement({type:'card',card:{body:{elements:[{tag:'div',text:'…'}]}},issues:ctx.issues,streaming:open,closed,interactionBroken:true,digest:inlineCardDigest(block.raw??'')},block,!open);
   }
   if (open) {
-    body = trimPartialTag(body);
-    for(let j=0;j<body.length;j++) if(body[j]==='{'){const end=findClosingBrace(body,j);if(end<0){body=body.slice(0,j);break} j=end;}
-    const last = body.lastIndexOf("\n") + 1;
-    const line = body.slice(last);
-    if (/^\s*[|｜]/.test(line) || (/^\s*!(?:\[|$)/.test(line) && !/<\/collage\s*>/i.test(line))) body = body.slice(0, last);
+    const tracker = new CodeTracker(body);
+    let inFence = false;
+    let unclosedBrace = -1;
+    for (let j = 0; j < body.length; ) {
+      const line = tracker.line(j);
+      if (line.handled) { j = line.next; continue; }
+      if (tracker.fence) { j += 1; continue; }
+      if (body[j] === "`") { j += tracker.backtick(j); continue; }
+      if (tracker.ticks > 0) { tracker.newline(j); j += 1; continue; }
+      if (body[j] === "{") {
+        const end = findClosingBrace(body, j);
+        if (end < 0) { unclosedBrace = j; break; }
+        j = end + 1;
+        continue;
+      }
+      j += 1;
+    }
+    inFence = tracker.fence !== null;
+    if (unclosedBrace >= 0) {
+      body = body.slice(0, unclosedBrace);
+      inFence = false;
+    }
+    if (!inFence) {
+      body = trimPartialTag(body);
+      const last = body.lastIndexOf("\n") + 1;
+      const line = body.slice(last);
+      if (/^\s*[|｜]/.test(line) || (/^\s*!(?:\[|$)/.test(line) && !/<\/collage\s*>/i.test(line))) body = body.slice(0, last);
+    }
   }
   let title = trim(attrStr(block.attrs ?? {}, "title"));
   let subtitle = trim(attrStr(block.attrs ?? {}, "subtitle"));
@@ -2614,7 +2655,7 @@ export function parseReply(source: string, options: ParseReplyOptions = {}): Par
   const issues: CardIssue[] = [];
   for (const block of blocks) {
     if (block.kind === "text") {
-      const t = (block.text ?? "").trim();
+      const t = block.openFence ? (block.text ?? "").trimStart() : (block.text ?? "").trim();
       if (t) segments.push({ type: "text", text: t });
     } else {
       const seg = parseCardBlock(block, streaming);

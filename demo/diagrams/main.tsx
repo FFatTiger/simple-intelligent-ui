@@ -9,7 +9,8 @@ import { samples } from './examples.js';
 import { getDiagram } from './engine.js';
 import { animate } from './motion.js';
 
-type Sample = typeof samples[number];
+import { complex, isComplex, type Sample } from './catalog.js';
+import { LargeDiagram } from './Viewer.js';
 const paths = {
   sun: 'M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   moon: 'M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z',
@@ -60,7 +61,7 @@ function Chart({sample}:{sample:Sample}) {
         <button aria-label="还原" onClick={()=>setZoom(1)}>{zoom*100}%</button>
         <button aria-label="放大一级" disabled={zoom>=3} onClick={()=>setZoom(zoom+.5)}><Icon name="plus"/></button>
         <button aria-label="关闭" onClick={()=>modal.current?.close()}><Icon name="close"/></button>
-      </header>
+    </header>
       <div className="dg-scroll">{open&&artwork}</div>
     </dialog>
   </div>;
@@ -70,25 +71,33 @@ function Example({sample}:{sample:Sample}) {
   const message=`<card title="${sample.title}" badge="${sample.label}">\n${fence}\n</card>`;
   return <article className="dg-example">
     <div className="d-user">{sample.prompt}</div>
-    <div className="d-reply"><InlineCardMessage text={message} messages={ZH_CARD_MESSAGES} renderMarkdown={({text})=>text.trim()===fence?<Chart sample={sample}/>:<span>{text}</span>}/></div>
+    <div className="d-reply"><InlineCardMessage text={message} messages={ZH_CARD_MESSAGES} renderMarkdown={({text})=>text.trim()!==fence?<span>{text}</span>:isComplex(sample)?<LargeDiagram sample={sample}/>:<Chart sample={sample}/>}/></div>
   </article>;
 }
 function App(){
   const [theme,toggleTheme]=useTheme();
+  const [advanced,setAdvanced]=useState(()=>new URLSearchParams(location.search).get('level')!=='basic');
   const [selected,setSelected]=useState(()=>samples.findIndex(s=>s.id===location.hash.slice(1)));
   const [small,setSmall]=useState(()=>matchMedia('(max-width: 1050px)').matches);
   useEffect(()=>{const mq=matchMedia('(max-width: 1050px)');const f=()=>setSmall(mq.matches);mq.addEventListener('change',f);return()=>mq.removeEventListener('change',f)},[]);
-  const active=small&&selected===-1?0:selected;
+  const active=(small||advanced)&&selected===-1?0:selected;
+  const list=advanced?complex:samples;
   return <div className="dg-page">
     <header className="dg-top">
       <div className="d-brand"><Logo/>simple-intelligent-ui</div>
       <nav aria-label="图示类型">
-        {!small&&<button aria-pressed={active===-1} onClick={()=>setSelected(-1)}>全部</button>}
+        {!small&&!advanced&&<button aria-pressed={active===-1} onClick={()=>setSelected(-1)}>全部</button>}
         {samples.map((s,i)=><button aria-pressed={active===i} key={s.id} onClick={()=>setSelected(i)}>{s.label}</button>)}
       </nav>
-      <button className="dg-theme" aria-label={theme==='dark'?'浅色模式':'深色模式'} onClick={toggleTheme}><Icon name={theme==='dark'?'sun':'moon'}/></button>
+      <div className="dg-opts">
+        <div className="dg-level" aria-label="示例难度">
+          <button aria-pressed={!advanced} onClick={()=>setAdvanced(false)}>基础</button>
+          <button aria-pressed={advanced} onClick={()=>setAdvanced(true)}>进阶</button>
+        </div>
+        <button className="dg-theme" aria-label={theme==='dark'?'浅色模式':'深色模式'} onClick={toggleTheme}><Icon name={theme==='dark'?'sun':'moon'}/></button>
+      </div>
     </header>
-    <main className={active<0?'dg-all':'dg-single'}>{samples.map((s,i)=>active<0||active===i?<Example sample={s} key={s.id}/>:null)}</main>
+    <main className={advanced?'dg-expanded':active<0?'dg-all':'dg-single'}>{list.map((s,i)=>active<0||active===i?<Example sample={s} key={(advanced?'large-':'small-')+s.id}/>:null)}</main>
   </div>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

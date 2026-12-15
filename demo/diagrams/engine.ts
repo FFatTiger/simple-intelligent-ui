@@ -1,4 +1,4 @@
-import type { samples } from './examples.js';
+import { isComplex, type Sample } from './catalog.js';
 import { styleDiagram } from './render.js';
 
 declare const mermaid: {
@@ -8,7 +8,8 @@ declare const mermaid: {
 let initialized=false;
 const diagrams=new Map<string,Promise<string>>();
 // The only allowed inputs are the bundled, reviewed examples, never arbitrary Markdown.
-export function getDiagram(sample:typeof samples[number]) {
+export function getDiagram(sample:Sample) {
+  const key=(isComplex(sample)?'advanced':'basic')+sample.id;
   if(!initialized) {
     mermaid.initialize({startOnLoad:false,securityLevel:'strict',htmlLabels:false,look:'classic',theme:'base',
       fontFamily:'Arial, Noto Sans CJK SC, sans-serif',themeVariables:{fontSize:'15px'},
@@ -17,8 +18,8 @@ export function getDiagram(sample:typeof samples[number]) {
       class:{nodeSpacing:64,rankSpacing:64,htmlLabels:false}});
     initialized=true;
   }
-  const prev=diagrams.get(sample.id);if(prev)return prev;
-  const rendered=mermaid.render('siu'+sample.id,sample.source).then(({svg})=>{
+  const prev=diagrams.get(key);if(prev)return prev;
+  const rendered=mermaid.render('siu'+key,sample.source).then(({svg})=>{
     const stage=document.createElement('div');
     stage.style.cssText='position:absolute;visibility:hidden;pointer-events:none;inset:0 auto auto 0;width:620px';
     stage.innerHTML=svg;
@@ -26,5 +27,5 @@ export function getDiagram(sample:typeof samples[number]) {
     try {const root=stage.querySelector('svg')!;styleDiagram(root,sample);return root.outerHTML;}
     finally{stage.remove()}
   });
-  diagrams.set(sample.id,rendered);return rendered;
+  diagrams.set(key,rendered);return rendered;
 }

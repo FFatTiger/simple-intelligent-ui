@@ -1,8 +1,15 @@
-import type { samples } from './examples.js';
+import { isComplex, type Sample } from './catalog.js';
+import { styleAdvanced } from './advanced.js';
 
-type Sample = typeof samples[number];
+
 const ns = 'http://www.w3.org/2000/svg';
 const icons = {
+  review:'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 12l3 3 5-6',
+  search:'M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0Zm-2 5 6 6',
+  ticket:'M2 5h20v5a2 2 0 1 0 0 4v5H2v-5a2 2 0 1 0 0-4V5Zm13 1v2m0 3v2m0 3v2',
+  check:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-13 0 3 3 5-6',
+  decision:'m12 2 10 10-10 10L2 12Z',
+  unlock:'M7 10V7a5 5 0 0 1 9.8-1.4M5 10h14v11H5Zm7 4v3',
   order: 'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-3.5-2-3.5 2-3.5-2L5 21ZM9 8h6M9 12h4',
   stock: 'M3 7l9-5 9 5v10l-9 5-9-5V7Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5',
   coffee: 'M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9Zm13 1h1a3.5 3.5 0 1 1 0 7h-1M7 3v2m4-2v2m4-2v2',
@@ -15,6 +22,10 @@ const icons = {
 };
 const nodeIcons: Record<string, keyof typeof icons> = {
   提交订单: 'order', 核对库存: 'stock', 制作咖啡: 'coffee', 取消订单: 'cancel', 通知取餐: 'notify', 原路退款: 'refund',
+  预留库存:'stock', 校验优惠券:'ticket', 确认营业状态:'store', 汇总校验结果:'review', 查支付流水:'search',
+  支付结果:'decision', 门店接单:'decision', 退款结果:'decision', 可继续重试:'decision', 取消支付:'cancel',
+  释放预留资源:'unlock', 整单退款:'refund', 发送取餐码:'notify', 核销取餐:'review', 订单完成:'check',
+  转人工复核:'person', 订单已关闭:'cancel',
   顾客: 'person', 订单服务: 'service', 门店: 'store',
 };
 function el(tag: string, props: Record<string, string|number>, text?: string) {
@@ -108,6 +119,11 @@ export function styleDiagram(root:SVGSVGElement,sample:Sample){
   root.setAttribute('aria-label',sample.title);root.classList.add('dg-svg');
   root.querySelectorAll('style').forEach(s=>s.remove());
   root.querySelectorAll('[style]').forEach(n=>n.removeAttribute('style'));
+  if(isComplex(sample)) {
+    if(sample.id==='flow') styleFulfillment(root);
+    else styleAdvanced(root, sample.id);
+    return;
+  }
   if(sample.id==='flow')setFlow(root);
   if(sample.id==='sequence')setSequence(root);
   if(sample.id==='class')setClass(root);
@@ -116,5 +132,52 @@ export function styleDiagram(root:SVGSVGElement,sample:Sample){
     const w=label.length*15+22;
     edge.replaceChildren(el('rect',{x:-w/2,y:-13,width:w,height:26,rx:7,class:'dg-edge-tag'}),el('text',{class:'dg-edge-text',x:0,y:.5,'text-anchor':'middle','dominant-baseline':'central'},label));
     appear(edge,sample.id==='flow'?900:585);
+  }
+}
+
+// Route membership belongs to the curated example, not the Mermaid syntax.
+const checkNodes = 'Create Check Lock Shop Confirm Pay'.split(' ');
+const routes = {
+  success: new Set([...checkNodes,'Accept','Brew','Ready','Verify','Done']),
+  timeout: new Set([...checkNodes,'Query','Cancel','Release','Closed']),
+  refund: new Set([...checkNodes,'Accept','Return','Result','Retry','Manual']),
+};
+function markRoute(node: SVGElement, ...names:string[]) {
+  node.dataset.route = Object.entries(routes).filter(([,nodes])=>names.every(id=>nodes.has(id)))
+    .filter(([route])=>!(route==='timeout' && names[0]==='Confirm' && names[1]==='Cancel'))
+    .map(([route])=>route).join(' ');
+}
+function styleFulfillment(root: SVGSVGElement) {
+  const when = (y:number)=>Math.round(2100 * y / root.viewBox.baseVal.height);
+  for(const group of root.querySelectorAll<SVGGElement>('.nodes > .node')) {
+    const title=group.textContent!.trim();
+    const id=group.id.split('-').at(-2)!;
+    const decision=!!group.querySelector('polygon');
+    const box=group.querySelector<SVGGraphicsElement>('.label-container')!.getBBox();
+    const w=box.width, h=box.height;
+    const outline=decision
+      ? el('path',{class:'dg-box dg-choice', d:`M${-w/2+11} ${-h/2}H${w/2-11}Q${w/2-7} ${-h/2} ${w/2-5} ${-h/2+5}L${w/2} 0l-5 ${h/2-5}q-2 5-6 5H${-w/2+11}q-4 0-6-5L${-w/2} 0l5 ${-h/2+5}q2-5 6-5Z`})
+      : el('rect',{class:'dg-box',x:-w/2+5,y:-h/2,width:w-10,height:h,rx:12});
+    group.replaceChildren(outline);
+    boxLabel(group,0,0,title,decision?15:16);
+    if(id==='Done')group.classList.add('dg-ok');
+    if(id==='Manual')group.classList.add('dg-warn');
+    if(id==='Closed')group.classList.add('dg-muted');
+    appear(group,when(group.transform.baseVal.consolidate()!.matrix.f));
+    markRoute(group,id);
+  }
+  for(const path of root.querySelectorAll<SVGPathElement>('.edgePaths path')) {
+    const [,from,to]=path.dataset.id!.split('_');
+    appear(path,when(path.getPointAtLength(0).y)+70);
+    markRoute(path,from,to);
+  }
+  for(const g of root.querySelectorAll<SVGGElement>('.edgeLabel')) {
+    const text=g.textContent!.trim();if(!text)continue;
+    const [,from,to]=g.querySelector<SVGGElement>('[data-id]')!.dataset.id!.split('_');
+    const w=text.length*15+16;
+    g.replaceChildren(el('rect',{class:'dg-edge-tag',x:-w/2,y:-13,width:w,height:26,rx:7}),
+      el('text',{class:'dg-edge-text',x:0,y:.5,'text-anchor':'middle','dominant-baseline':'central'},text));
+    appear(g,when(g.transform.baseVal.consolidate()!.matrix.f));
+    markRoute(g,from,to);
   }
 }

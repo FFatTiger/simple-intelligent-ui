@@ -78,3 +78,53 @@
   .dg-svg .dg-type,.dg-svg .edgeTerminals text {font-size:14.5px}
   .dg-svg .dg-name {font-size:17px}
 }
+.dg-opts,.dg-level,.big-bar,.big-tools,.big-routes {display:flex;align-items:center}
+.dg-opts {justify-self:end;gap:14px}
+.dg-level,.big-routes {padding:3px;background:var(--d-code-bg);border-radius:11px;gap:1px}
+.dg-top .dg-level button,.dg-big .big-routes button {min-height:30px;border-radius:8px;padding:0 12px;font-size:13px;white-space:nowrap}
+.dg-level button[aria-pressed=true],.dg-big .big-routes button[aria-pressed=true] {background:var(--d-surface);box-shadow:0 1px 3px #0001;color:var(--d-text);font-weight:550}
+.dg-expanded {width:min(94%,925px);margin:0 auto;padding:32px 0 56px}
+.dg-expanded:has([data-sample=flow]) {max-width:814px}
+.dg-expanded .dg-example .hc {padding-inline:24px}
+.dg-big .dg-choice {fill:color-mix(in srgb,var(--dg-ink) 7%,var(--hc-surface));stroke:var(--dg-line)}
+.dg-big .dg-muted .dg-label {fill:var(--dg-faint)}
+.dg-big .big-bar {position:sticky;top:0;z-index:2;justify-content:space-between;gap:6px;flex-wrap:wrap;background:var(--hc-surface);padding:6px 0 10px;border-bottom:1px solid var(--d-line)}
+.dg-big .big-tools {flex:1;justify-content:flex-end;gap:1px}
+.dg-big .big-tools button {font-size:13px;min-width:38px;padding:0 6px;white-space:nowrap}
+.dg-big .big-tools button[aria-pressed=true] {color:var(--dg-ink);font-weight:600}
+.dg-big .big-space {background:var(--d-line-2);width:1px;height:14px;margin:0 7px}
+.big-scroll {overflow:auto;position:relative;padding-block:17px;scrollbar-width:thin;scrollbar-color:var(--d-line-2) transparent;user-select:none;outline-offset:0;outline-color:var(--d-line-2)}
+.big-scroll[data-fit=false] {cursor:grab}
+.big-scroll[data-fit=false]:active {cursor:grabbing}
+.dg-big .dg-stage {margin:auto;flex:none;min-width:0;max-width:none}
+.dg-big .dg-viewer {padding:8px 20px 0;max-width:calc(100% - 22px);width:min(1320px,98vw);max-height:96dvh;flex-direction:column}
+.dg-big .dg-viewer[open] {display:flex}
+.dg-big .dg-viewer .big-scroll {min-height:0;overscroll-behavior:contain}
+.dg-big .dg-viewer .big-scroll[data-fit=true] .dg-stage {max-height:calc(96dvh - 110px)}
+.dg-big .dg-viewer .big-scroll[data-fit=true] .dg-svg {max-height:inherit}
+.dg-big [data-route] {transition:opacity .2s ease}
+.dg-big[data-route=success] .dg-svg [data-route]:not([data-route~=success]),.dg-big[data-route=timeout] .dg-svg [data-route]:not([data-route~=timeout]),.dg-big[data-route=refund] .dg-svg [data-route]:not([data-route~=refund]) {opacity:.22}
+.dg-big[data-route=success] {--follow:var(--dg-green)}
+.dg-big[data-route=timeout] {--follow:var(--dg-amber)}
+.dg-big[data-route=refund] {--follow:color-mix(in srgb,var(--_siu-warn) 82%,var(--dg-ink))}
+.dg-big:not([data-route=all]) :is(.edgePaths path,.dg-glyph) {stroke:var(--follow)}
+.dg-big:not([data-route=all]) .node .dg-box {stroke:color-mix(in srgb,var(--follow) 46%,var(--hc-surface));fill:color-mix(in srgb,var(--follow) 6%,var(--hc-surface))}
+.dg-big:not([data-route=all]) marker path {fill:var(--follow)}
+.dg-big .dg-controls button {min-height:42px}
+.dg-big[data-sample=flow] .dg-svg .dg-edge-text {font-size:14px}
+.dg-big .dg-src {overflow-wrap:normal;white-space:pre}
+@media(max-width:880px){.dg-top nav {gap:16px}.dg-opts{gap:8px}.dg-level button{padding-inline:8px}.dg-top{padding-inline:16px}}
+@media(max-width:720px){
+  .dg-opts {grid-area:1/2;margin:6px -8px 0 0;gap:4px}.dg-opts .dg-theme{margin:0}
+  .dg-top .dg-level button{min-width:38px;padding-inline:8px;min-height:29px}
+  .dg-top nav {gap:32px}.dg-expanded{width:calc(100% - 24px);padding:20px 0 24px}.dg-expanded .dg-example .hc {padding-inline:12px;}
+  .dg-big .big-bar {padding:5px 0;gap:3px}.dg-big .big-tools{justify-content:space-between;flex:1 0 100%;gap:0}
+  .dg-big .big-routes {width:100%;display:grid;grid-template-columns:.72fr repeat(3,1fr)}
+  .dg-big .big-routes button {padding:0 3px;font-size:13px;min-height:34px}
+  .dg-big .big-tools button{min-height:41px;min-width:35px;padding:0 5px}.dg-big .big-space {margin:auto}
+  .dg-big .dg-viewer {padding:6px 10px 0;max-width:calc(100% - 8px)}
+  .dg-big .dg-viewer .big-scroll[data-fit=true] .dg-stage {max-height:calc(96dvh - 138px)}
+  .dg-big .big-scroll{padding-block:14px}.dg-big .dg-stage{touch-action:pan-x pan-y pinch-zoom}
+}
+@media(max-width:355px){.dg-top .d-brand {font-size:13.5px;gap:5px}.dg-top .dg-level button {min-width:33px;padding:0 5px;font-size:12px}.dg-top .d-logo{width:18px}.dg-opts {gap:0}.dg-big .big-routes button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.dg-big [data-route]{transition:none}}

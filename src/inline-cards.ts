@@ -37,7 +37,21 @@ export type ReplySegment =
       interactionBroken: boolean;
       /** 这张卡在回复里的原文摘要，用来与记录里的 source 核对归属 */
       digest: string;
+      /**
+       * Runtime-only (not serialized). Where this card sits in the reply, as `[start, end)` offsets into the source with
+       * line endings normalized to `\n`. Replacing this slice swaps in a rewritten card.
+       */
+      readonly range: readonly [number, number];
+      /**
+       * Runtime-only (not serialized). True when the fallback is visible to the user: a half-written tag was cut off,
+       * fields or buttons fell back to read-only, or component markup ended up as text.
+       * Missing `</card>` tags, unknown attributes and similar slips that render as
+       * intended stay false. Always false while the card is still streaming.
+       */
+      readonly degraded: boolean;
     };
+
+type CardSegment = Extract<ReplySegment, { type: "card" }>;
 
 export interface ParsedReply {
   segments: ReplySegment[];
@@ -494,6 +508,8 @@ interface Block {
   closed?: boolean;
   beforeNext?: boolean;
   cut?: boolean;
+  start?: number;
+  end?: number;
 }
 
 /** 把回复切成文字和卡片：`<card>…</card>`，或只装了一张卡片的代码块。代码块和行内代码里的 `<card>` 不算。 */
@@ -524,7 +540,7 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
           const parsed = cardOnlyInFence(inner);
           if (parsed && (!streaming || close.closed)) {
             pushText(src.slice(textStart, i));
-            blocks.push({ ...parsed, raw: src.slice(i, close.end) });
+            blocks.push({ ...parsed, raw: src.slice(i, close.end), start: i, end: close.end });
             code.fence = null;
             code.fenceLen = 0;
             i = close.end;
@@ -555,7 +571,7 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
         pushText(src.slice(textStart, i));
         // 流式时表格最后一行还没写完（没换行），先不画，免得半行带着 `|` 和半截标签露出来
         const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1") : found.body;
-        blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext, cut: found.cut });
+        blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext, cut: found.cut, start: i, end: found.end });
         i = found.end;
         textStart = i;
         continue;
@@ -827,6 +843,7 @@ function parseProse(md: string, ctx: Ctx): CardElement[] {
   flush();
   return out;
 }
+import { cardTitle } from "./validate.js";
 
 import { cardElementChildren, isCardField, type CardField as Field } from "./card-tree.js";
 type Button = CardButton;
@@ -2456,12 +2473,13 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   const ctx: Ctx = { issues: [], streaming: streaming && !block.closed, auto: 0, interactionBroken: false };
   const open = streaming && !block.closed;
   const closed = Boolean(block.closed);
-  if (!closed && !open) issue(ctx, "unclosed_card", block.cut ? "卡片写到一半断了：有个标签没写完，也没有 </card>，已在断开处收尾，这半截标签所在的一段没有显示" : block.beforeNext ? "上一张卡片缺少 </card>，已在新卡片前补上" : "卡片缺少结束标签 </card>，已补到回复结尾");
+  if (!closed && !open && block.cut) issue(ctx, "card_cut", "卡片写到一半断了：有个标签没写完，也没有 </card>，已在断开处收尾，这半截标签所在的一段没有显示", "error");
+  else if (!closed && !open) issue(ctx, "unclosed_card", block.beforeNext ? "上一张卡片缺少 </card>，已在新卡片前补上" : "卡片缺少结束标签 </card>，已补到回复结尾");
   unknownAttrs(ctx, "card", block.attrs ?? {});
   let body = block.body ?? "";
   if((block.raw?.length??0)>MAX_CARD_BYTES || new TextEncoder().encode(block.raw??'').length>MAX_CARD_BYTES){
     broken(ctx,'limit_exceeded','卡片超出 100 KiB');
-    return {type:'card',card:{body:{elements:[{tag:'div',text:'…'}]}},issues:ctx.issues,streaming:open,closed,interactionBroken:true,digest:inlineCardDigest(block.raw??'')};
+    return withPlacement({type:'card',card:{body:{elements:[{tag:'div',text:'…'}]}},issues:ctx.issues,streaming:open,closed,interactionBroken:true,digest:inlineCardDigest(block.raw??'')},block,!open);
   }
   if (open) {
     body = trimPartialTag(body);
@@ -2549,7 +2567,7 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
       issue(ctx, "interaction_readonly", "卡片里有字段或按钮解析异常，交互部分已按只读显示、未启用操作");
     }
   }
-  return {
+  return withPlacement({
     type: "card",
     card,
     issues: ctx.issues,
@@ -2557,7 +2575,30 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
     closed,
     interactionBroken: ctx.interactionBroken,
     digest: inlineCardDigest(block.raw ?? ""),
-  };
+  }, block, !open && (Boolean(block.cut) || ctx.interactionBroken || leaksMarkup(card)));
+}
+
+/** range 和 degraded 只在运行时读：不进 JSON，序列化出来的段和以前一样 */
+function withPlacement(segment: Omit<CardSegment, "range" | "degraded">, block: Block, degraded: boolean): CardSegment {
+  Object.defineProperty(segment, "range", { value: [block.start ?? 0, block.end ?? 0] });
+  Object.defineProperty(segment, "degraded", { value: degraded });
+  return segment as CardSegment;
+}
+
+/** 块级组件名（行内徽标除外）：卡片里的文字段出现它们的开标签，就是组件没解析出来、原样露给了用户 */
+const BLOCK_TAGS = new Set([...Object.keys(KNOWN_ATTRS), "carousel", "chart", "checklist", "checkbox", "checker", "multiselect", "select", "pie", "donut", "ranking", "trendline", "calc", "steps", "step", "tab", "events"]);
+BLOCK_TAGS.delete("badge");
+const BLOCK_TAG_RE = new RegExp(`<\\/?(?:${[...BLOCK_TAGS].join("|")})(?=[\\s/>]|$)`, "i");
+
+/** 卡片里的文字（行内代码、代码块之外）有没有露出组件标签的原文 */
+function leaksMarkup(card: Card): boolean {
+  const visit = (elements: readonly CardElement[]): boolean => elements.some((element) => {
+    const raw = element.tag === "markdown" ? element.content : element.tag === "div" ? element.text : undefined;
+    const text = typeof raw === "string" ? raw : raw?.content;
+    if (typeof text === "string" && BLOCK_TAG_RE.test(text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, ""))) return true;
+    return visit(cardElementChildren(element));
+  });
+  return visit(card.body.elements);
 }
 
 /** 解析一条回复（完整或流式中）：切成文字段和卡片段，收齐写法问题。 */
@@ -2579,6 +2620,29 @@ export function parseReply(source: string, options: ParseReplyOptions = {}): Par
     }
   }
   return { segments, issues, pending };
+}
+
+/**
+ * 一张卡片坏到用户看得出来（`degraded`）时，让模型只重写这一张的说明。宿主把它作为隐藏消息发给模型，
+ * 回复用 `repairedCardSource` 取出卡片，按 `range` 换回原文。`index` 从 0 数。
+ */
+export function cardRepairPrompt(segment: CardSegment, index: number): string {
+  const title = cardTitle(segment.card);
+  const issues = segment.issues.length ? segment.issues.map((entry) => `- ${entry.message}`).join("\n") : "- 卡片里有组件没解析出来";
+  return [
+    `上一条回复里的第 ${index + 1} 张卡片${title ? `「${title}」` : ""}没能按原样显示给用户：`,
+    issues,
+    "把这一张卡片完整重写一遍：内容照原来的意思写全，写法照上面改对。这次只输出这一张 <card>…</card>，它会放回原来的位置，前后的文字保持原样，用户看到的就是一条完整的回复。",
+  ].join("\n");
+}
+
+/** 模型按 `cardRepairPrompt` 重写的回复里取出那张卡片的原文；没有恰好一张完整、能正常显示的卡片就返回 null。 */
+export function repairedCardSource(reply: string): string | null {
+  const segments = parseReply(reply).segments.filter((segment): segment is CardSegment => segment.type === "card");
+  if (segments.length !== 1) return null;
+  const [segment] = segments;
+  if (!segment!.closed || segment!.degraded) return null;
+  return reply.replace(/\r\n?/g, "\n").slice(segment!.range[0], segment!.range[1]);
 }
 
 /** 回复里有几张卡片、第几张要用户操作 */

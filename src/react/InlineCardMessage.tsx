@@ -12,6 +12,12 @@ export interface InlineCardMessageProps {
   text: string;
   /** Set true while the reply is still streaming. */
   streaming?: boolean;
+  /**
+   * Zero-based cards to keep in their streaming look after the reply has ended, for
+   * example while the host has the model rewrite a `degraded` card in the background.
+   * They stay read-only and ignore `records` until the host drops them from this list.
+   */
+  holdCards?: readonly number[];
   /** Optional stateful records aligned with card segments (index 0, 1, ...). */
   records?: ReadonlyArray<CardState | undefined>;
   /** Called when the user triggers an action button or quick-choice option on a card. */
@@ -63,6 +69,7 @@ export interface InlineCardMessageProps {
 export function InlineCardMessage({
   text,
   streaming = false,
+  holdCards,
   records,
   onAction,
   onValuesChange,
@@ -102,16 +109,17 @@ export function InlineCardMessage({
           return <Fragment key={`text-${segIdx}`}>{content}</Fragment>;
         }
         const idx = cardIndex++;
-        const candidate = records?.[idx];
+        const held = holdCards?.includes(idx) ?? false;
+        const candidate = held ? undefined : records?.[idx];
         const mismatch =
           candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
         const record = mismatch ? undefined : candidate;
-        const readOnly = Boolean(mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
+        const readOnly = Boolean(held || mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
           <CardThemeProvider key={`card-${idx}`} value={{ motion }}>
             <CardRenderer
               motion={motionByCard?.[idx]}
-              streamingReply={streaming}
+              streamingReply={streaming || held}
               card={record ? undefined : segment.card}
               record={record}
               readOnly={readOnly}
@@ -119,9 +127,9 @@ export function InlineCardMessage({
               disabledReason={disabledReason}
               imagePolicy={imagePolicy}
               onOpenImage={onOpenImage}
-              formulas={streaming || !segment.closed ? false : formulas}
+              formulas={streaming || held || !segment.closed ? false : formulas}
               hiddenExtraFieldKeys={hiddenExtraFieldKeys}
-              skeleton={segment.streaming}
+              skeleton={segment.streaming || held}
               className={cardClassName}
               style={cardStyle}
               styles={cardStyles}

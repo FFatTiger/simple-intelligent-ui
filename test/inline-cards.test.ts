@@ -414,7 +414,13 @@ describe("正文里的卡片：宽松规则", () => {
     expect(res.segments[1]).toMatchObject({ type: "text", text: expect.stringContaining("菜单先这样") });
     expect(JSON.stringify(res.segments[1])).not.toContain("红烧肉");
     expect(cards(res.segments)[1]!.card.header).toMatchObject({ title: "主食" });
-    expect(res.issues.map((i) => i.code)).toEqual(["unclosed_card"]);
+    expect(res.issues.map((i) => i.code)).toEqual(["card_cut"]);
+    const [first, second] = cards(res.segments);
+    expect(first!.degraded).toBe(true);
+    expect(second!.degraded).toBe(false);
+    // 第一张的范围把断掉的那一段一起包进去，换成重写的卡片后正文照旧
+    const text = res.segments.length && (res as unknown as { source?: string }).source;
+    expect(text).toBeUndefined();
   });
 
   it("属性值支持单引号、中文引号、裸值；坏链接保留链接意图不当动作按钮；只有网址按钮的卡片不算交互", () => {

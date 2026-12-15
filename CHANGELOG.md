@@ -6,9 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Card segments report `degraded` when a fallback is visible to the reader (a half-written tag cut the card short, fields or buttons fell back to read-only, or component markup shows as text) and `range`, the card's offsets in the reply. Both are runtime-only and stay out of serialized segments.
+- `cardRepairPrompt(segment, index)` asks the model to rewrite one card, and `repairedCardSource(reply)` returns the rewritten card only when it is exactly one complete, clean card. Swap it into `range` to fix the reply in place.
+- `holdCards` on `InlineCardMessage` keeps chosen cards in their streaming look, read-only, while the host repairs them out of sight.
+
 ### Fixed
 
-- A card that stops inside a half-written tag (an attribute quote or `>` never arrives) and has no `</card>` now ends where the tag breaks. The broken paragraph is dropped, and the prose and cards after it render normally instead of being swallowed into the first card as raw markup. A `</card>` inside the broken tag's quotes is still ignored.
+- A card that stops inside a half-written tag (an attribute quote or `>` never arrives) and has no `</card>` now ends where the tag breaks, with the new issue code `card_cut`. The broken paragraph is dropped, and the prose and cards after it render normally instead of being swallowed into the first card as raw markup. A `</card>` inside the broken tag's quotes is still ignored.
 
 ## [0.3.0] - 2026-12-15
 

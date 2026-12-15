@@ -155,6 +155,27 @@ A closed card can calculate from its own named fields. Root-level `<when>` and `
 
 `initialValues` seeds declared, non-sensitive fields once. Record values take precedence, and a completed record uses its result. Pass an array aligned with card indices to `InlineCardMessage`. `disabledReason` disables replies while keeping edits and browsing available. With `imagePolicy="click"`, readers authorize each HTTPS image URL before loading it. Pass `onOpenImage` to show card images in your own viewer: clicking an image calls it with the image's gallery (HTTPS images only), the clicked index and the trigger element, instead of opening the built-in lightbox. The host controls requests made by its own renderers and by `renderText` outside cards. Dynamic text and gated Markdown use the built-in renderer.
 
+### Repairing broken cards out of sight
+
+The parser always renders what it can. Most slips, such as a missing `</card>` at the end or an unknown attribute, render as intended. When a fallback is visible to the reader, the card segment is marked `degraded`: a half-written tag cut the card short, fields or buttons fell back to read-only, or component markup ended up as text. Streaming cards are never marked.
+
+A host that can call the model again can fix such a card before anyone notices:
+
+```ts
+import { cardRepairPrompt, parseReply, repairedCardSource } from 'simple-intelligent-ui'
+
+const cards = parseReply(reply).segments.filter(s => s.type === 'card')
+const index = cards.findIndex(card => card.degraded)
+if (index >= 0) {
+  const card = cards[index]
+  const rewrite = await askModel(cardRepairPrompt(card, index)) // a hidden turn in the same conversation
+  const markup = repairedCardSource(rewrite) // exactly one complete, clean card, or null
+  if (markup) reply = reply.slice(0, card.range[0]) + markup + reply.slice(card.range[1])
+}
+```
+
+While the rewrite runs, pass `holdCards={[index]}` to `InlineCardMessage`. The card keeps its streaming look and stays read-only, so nothing on screen announces the repair; dropping the index renders the result in place. `range` offsets refer to the reply with line endings normalized to `\n`. `range` and `degraded` are runtime-only and do not appear in serialized segments. If the rewrite also fails, keep the original reply: it still renders as well as the parser can.
+
 ## Styling and overrides
 
 Choose one CSS entry for your app.

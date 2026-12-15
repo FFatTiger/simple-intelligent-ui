@@ -112,7 +112,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   --siu-border: 1px solid var(--d-line);
   --siu-card-shadow: 0 12px 32px -12px rgb(0 0 0 / .45);
 }
-/* A small, transparent strip follows the live card, independent of its height. */
+/* Dots are confined to the calculation row. The underlying values stay accessible. */
 .d-play .hc-stream-sheen { display: none; }
 .d-fx-canvas { position: absolute; inset: 0 auto auto 0; z-index: 1; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -145,7 +145,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   background: currentColor;
 }
 
-/* InlineCardMessage defers formulas until the closing tag. Keep their space during the sweep. */
+/* The renderer defers formulas until close. Reserve the value row while it streams. */
 :is([data-example-id="live-calc"], [data-example-id="computed-trend"]) .d-reply[aria-busy="true"] .hc-stat-value { display: none; }
 :is([data-example-id="live-calc"], [data-example-id="computed-trend"]) .d-reply[aria-busy="true"] .hc-stat-main::before {
   content: "";
@@ -158,6 +158,14 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 }
 [data-example-id="live-calc"] .d-reply[aria-busy="true"] .hc-stat-main::before { font-size: var(--siu-fs-reading); width: 2.3em; height: .72em; margin: .24em 0; }
 [data-example-id="live-calc"] .d-reply .hc-stat-unit { margin-left: 5px; }
+.d-play .d-reply[data-computing][aria-busy="true"] .hc-stat-main::before { background: transparent; }
+.d-reply[data-computing] :is(.hc-stat-value, .hc-stat-unit) { opacity: var(--solution-alpha, 0); }
+[data-example-id="live-calc"] .d-reply .hc-numeric:first-child > :is(.hc-label, .hc-reading) { grid-column: 1; }
+[data-example-id="computed-trend"] .d-reply .hc-stat-main { min-height: 1.25em; }
+[data-example-id="computed-trend"] .d-reply[aria-busy="true"] .hc-stat-main::before { height: 1.25em; font-size: 22px; margin: 0; }
+@media (max-width: 480px) {
+  [data-example-id="computed-trend"] .d-reply[aria-busy="true"] .hc-stat-main::before { font-size: 20px; }
+}
 [data-example-id="live-calc"] .d-reply[aria-busy="true"] .hc-stat-unit { align-self: center; transform: translateY(.5em); }
 
 /* Let the two live readings share a baseline on the opening example. */

@@ -266,7 +266,9 @@ export function Playground({ lang }: { lang: Lang }) {
           <div className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
             onFocusCapture={pause} onInputCapture={pause} onKeyDownCapture={pause}>
             <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
-            {!reduced && <StreamFxLayer key={cards.generation} />}
+            {!reduced && source === example.reply && (example.id === "live-calc" || example.id === "computed-trend") && (
+              <StreamFxLayer key={cards.generation} scene={example.id} />
+            )}
           </div>
         </div>
       </div>

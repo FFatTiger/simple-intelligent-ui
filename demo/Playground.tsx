@@ -15,8 +15,8 @@ const streamOnLoad = !motion.matches && param("still") !== "1" && (!location.has
 
 type Panel = "queue" | "source" | null;
 
-function Queue({ s, current, next, choose }: {
-  s: Strings; current: string; next: number; choose: (id: string) => void;
+function Queue({ s, current, next, choose, replay, inspect }: {
+  s: Strings; current: string; next: number; choose: (id: string) => void; replay: () => void; inspect: () => void;
 }) {
   function row(id: string, i: number, primary: boolean) {
     const playing = id === current;
@@ -30,6 +30,17 @@ function Queue({ s, current, next, choose }: {
   }
   return (
     <div className="d-panel d-queue">
+      <header className="d-now">
+        <strong>{s.sceneNames[queue.indexOf(current)] ?? s.examples.find(e => e.id === current)?.label}</strong>
+        <button type="button" onClick={replay}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4v5h5M3.5 8.5a6.7 6.7 0 1 1 1 5" /></svg>
+          {s.replay}
+        </button>
+        <button type="button" aria-controls="source" onClick={inspect}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 5-4.5 5L6 15m8-10 4.5 5-4.5 5M11.5 3 8.5 17" /></svg>
+          {s.viewSource}
+        </button>
+      </header>
       <h3>{s.loop} <span>({queue.length})</span></h3>
       <div>{queue.map((id, i) => row(id, i, true))}</div>
       <h3>{s.more} <span>({extras.length})</span></h3>
@@ -143,7 +154,6 @@ export function Playground({ lang }: { lang: Lang }) {
   const index = queue.indexOf(example.id);
 
   const stage = useRef<HTMLDivElement>(null);
-  const sourceButton = useRef<HTMLButtonElement>(null);
   const queueButton = useRef<HTMLButtonElement>(null);
   const dotButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const { source, offset, cards, events, holdFrom, setHoldFrom, reset, finish } = useStream(example.reply, lang, streamOnLoad);
@@ -208,9 +218,9 @@ export function Playground({ lang }: { lang: Lang }) {
   }, [finish]);
 
   const close = useCallback(() => {
-    (panel === "source" ? sourceButton : queueButton).current?.focus({ preventScroll: true });
+    queueButton.current?.focus({ preventScroll: true });
     setPanel(null);
-  }, [panel]);
+  }, []);
   useEffect(() => {
     if (!panel) return;
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) close(); };
@@ -218,10 +228,21 @@ export function Playground({ lang }: { lang: Lang }) {
     return () => window.removeEventListener("keydown", escape);
   }, [panel, close]);
 
-  function showScene(id: string) {
+  function revealStage() {
     if (stage.current && stage.current.getBoundingClientRect().top < 56) {
       stage.current.scrollIntoView({ behavior: "instant" });
     }
+  }
+
+  function replay() {
+    if (panel === "queue") close();
+    revealStage();
+    reset(source, true, lang);
+  }
+
+  function showScene(id: string) {
+    if (panel) close();
+    revealStage();
     choose(id);
   }
 
@@ -274,7 +295,7 @@ export function Playground({ lang }: { lang: Lang }) {
         </div>
       </div>
 
-      <div className="d-banner-nav">
+      <div className="d-banner-nav" role="group" aria-label={s.play}>
         <button
           type="button"
           className="d-play-toggle"
@@ -295,7 +316,7 @@ export function Playground({ lang }: { lang: Lang }) {
           </svg>
         </button>
 
-        <div className="d-dots-pill" role="tablist" aria-label={s.loop}>
+        <div className="d-dots-pill" role="group" aria-label={s.loop}>
           {queue.map((id, i) => {
             const active = id === example.id;
             const name = s.sceneNames[i];
@@ -304,13 +325,13 @@ export function Playground({ lang }: { lang: Lang }) {
                 key={id}
                 ref={el => { dotButtons.current[i] = el; }}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`${i + 1} / ${queue.length} · ${name}`}
-                data-tip={name}
+                tabIndex={active ? 0 : -1}
+                aria-current={active ? "step" : undefined}
+                aria-label={`${i + 1} / ${queue.length} · ${name}${active ? ` · ${s.replay}` : ""}`}
+                data-tip={active ? `${name} · ${s.replay}` : name}
                 className="d-dot-btn"
                 data-active={active || undefined}
-                onClick={() => showScene(id)}
+                onClick={active ? replay : () => showScene(id)}
                 onKeyDown={e => onDotKeyDown(e, i)}
               >
                 <span className="d-dot-track">
@@ -324,13 +345,13 @@ export function Playground({ lang }: { lang: Lang }) {
               <span className="d-dot-divider" aria-hidden="true" />
               <button
                 type="button"
-                role="tab"
-                aria-selected="true"
-                aria-label={example.label}
-                data-tip={example.label}
+                aria-current="step"
+                aria-label={`${example.label} · ${s.replay}`}
+                data-tip={`${example.label} · ${s.replay}`}
                 className="d-dot-btn"
                 data-active="true"
-                onClick={() => reset(source, true, lang)}
+                onClick={replay}
+                onKeyDown={e => onDotKeyDown(e, cursor)}
               >
                 <span className="d-dot-track">
                   {renderFill(`${example.id}-${cards.generation}`)}
@@ -339,28 +360,22 @@ export function Playground({ lang }: { lang: Lang }) {
             </>
           )}
         </div>
-      </div>
-
-      <div className="d-stage-meta">
-        <span className="d-scene-label">
-          <i className={`d-dot${streaming ? " is-live" : ""}`} />
-          <strong>{index >= 0 ? s.sceneNames[index] : example.label}</strong>
-          {streaming && <span className="d-pct">{percent}%</span>}
-        </span>
-        <span className="d-meta-sep" aria-hidden="true">·</span>
-        <button type="button" onClick={() => reset(source, true, lang)}>{s.replay}</button>
-        <button type="button" ref={sourceButton} aria-expanded={panel === "source"} aria-controls="source" onClick={() => {
-          pause();
-          setPanel(panel === "source" ? null : "source");
-        }}>{s.viewSource}</button>
-        <button type="button" className="d-list" ref={queueButton} aria-expanded={panel === "queue"} aria-controls="queue"
+        <button type="button" className="d-list" ref={queueButton} aria-expanded={panel === "queue"}
+          aria-label={`${s.queue} · ${s.viewSource}`} title={`${s.queue} · ${s.viewSource}`} aria-controls="queue"
           onClick={() => setPanel(panel === "queue" ? null : "queue")}>
-          {s.queue}<i className="d-arrow" />
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 5h14M3 10h9M3 15h7" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+            <path d="m14 10 4 3-4 3z" fill="currentColor" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+          </svg>
         </button>
       </div>
 
       <div className="d-fold" id="queue" inert={panel !== "queue"}><div>
-        <Queue s={s} current={example.id} next={next} choose={showScene} />
+        <Queue s={s} current={example.id} next={next} choose={showScene} replay={replay} inspect={() => {
+          pause();
+          queueButton.current?.focus({ preventScroll: true });
+          setPanel("source");
+        }} />
       </div></div>
       <div className="d-fold" id="source" inert={panel !== "source"}><div>
         <Inspector s={s} text={source} edit={text => reset(text, false, lang)} events={events} close={close} />

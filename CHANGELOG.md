@@ -4,6 +4,22 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- Four React motion presets (`signature`, `smooth`, `minimal`, `none`) with independent controls for card growth, element reveal, particles, charts and interactions. Configure them by theme, message, card or part.
+- A standalone motion playground with live previews and copyable JSX settings.
+
+### Changed
+
+- All five effects are enabled by default. Streaming cards grow smoothly as content arrives, monochrome dots assemble into new elements and trend lines draw progressively. Static cards appear immediately. Reduced motion takes precedence during playback.
+- The demo now cycles through examples with a compact playback bar, an expandable queue and an editable source view.
+
+### Fixed
+
+- Changing particle settings leaves existing text in place. Computed trend guides remain visible while the rest of a reply streams, without evaluating formulas or sampling curves early.
+
 ## [0.2.2] - 2026-12-15
 
 ### Added

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardState } from "../src/index.js";
-import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
+import { CardThemeProvider, CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
 import { GALLERY } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
+import { initialMotion } from "./MotionPanel.js";
 import { Playground } from "./Playground.js";
 import { Reply, useCardRecords } from "./reply.js";
 import { PHOTOS } from "./semantic.js";
@@ -402,6 +403,8 @@ ${zh ? "练习" : "Practice"} · {days*20} min
 
 export function App() {
   const [theme, toggleTheme] = useTheme();
+  const [motion, setMotion] = useState(initialMotion);
+  const cardTheme = useMemo(() => ({ motion }), [motion]);
   const [lang, setLang] = useLang();
   const s = T[lang];
   // On a cold load, native fragment navigation can run before React creates the sections.
@@ -418,9 +421,11 @@ export function App() {
           <h1>{s.headline}</h1>
           <p className="d-lede">{s.lede}</p>
         </header>
-        <Playground lang={lang} />
-        <Gallery s={s} lang={lang} />
-        <HostExamples s={s} lang={lang} dark={theme === "dark"} />
+        <CardThemeProvider value={cardTheme}>
+          <Playground lang={lang} options={motion} changeMotion={setMotion} />
+          <Gallery s={s} lang={lang} />
+          <HostExamples s={s} lang={lang} dark={theme === "dark"} />
+        </CardThemeProvider>
         <section className="d-section d-split" id="start">
           <div className="d-notes">
             <h2>{s.startTitle}</h2>

@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
+import type { ResolvedCardMotion } from "../src/react/index.js";
+import { scatter } from "../src/react/StreamDots.js";
 import { ease, glyph, transfer, type Shape } from "../src/react/particle-shapes.js";
 
 type Scene = "live-calc" | "computed-trend";
@@ -6,15 +8,19 @@ type Scene = "live-calc" | "computed-trend";
 /** The two built-in demos have authored operation cues. Only a closed card
  * supplies result digits. No expressions, intermediate results or parser state
  * are evaluated here. Edits to the example opt out in Playground. */
-export function StreamFxLayer({ scene }: { scene: Scene }) {
+export function StreamFxLayer({ scene, motion }: { scene: Scene; motion: ResolvedCardMotion }) {
+  const settings = useRef(motion);
+  useLayoutEffect(() => { settings.current = motion; }, [motion]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
-    const ctx = canvas?.getContext("2d");
+    let ctx: CanvasRenderingContext2D | null | undefined;
+    try { ctx = canvas?.getContext("2d"); } catch { return; }
     if (!host || !canvas || !ctx) return;
     const temperature = scene === "live-calc";
     const shapes = new Map<string, Shape>();
+    const dispersed = new WeakMap<Shape, Shape>();
     let raf = 0;
     let start = 0;
     let closed = 0;
@@ -27,14 +33,24 @@ export function StreamFxLayer({ scene }: { scene: Scene }) {
       playing = false;
     };
     const tick = (now: number) => {
+      try { paint(now); }
+      catch { restore(); } // Pixel access can be denied even with a 2D context.
+    };
+    const paint = (now: number) => {
       raf = 0;
       const busy = host.getAttribute("aria-busy") === "true";
       const readings = Array.from(host.querySelectorAll<HTMLElement>(".hc-reading"));
       const rows = Array.from(host.querySelectorAll<HTMLElement>(".hc-stat-main"));
       const interactive = !playing && lastInput > 0;
+      const { particles, intensity, speed: globalSpeed } = settings.current;
+      if (interactive && !settings.current.interactions.enabled) return restore();
+      const rate = globalSpeed * particles.speed * 780 / particles.duration;
+      // The input stream is independent from motion. Never hold a real result
+      // hostage to a slow demonstration, and let scrubbing bypass it immediately.
+      const pace = Math.max(0.8, rate);
       if (document.hidden || (!busy && !start && !interactive)) return restore();
       if (!busy && !closed) closed = now;
-      const endTime = interactive ? now - lastInput : now - closed;
+      const endTime = (interactive ? now - lastInput : now - closed) * pace;
       if (!busy && endTime > (interactive ? 420 : 890)) return restore();
       if (!readings.length || (!temperature && !rows.length)) {
         if (busy) raf = requestAnimationFrame(tick);
@@ -63,20 +79,33 @@ export function StreamFxLayer({ scene }: { scene: Scene }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w + 1, h + 1);
       ctx.fillStyle = document.documentElement.classList.contains("dark") ? "#fff" : "#000";
+      if (particles.color !== "auto") ctx.fillStyle = particles.color;
       const inputs = readings.map(el => el.firstChild?.textContent?.trim() ?? "");
       const style = getComputedStyle(temperature ? readings[0] : rows[0].querySelector(".hc-stat-value")!);
       const size = parseFloat(style.fontSize);
       const stamp = (text: string, scale = 1, limit = 180) => {
         // Leave a full column of air around decimal points in the operation cues.
         const spacing = scale === 1 ? style.letterSpacing : `${size * 0.038}px`;
-        const key = `${text}/${scale}/${size}/${limit}`;
+        const key = `${text}/${scale}/${size}/${limit}/${particles.size}/${particles.density}/${intensity}`;
         let shape = shapes.get(key);
         if (!shape) {
-          shape = glyph(text, size * scale, style.fontFamily, spacing, limit);
+          shape = glyph(text, size * scale, style.fontFamily, spacing, limit, "600", particles.density);
+          shape.radius *= particles.size;
           if (shapes.size >= 32) shapes.clear();
           shapes.set(key, shape);
         }
         return shape;
+      };
+      const morph = (from: Shape, to: Shape, progress: number, dx: number, alpha: number) => {
+        if (particles.mode === "scatter") {
+          let cloud = dispersed.get(to);
+          if (!cloud) {
+            cloud = scatter(to, intensity);
+            dispersed.set(to, cloud);
+          }
+          if (progress < 0.5) transfer(ctx, from, cloud, progress * 2, dx * intensity, alpha);
+          else transfer(ctx, cloud, to, progress * 2 - 1, 0, alpha);
+        } else transfer(ctx, from, to, progress, dx * intensity, alpha);
       };
       const fade = busy ? 0 : ease((endTime - 525) / 315);
       if (!interactive) {
@@ -103,7 +132,7 @@ export function StreamFxLayer({ scene }: { scene: Scene }) {
             const travel = temperature ? Math.min(0, origin + 5 - end) : Math.max(0, box.right - parent.x - end - 7);
             const q = endTime / 420;
             ctx.translate(end, top);
-            transfer(ctx, symbol, symbol, q * 1.5, travel, 0.82 * ease(q * 5) * (1 - ease((q - 0.55) / 0.45)));
+            morph(symbol, symbol, q * 1.5, travel, 0.82 * ease(q * 5) * (1 - ease((q - 0.55) / 0.45)));
           }
         } else {
           const limit = Math.floor((temperature ? reading.width : box.width) * 0.92);
@@ -127,13 +156,13 @@ export function StreamFxLayer({ scene }: { scene: Scene }) {
           const alpha = ease(t / 230) * 0.95 * (1 - fade);
           if (ready) {
             const answer = stamp(result, 1, final!.width);
-            transfer(ctx, eq, answer, endTime / 480, 0, alpha);
+            morph(eq, answer, endTime / 480, 0, alpha);
           } else if (phase < 1050) {
-            transfer(ctx, eq, first, phase / 690, dx, alpha);
+            morph(eq, first, phase * pace / 690, dx, alpha);
           } else if (phase < 2060) {
-            transfer(ctx, first, second, (phase - 1050) / 490, 0, alpha);
+            morph(first, second, (phase - 1050) * pace / 490, 0, alpha);
           } else {
-            transfer(ctx, second, eq, (phase - 2060) / 490, 0, alpha);
+            morph(second, eq, (phase - 2060) * pace / 490, 0, alpha);
           }
         }
         ctx.restore();
@@ -142,6 +171,7 @@ export function StreamFxLayer({ scene }: { scene: Scene }) {
     };
     const input = (event: Event) => {
       if (!(event.target instanceof HTMLInputElement) || event.target.type !== "range") return;
+      if (!settings.current.interactions.enabled || !settings.current.interactions.duration) return restore();
       const now = performance.now();
       if (lastInput && now - lastInput < 325) return;
       restore();

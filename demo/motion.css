@@ -1,0 +1,95 @@
+/* The player stays unchanged until the user opens the motion settings. */
+.d-play[data-static] :is(.d-conversation, .d-dot-fill, .d-dot-track) { animation: none; transition: none; }
+.d-preview-stage { min-width: 0; }
+.d-stage-wrap { scroll-margin-top: 16px; }
+.d-tune {
+  --tune-ink: var(--d-text);
+  scroll-margin: 72px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.d-tune :is(button,input) { touch-action: manipulation; }
+.d-tune :is(button,input):disabled { opacity: .42; cursor: default; }
+.d-tune :is(button,input):focus-visible { outline: 2px solid var(--d-text); outline-offset: 1px; }
+.d-tune :is(.d-tune-head,.d-tune-heading,.d-tune-footer,.d-tune-color,.d-tune-color label,.d-tune-replay,.d-tune-expand) {
+  display: flex; align-items: center; gap: 8px;
+}
+.d-tune-heading { margin-bottom: 14px; }
+.d-tune-heading h3 { margin: 0 auto 0 0; font-size: 15px; letter-spacing: -.02em; font-weight: 550; }
+.d-tune .d-tune-replay { color: var(--d-text-2); padding: 0 6px; gap: 4px; min-height: 32px; }
+.d-tune-replay svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.d-tune-segments { display: flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--d-code-bg); }
+.d-tune-segments button {
+  flex: 1 1 0; min-width: 0; min-height: 32px;
+  border-radius: 7px; font-size: 12.5px; text-align: center; color: var(--d-text-2);
+}
+.d-tune-segments [aria-pressed=true] {
+  background: var(--d-surface); color: var(--d-text); font-weight: 550;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .08), 0 0 0 1px var(--d-line);
+}
+.dark .d-tune-segments [aria-pressed=true] { background: #343438; }
+.d-tune .d-tune-note { font-size: 12px; color: var(--d-text-2); margin: 10px 1px 14px; line-height: 1.6; }
+.d-tune-row { border-top: 1px solid var(--d-line); }
+.d-tune .d-tune-head { gap: 10px; }
+.d-tune-head > span { color: var(--d-text-2); font-size: 12px; padding-right: 4px; }
+.d-tune-expand { flex: 1; min-height: 43px; }
+.d-tune-expand .d-arrow { color: var(--d-text-2); margin-inline: 1px 0; }
+.d-tune-switch { position: relative; display: grid; place-items: center; width: 42px; height: 42px; margin-right: 0; border-radius: 10px; }
+.d-tune-switch::before, .d-tune-switch::after { content: ""; display: block; border-radius: 99px; }
+.d-tune-switch::before { width: 31px; height: 19px; background: color-mix(in srgb, var(--d-text) 20%, transparent); }
+.d-tune-switch::after { position: absolute; width: 15px; height: 15px; background: var(--d-surface); transform: translateX(-6px); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+.d-tune-switch[aria-checked=true]::before { background: var(--tune-ink); }
+.d-tune-switch[aria-checked=true]::after { transform: translateX(6px); }
+.d-tune fieldset { margin: 0; padding: 0 1px 14px; min-width: 0; border: 0; }
+.d-tune fieldset:disabled { opacity: .62; }
+.d-tune fieldset .d-tune-segments { margin-block: 4px; }
+.d-tune-range { display: grid; grid-template-columns: minmax(78px, .85fr) minmax(0, 1fr) 56px; gap: 8px; align-items: center; min-height: 34px; color: var(--d-text-2); font-size: 12px; }
+.d-tune-range span:last-child { color: var(--d-text); text-align: right; }
+.d-tune-range input { width: 100%; height: 32px; margin: 0; accent-color: var(--tune-ink); cursor: pointer; }
+@supports selector(input::-webkit-slider-thumb) {
+  .d-tune-range input { appearance: none; background: transparent; }
+  .d-tune-range input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--d-text) var(--fill), var(--d-line-2) var(--fill)); }
+  .d-tune-range input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--d-text); }
+}
+.d-tune-color { min-height: 36px; font-size: 12px; color: var(--d-text-2); }
+.d-tune-color span:first-child { margin-right: auto; }
+.d-tune-color button, .d-tune-color label { border-radius: 6px; padding-inline: 5px; min-height: 30px; cursor: pointer; }
+.d-tune-color button[aria-pressed=true], .d-tune-color button[aria-pressed=false] + label { background: var(--d-code-bg); color: var(--d-text); }
+.d-tune-color input { padding: 0; border: none; background: transparent; width: 24px; height: 26px; cursor: pointer; }
+.d-tune > div.d-tune-footer { gap: 18px; padding-top: 14px; border-top: 1px solid var(--d-line); }
+.d-tune-footer button { min-height: 34px; color: var(--d-text-2); }
+.d-tune-footer .d-tune-copy { margin-left: auto; padding: 0 14px; border-radius: 8px; color: var(--d-surface); background: var(--tune-ink); font-weight: 500; }
+.d-tune pre { margin-top: 12px; padding: 13px; max-height: 225px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; font: 13px/1.6 var(--d-mono); background: var(--d-code-bg); border-radius: 10px; }
+@media (hover: hover) {
+  .d-tune :is(.d-tune-segments button,.d-tune-replay,.d-tune-footer button:not(.d-tune-copy)):enabled:hover { color: var(--d-text); }
+  .d-tune .d-tune-copy:hover { opacity: .9; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .d-tune-switch::before { transition: background-color .14s; }
+  .d-tune-switch::after { transition: transform .15s; }
+}
+@media (min-width: 1000px) {
+  .d-play[data-tuning] {
+    display: grid; grid-template-columns: minmax(0, 620px) minmax(360px, 1fr); align-items: start;
+    gap: 30px; max-width: 100%;
+  }
+  .d-play[data-tuning] .d-preview-stage { position: sticky; top: 76px; }
+  .d-play[data-tuning] .d-fold[inert] { display: none; }
+  .d-tune { margin-top: 4px; }
+}
+@media (max-width: 580px) {
+  .d-tune-range { min-height: 40px; }
+  .d-tune-range input { height: 40px; }
+  .d-tune .d-tune-replay, .d-tune .d-icon, .d-tune-footer button, .d-tune-segments button { min-height: 38px; }
+  .d-queue .d-now { flex-wrap: wrap; }
+  .d-queue .d-now strong { flex-basis: 100%; }
+  .d-queue .d-now button { padding-inline: 0; margin-right: 20px; }
+}
+@media (max-width: 365px) {
+  .d-tune { padding-inline: 12px; }
+  .d-tune-segments button { font-size: 11.5px; }
+  .d-tune > .d-tune-segments button:first-child { flex: .65; }
+  .d-tune > .d-tune-segments button:last-child { flex: 1.14; }
+}

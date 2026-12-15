@@ -202,6 +202,57 @@ import css from './example.module.css'
 
 `CardSlot` covers `root`, `header`, `title`, `subtitle`, `badge`, `body`, `footer`, `actions`, `button`, `primaryButton`, `input`, `slider`, `rating`, `tabs`, `tab`, `stepper`, `callout`, `stat`, `item`, `chart`, `carousel`, `collage`, `flashcards`, `menu`, `sheet`, `lightbox` and `tooltip`. Target `data-siu-part` by slot name. Primary buttons use `button` with `data-variant="primary"`. The last four slots mount on the document body and inherit the originating card’s theme, palette, font and direction. Use their own slots for extra overrides because ancestor selectors stop at the portal boundary.
 
+### Card motion
+
+Choose a preset with `motion={{ preset: 'smooth' }}` on `CardView` or `InlineCardMessage`. To try the controls in the local demo, open **Queue → Motion** or append `?panel=motion&example=live-calc` to the demo URL. **Copy config** copies a JSX `motion` prop with just the preset and your overrides. Use **Replay** to see entrance effects again.
+
+| Preset | Card behavior |
+| --- | --- |
+| `none` | Show available content immediately and disable all effects. |
+| `minimal` | A short fade and subtle interaction feedback. |
+| `smooth` | The library default. Adds height transitions, element motion and progressive trend lines. |
+| `signature` | The demo default. Adds spring growth and monochrome dots assembling into new content. |
+
+```tsx
+import { CardThemeProvider, InlineCardMessage, type CardMotion } from 'simple-intelligent-ui/react'
+
+const motion: CardMotion = {
+  preset: 'smooth',
+  speed: 1.2,
+  particles: { enabled: true, density: 0.75 },
+  charts: { duration: 900, direction: 'right-to-left' },
+  parts: { item: { particles: false } },
+}
+
+function Reply({ text, streaming }: { text: string, streaming: boolean }) {
+  return (
+    <CardThemeProvider value={{ motion }}>
+      <InlineCardMessage
+        text={text}
+        streaming={streaming}
+        motion={{ reveal: { distance: 4 } }}
+        motionByCard={{ 1: { preset: 'minimal' } }}
+      />
+    </CardThemeProvider>
+  )
+}
+```
+
+The example tunes incoming elements across the message and gives the second card a fresh `minimal` configuration. Layers merge by field from outer to inner provider, then the component’s `motion`, then `motionByCard` by zero-based card index. A new `preset` resets inherited motion settings at that layer. Use `parts.stat`, `parts.item` and `parts.chart` to override `particles` or `reveal` with a boolean. `parts.button.interactions` controls button feedback. These overrides take precedence over the corresponding family switch. `none`, `intensity: 0` and the system’s reduced-motion preference disable all effects.
+
+Each family accepts a boolean or an options object. Set `enabled: true` to turn on an effect that the preset leaves off. Times are in milliseconds before speed scaling. Durations accept 0–3000 and delays accept 0–1500. A zero duration disables that effect.
+
+| Option | Controls |
+| --- | --- |
+| Global | `speed` (0.25–4), `intensity` (0–2), `easing` (CSS ease keywords, `linear` or `cubic-bezier(…)`) |
+| `growth` | `duration`, spring `stiffness` (20–500) and `damping` (4–80) |
+| `reveal` | `duration`, `delay`, `distance` (−48 to 48 px), initial `opacity` (0–1) |
+| `particles` | `duration`, `color` (`auto` or a Canvas color), `size` (0.25–3), `density` (0.25–2), additional `speed` (0.25–4), `mode` (`assemble` or `scatter`) |
+| `charts` | `duration`, `delay`, `direction` (`left-to-right` or `right-to-left`) |
+| `interactions` | `duration`, `pressScale` (0.8–1.2) |
+
+`resolveCardMotion(options)` expands a preset into `ResolvedCardMotion` without reading browser preferences. The renderer handles reduced motion at runtime. Existing `--siu-t-*` and `--siu-ease-*` tokens remain available for CSS transitions. Motion belongs to the React host. It never changes the stream, enables early actions or evaluates a formula. The demo’s two authored calculation sequences stay in the demo.
+
 ## Running the Demo Locally
 
 This repository ships an interactive Vite playground under `demo/` with live Markdown + `<card>` editing, simulated token streaming, multi-domain presets, light/dark toggle, 390 px mobile preview, and an `onAction` / `onValuesChange` callback inspector:

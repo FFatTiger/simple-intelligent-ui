@@ -127,7 +127,11 @@ function styleSequence(root: SVGSVGElement) {
     head.dataset.appear = String(Math.round(x * .23));
   }
   const time = (y: number) => String(Math.round(160 + 2.4*y));
-  let bottom = 0;
+  // Early prefixes can contain participants or messages without loop/alt frames.
+  let bottom = 58;
+  for (const line of root.querySelectorAll<SVGLineElement>('line[data-et="message"]')) {
+    bottom = Math.max(bottom, line.y1.baseVal.value + 14);
+  }
   for (const frame of root.querySelectorAll<SVGGElement>('[data-et="control-structure"]')) {
     const [top, side, , , split] = frame.querySelectorAll<SVGLineElement>('.loopLine');
     const x = top.x1.baseVal.value - 12, y = top.y1.baseVal.value;
@@ -156,7 +160,7 @@ function styleSequence(root: SVGSVGElement) {
   }
   const labels = root.querySelectorAll<SVGTextElement>('.messageText');
   const arrow = root.querySelector<SVGMarkerElement>('marker[id$="-arrowhead"]')!;
-  arrow.querySelector('path')!.setAttribute('d','M1 1L10 5L1 9Z');
+  arrow?.querySelector('path')?.setAttribute('d','M1 1L10 5L1 9Z');
   root.querySelectorAll<SVGLineElement>('line[data-et="message"]').forEach((line, i) => {
     const y = line.y1.baseVal.value, label = labels[i];
     label.removeAttribute('dy');

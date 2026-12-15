@@ -71,13 +71,13 @@ function setSequence(root:SVGSVGElement){
     g.replaceChildren(el('rect',{class:'dg-box',x:x-width/2,y:0,width,height:y*2,rx:11}));boxLabel(g,x,y,title,16);appear(g,x*.28);
   }
   const labels=root.querySelectorAll<SVGTextElement>('.messageText');
-  let bottom=0;
+  let bottom=56;
   root.querySelectorAll<SVGLineElement>('line[data-et="message"]').forEach((line,i)=>{
     const y=line.y1.baseVal.value+i*9+6;line.setAttribute('y1',String(y));line.setAttribute('y2',String(y));bottom=Math.max(y,bottom);
     const label=labels[i];label.setAttribute('y',String(y-16));label.removeAttribute('dy');
     line.setAttribute('marker-end','url(#sequence-end)');
     const t=340+i*355;appear(label,t);appear(line,t+65);
-    if(i===labels.length-1){line.classList.add('dg-ok');label.classList.add('dg-ok');line.setAttribute('marker-end','url(#sequence-ok)');}
+    if(label.textContent==='发送取餐通知'){line.classList.add('dg-ok');label.classList.add('dg-ok');line.setAttribute('marker-end','url(#sequence-ok)');}
   });
   root.querySelectorAll('line.actor-line').forEach(l=>{l.setAttribute('y2',String(bottom+16));appear(l,165)});
   for(const kind of ['end','ok']){

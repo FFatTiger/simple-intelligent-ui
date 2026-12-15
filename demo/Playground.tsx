@@ -8,7 +8,7 @@ import { T, param, type Lang, type Strings } from "./strings.js";
 
 const queue = ["live-calc", "stats", "computed-trend", "walkthrough", "logs", "study", "compare", "care"];
 const extras = SCENE_GROUPS.flatMap(group => group.scenes.map(([id]) => id)).filter(id => !queue.includes(id));
-const holdMs = 3000;
+const holdMs = 2000;
 const streamShare = 0.62;
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const initial = queue.concat(extras).find(id => id === param("example"));

@@ -29,6 +29,8 @@ type Sprite = {
   source: Shape;
   shape: Shape;
   start: number;
+  duration: number;
+  motion: ResolvedCardMotion;
   hide?: Animation;
   width: number;
   height: number;
@@ -79,7 +81,8 @@ export function scatter(shape: Shape, intensity: number): Shape {
   };
 }
 
-function sprite(element: HTMLElement, start: number, { particles, intensity }: ResolvedCardMotion): Sprite | undefined {
+function sprite(element: HTMLElement, start: number, duration: number, motion: ResolvedCardMotion): Sprite | undefined {
+  const { particles, intensity } = motion;
   const style = getComputedStyle(element);
   if (style.visibility !== "visible" || style.filter !== "none" || !element.getClientRects().length) return;
   const size = Math.min(54, Math.max(10, parseFloat(style.fontSize)));
@@ -124,17 +127,16 @@ function sprite(element: HTMLElement, start: number, { particles, intensity }: R
   const source = matrix(size);
   source.radius *= particles.size;
   return { element, bounds, canvas, pen, start, shape,
-    source: particles.mode === "scatter" ? scatter(shape, intensity) : source, width, height, label };
+    motion, duration, source: particles.mode === "scatter" ? scatter(shape, intensity) : source, width, height, label };
 }
 
-function attach(layer: HTMLDivElement, card: HTMLElement, motion: ResolvedCardMotion) {
-  const { speed, particles, parts, intensity } = motion;
-  const rate = speed * particles.speed;
-  const duration = playbackTime(particles.duration, rate);
+function attach(layer: HTMLDivElement, card: HTMLElement) {
   const live: Sprite[] = [];
   const seen = new WeakSet<HTMLElement>();
   let frame = 0;
   let count = 0;
+  let current: ResolvedCardMotion | undefined;
+  let initial = true;
   function release(s: Sprite) {
     s.hide?.cancel();
     s.canvas.remove();
@@ -146,7 +148,8 @@ function attach(layer: HTMLDivElement, card: HTMLElement, motion: ResolvedCardMo
     const ink = rgb && rgb[0] * 0.21 + rgb[1] * 0.72 + rgb[2] * 0.07 > 135 ? "#fff" : "#000";
     for (let i = live.length - 1; i >= 0; i--) {
       const s = live[i];
-      const t = (now - s.start) / duration;
+      const { particles, intensity } = s.motion;
+      const t = (now - s.start) / s.duration;
       const rect = s.bounds.getBoundingClientRect();
       if (t >= 1 || !box.width || !rect.width || !s.element.isConnected || document.hidden ||
           (s.label && s.element.textContent?.trim() !== s.label)) {
@@ -172,19 +175,25 @@ function attach(layer: HTMLDivElement, card: HTMLElement, motion: ResolvedCardMo
     }
     if (live.length) frame = requestAnimationFrame(paint);
   }
+  function enabled(element: HTMLElement, { parts, particles }: ResolvedCardMotion) {
+    const slot = element.closest<HTMLElement>('[data-siu-part="stat"], [data-siu-part="item"], [data-siu-part="chart"]')?.dataset.siuPart;
+    return slot === "stat" || slot === "item" || slot === "chart" ? parts[slot].particles : particles.enabled;
+  }
   function collect(node: Element) {
-    if (document.hidden || node === layer || layer.contains(node) || count >= 100) return;
+    const motion = current;
+    if (!motion || document.hidden || node === layer || layer.contains(node) || count >= 100) return;
+    const rate = motion.speed * motion.particles.speed;
+    const duration = playbackTime(motion.particles.duration, rate);
     const add = (element: HTMLElement) => {
       if (seen.has(element) || live.length >= maxConcurrent || count >= 100) return;
       seen.add(element);
       if (element.closest(".hc") !== card || !element.closest(".hc-elements, .hc-head, .qs")) return;
       if (element.closest('[hidden], [inert], [aria-hidden="true"]:not(.hc-progress-track), [contenteditable], a, code, pre, textarea, select, .hc-input-wrap, .hc-slide:not(:first-child)')) return;
       if (!element.matches(graphicTargets) && element.querySelector(textTargets)) return;
-      const slot = element.closest<HTMLElement>('[data-siu-part="stat"], [data-siu-part="item"], [data-siu-part="chart"]')?.dataset.siuPart;
-      if (!(slot === "stat" || slot === "item" || slot === "chart" ? parts[slot].particles : particles.enabled)) return;
+      if (!enabled(element, motion)) return;
       const delay = Math.min(duration * 0.15, playbackTime(Math.min(100, live.length * 38), rate));
       let s: Sprite | undefined;
-      try { s = sprite(element, performance.now() + delay, motion); } catch { return; }
+      try { s = sprite(element, performance.now() + delay, duration, motion); } catch { return; }
       if (!s) return;
       // The DOM remains the source of truth. A self-expiring animation lets
       // the original ink take over even if the browser suspends the canvas.
@@ -206,7 +215,6 @@ function attach(layer: HTMLDivElement, card: HTMLElement, motion: ResolvedCardMo
       add(item);
     }
   }
-  layer.dataset.particles = "";
   const observer = new MutationObserver(changes => {
     for (const change of changes) {
       for (const added of change.addedNodes) {
@@ -215,27 +223,50 @@ function attach(layer: HTMLDivElement, card: HTMLElement, motion: ResolvedCardMo
       }
     }
   });
-  collect(card);
-  observer.observe(card, { subtree: true, childList: true });
-  return () => {
+  function stop() {
     observer.disconnect();
     if (frame) cancelAnimationFrame(frame);
+    frame = 0;
     live.forEach(release);
+    live.length = 0;
+    current = undefined;
     delete layer.dataset.particles;
-  };
+  }
+  function update(motion: ResolvedCardMotion) {
+    const { particles, parts } = motion;
+    const first = initial;
+    initial = false;
+    if (!particles.duration || !(particles.enabled || parts.stat.particles || parts.item.particles || parts.chart.particles)
+        || prefersReducedMotion() || !layer.getClientRects().length) return stop();
+    // Changing settings never re-collects existing text. New mutations use the
+    // latest settings while active dots finish with their original timing.
+    if (!current) {
+      layer.dataset.particles = "";
+      observer.observe(card, { subtree: true, childList: true });
+    }
+    current = motion;
+    for (let i = live.length - 1; i >= 0; i--) {
+      if (!enabled(live[i].element, motion)) release(live.splice(i, 1)[0]);
+    }
+    if (first) collect(card);
+  }
+  return { update, stop };
 }
 
 export function StreamDots() {
   const ref = useRef<HTMLDivElement>(null);
+  const stream = useRef<ReturnType<typeof attach> | null>(null);
   const motion = useMotion();
   const { speed, intensity, particles: p, parts } = motion;
   useBeforePaint(() => {
-    if (!p.duration || !(p.enabled || parts.stat.particles || parts.item.particles || parts.chart.particles)) return;
     const layer = ref.current;
     const card = layer?.parentElement;
-    if (!layer || !card || !layer.getClientRects().length || prefersReducedMotion() ||
-        typeof MutationObserver === "undefined" || typeof requestAnimationFrame === "undefined") return;
-    return attach(layer, card, motion);
+    if (!layer || !card || typeof MutationObserver === "undefined" || typeof requestAnimationFrame === "undefined") return;
+    const session = stream.current = attach(layer, card);
+    return () => { session.stop(); stream.current = null; };
+  }, []);
+  useBeforePaint(() => {
+    stream.current?.update(motion);
     // Streaming parents often allocate fresh option objects for every token.
   }, [speed, intensity, p.enabled, p.color, p.mode, p.speed, p.density, p.size, p.duration,
     parts.stat.particles, parts.item.particles, parts.chart.particles]);

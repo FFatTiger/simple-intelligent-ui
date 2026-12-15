@@ -131,6 +131,28 @@ it("groups paths and point markers for a shared horizontal reveal, leaving gridl
   expect(render(text + '</card>', false)).not.toContain('data-drawing');
 });
 
+it("keeps computed trend guides through a closed card until the reply ends", () => {
+  const text = '<card title="Cost"><slider name="x" label="X"/><trend x="x" title="Curve" from="0" to="100"><series value="{x*x}"/></trend>';
+  const closed = text + '</card>\nTrailing text';
+  const sample = vi.spyOn(sampling, "sample"), evaluate = vi.spyOn(expression, "evaluateAst");
+  try {
+    for (const prefix of [text, closed, closed + ' still streaming']) {
+      const html = render(prefix);
+      expect(html).toContain("hc-trend-guides");
+      expect(html).toContain("Curve");
+      expect(html).not.toMatch(/hc-trend-svg|hc-empty/);
+    }
+    const off = renderToStaticMarkup(<InlineCardMessage text={closed} formulas={false} />);
+    expect(off).not.toMatch(/hc-trend-guides|hc-trend-svg/);
+    expect(sample).not.toHaveBeenCalled();
+    expect(evaluate).not.toHaveBeenCalled();
+    const complete = render(closed, false);
+    expect(complete).not.toContain("hc-trend-guides");
+    expect(complete).toContain("hc-trend-svg");
+    expect(sample).toHaveBeenCalledOnce();
+  } finally { vi.restoreAllMocks(); }
+});
+
 it("keeps the chart title and never evaluates even a closed card in a streaming reply", () => {
   const text = '<card title="Cost"><slider name="x" label="X"/><when test="{x < 0}">hidden branch</when><trend x="x" title="Curve" from="0" to="100">';
   const done = text + '<series value="{x*x}"/></trend></card>';

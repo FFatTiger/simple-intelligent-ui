@@ -778,7 +778,7 @@
 }
 .hc .hc-trend-guides i { border-top: 1px dashed currentColor; opacity: .12; transform-origin: var(--_siu-grid-origin, left); }
 @media (prefers-reduced-motion: no-preference) {
-  .hc .hc-trend-guides i {
+  .hc[data-streaming] .hc-trend-guides i {
     animation: var(--_siu-guides, hc-trend-grid-in calc(var(--_siu-draw-time) * .413) var(--_siu-easing, ease-out) backwards);
   }
   .hc .hc-trend-guides i:nth-child(2) { animation-delay: calc(var(--_siu-draw-time) * .052); }

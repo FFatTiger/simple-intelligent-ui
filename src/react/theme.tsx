@@ -3,10 +3,12 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
+import { playbackTime, resolveCardMotion, resolveMotionLayers, type CardMotion, type ResolvedCardMotion } from "./motion.js";
 import type { CardViewProps } from "./CardView.js";
 
 export type CardSlot =
@@ -41,18 +43,81 @@ export type CardStyle = CSSProperties & Partial<Record<`--siu-${string}`, string
 export type CardClassNames = Partial<Record<CardSlot, string>>;
 export type CardStyles = Partial<Record<CardSlot, CardStyle>>;
 export interface Appearance {
+  motion?: CardMotion;
   style?: CardStyle;
   classNames?: CardClassNames;
   styles?: CardStyles;
 }
-export type CardTheme = Pick<CardViewProps, "classNames" | "styles" | "renderMarkdown" | "renderIcon" | "messages">;
+export type CardTheme = Pick<CardViewProps, "motion" | "classNames" | "styles" | "renderMarkdown" | "renderIcon" | "messages">;
 const Themes = createContext<readonly CardTheme[]>([]);
 export function CardThemeProvider({ value, children }: { value: CardTheme; children: ReactNode }) {
   const parents = useContext(Themes);
   return <Themes.Provider value={[...parents, value]}>{children}</Themes.Provider>;
 }
+const reduceQuery = "(prefers-reduced-motion: reduce)";
+export const prefersReducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.(reduceQuery)?.matches;
+function subscribeMotion(sync: () => void) {
+  const media = window.matchMedia?.(reduceQuery);
+  if (!media) return () => {};
+  if (media.addEventListener) {
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }
+  media.addListener?.(sync);
+  return () => media.removeListener?.(sync);
+}
+
+// Portal roots receive their own switches and timings. They must not depend on
+// an ancestor .hc or on globals written by a different instance.
+function motionProps({ motion, customEase, customTime }: ReturnType<typeof resolveMotionLayers>, streaming: boolean) {
+  const { preset, speed, intensity, reveal, charts, interactions, parts } = motion;
+  const ui = interactions.enabled && interactions.duration > 0;
+  const buttons = parts.button.interactions && interactions.duration > 0;
+  const ms = (n: number) => `${playbackTime(n, speed)}ms`;
+  const vars: Record<string, string | number> = {};
+  if (customEase) vars["--_siu-easing"] = customEase;
+  if (customTime) vars["--_siu-ui-time"] = ms(interactions.duration);
+  if (speed !== 1) vars["--_siu-rate"] = 1 / speed;
+  if (intensity !== 1) vars["--_siu-intensity"] = intensity;
+  if (intensity !== 1 || interactions.pressScale !== 0.97) {
+    vars["--_siu-press"] = 1 + (interactions.pressScale - 1) * intensity;
+  }
+  if (streaming) {
+    vars["--_siu-enter-time"] = ms(reveal.duration);
+    vars["--_siu-enter-delay"] = ms(reveal.delay);
+    vars["--_siu-enter-distance"] = `${intensity * reveal.distance}px`;
+    vars["--_siu-enter-opacity"] = intensity === 1 ? reveal.opacity : Math.max(0, 1 - intensity * (1 - reveal.opacity));
+    vars["--_siu-enter-scale"] = reveal.distance === 0 ? 1 : 1 - intensity * 0.015;
+    vars["--_siu-pop-scale"] = reveal.distance === 0 ? 1 : 1 - intensity * (preset === "signature" ? 0.04 : 0.015);
+    if (!showReveal(motion)) vars["--_siu-enter"] = "none";
+    vars["--_siu-draw-time"] = ms(charts.duration);
+    vars["--_siu-draw-delay"] = ms(charts.delay);
+    if (!charts.enabled || !charts.duration) vars["--_siu-guides"] = "none";
+    if (charts.direction === "right-to-left") {
+      vars["--_siu-draw-start"] = "inset(0 0 0 100%)";
+      vars["--_siu-grid-origin"] = "right";
+    }
+  }
+  return {
+    vars,
+    attrs: {
+      "data-siu-motion": preset === "none" || !intensity ? "none" : preset,
+      "data-siu-ui": ui ? undefined : "off",
+      "data-siu-buttons": buttons ? undefined : "off",
+    },
+  };
+}
+function showReveal(motion: ResolvedCardMotion) {
+  return motion.reveal.enabled && motion.reveal.duration > 0;
+}
+
 export function useTheme(props: CardViewProps) {
   const layers = [...useContext(Themes), props];
+  const reduced = useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false);
+  const settings = resolveMotionLayers(reduced ? [{ preset: "none" }] : layers.map(layer => layer.motion));
+  const { motion } = settings;
+  const rootMotion = motionProps(settings, true);
+  const overlayMotion = motionProps(settings, false);
   const renderers: CardTheme = {};
   for (const layer of layers) {
     if (layer.renderMarkdown) renderers.renderMarkdown = layer.renderMarkdown;
@@ -69,17 +134,27 @@ export function useTheme(props: CardViewProps) {
         Object.assign(style, layer.styles?.[key]);
       }
     if (slot === "root") Object.assign(style, props.style);
+    const scope = slot === "root" ? rootMotion :
+      slot === "menu" || slot === "sheet" || slot === "lightbox" || slot === "tooltip" ? overlayMotion : undefined;
+    if (scope) Object.assign(style, scope.vars);
+    if (slot === "stat" || slot === "item" || slot === "chart") {
+      const enabled = motion.parts[slot].reveal && motion.reveal.duration > 0;
+      if (enabled !== showReveal(motion)) Object.assign(style, { "--_siu-enter": enabled ? "initial" : "none" });
+    }
     return {
       className: classes.filter(Boolean).join(" "),
       style: Object.keys(style).length ? style : undefined,
       "data-siu-part": slot,
       "data-variant": primary ? "primary" : undefined,
+      ...scope?.attrs,
     };
   }
-  return { part, renderers };
+  return { part, renderers, motion };
 }
 type Part = ReturnType<typeof useTheme>["part"];
-export const InstanceTheme = createContext<{ part: Part; root: RefObject<HTMLElement | null> } | null>(null);
+export const InstanceTheme = createContext<{ part: Part; motion: ResolvedCardMotion; root: RefObject<HTMLElement | null> } | null>(null);
+const defaults = resolveCardMotion();
+export const useMotion = () => useContext(InstanceTheme)?.motion ?? defaults;
 export const usePart = (): Part =>
   useContext(InstanceTheme)?.part ??
   ((slot, base = "") => ({ className: base, style: undefined, "data-siu-part": slot, "data-variant": undefined }));

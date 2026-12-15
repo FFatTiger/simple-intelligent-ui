@@ -1,17 +1,23 @@
-import { useEffect, useState, useId, type ReactNode } from "react";
+import { useRef, useState, useId, type ReactNode } from "react";
+import { useBeforePaint, useMotion } from "./theme.js";
 import { CardIcon } from "./icons.js";
 
-function usePresence(open: boolean, ms: number): boolean {
+function usePresence(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(open);
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-      return;
-    }
+  const { interactions, speed } = useMotion();
+  useBeforePaint(() => {
+    if (open) return setMounted(true);
+    if (!mounted) return;
+    const el = ref.current;
+    // Read the transition after CSS token resolution, including host --siu-t-mid.
+    const duration = el && interactions.enabled ? getComputedStyle(el).transitionDuration.split(",")[0] : "0s";
+    const ms = parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
+    if (!(ms > 0)) return setMounted(false);
     const timer = setTimeout(() => setMounted(false), ms);
     return () => clearTimeout(timer);
-  }, [open, ms]);
-  return open || mounted;
+  }, [open, mounted, speed, interactions.enabled, interactions.duration]);
+  return { ref, present: open || mounted };
 }
 
 /** Expandable disclosure panel used for `<details>` inside cards. */
@@ -35,7 +41,7 @@ export function CardDisclosure({
   keepMounted?: boolean;
 }) {
   const id = useId();
-  const present = usePresence(open, 180);
+  const { ref, present } = usePresence(open);
   const mounted = keepMounted || present;
 
   return (
@@ -55,7 +61,7 @@ export function CardDisclosure({
         </span>
       </button>
       {children !== undefined ? (
-        <div id={id} className={`expand${open ? " open" : ""}`} inert={!open}>
+        <div ref={ref} id={id} className={`expand${open ? " open" : ""}`} inert={!open}>
           {mounted ? <div>{typeof children === "function" ? children() : children}</div> : null}
         </div>
       ) : null}

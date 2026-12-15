@@ -89,6 +89,40 @@
   --_siu-shadow: var(--siu-shadow, rgba(0, 0, 0, 0.45));
 }
 
+/* Keep legacy timing tokens as the fallback. Explicit host durations replace
+   the individual timings. Portal roots use the same variables as the card. */
+:where(.hc, .hc-card-menu, .hc-sheet-mask, .hc-chart-tip, .hc-lightbox) {
+  --_siu-rate: 1;
+  --_siu-intensity: 1;
+  --_siu-press: .97;
+  --_siu-easing: initial;
+  --_siu-ui-time: initial;
+  --_siu-ui-animation: initial;
+  --_siu-enter: initial;
+  --_siu-guides: initial;
+  --_siu-grid-origin: initial;
+  --_siu-draw-start: initial;
+  --_siu-ui-in: var(--_siu-easing, var(--_siu-ease-in, ease-out));
+  --_siu-ui-out: var(--_siu-easing, var(--_siu-ease-out, ease-in));
+  --_siu-ui-ease: var(--_siu-easing, ease);
+  --_siu-ui-fast: var(--_siu-ui-time, calc(var(--_siu-t-fast, 120ms) * var(--_siu-rate)));
+  --_siu-ui-mid: var(--_siu-ui-time, calc(var(--_siu-t-mid, 180ms) * var(--_siu-rate)));
+  --_siu-ui-slow: var(--_siu-ui-time, calc(var(--_siu-t-slow, 240ms) * var(--_siu-rate)));
+  --_siu-ui-140: var(--_siu-ui-time, calc(140ms * var(--_siu-rate)));
+  --_siu-ui-150: var(--_siu-ui-time, calc(150ms * var(--_siu-rate)));
+  --_siu-ui-160: var(--_siu-ui-time, calc(160ms * var(--_siu-rate)));
+  --_siu-ui-170: var(--_siu-ui-time, calc(170ms * var(--_siu-rate)));
+  --_siu-ui-180: var(--_siu-ui-time, calc(180ms * var(--_siu-rate)));
+  --_siu-ui-200: var(--_siu-ui-time, calc(200ms * var(--_siu-rate)));
+  --_siu-ui-220: var(--_siu-ui-time, calc(220ms * var(--_siu-rate)));
+  --_siu-ui-240: var(--_siu-ui-time, calc(240ms * var(--_siu-rate)));
+  --_siu-ui-260: var(--_siu-ui-time, calc(260ms * var(--_siu-rate)));
+  --_siu-ui-280: var(--_siu-ui-time, calc(280ms * var(--_siu-rate)));
+  --_siu-ui-320: var(--_siu-ui-time, calc(320ms * var(--_siu-rate)));
+  --_siu-ui-800: var(--_siu-ui-time, calc(800ms * var(--_siu-rate)));
+  --_siu-ui-1600: var(--_siu-ui-time, min(6000ms, 1600ms * var(--_siu-rate)));
+}
+
 /* Scoped element resets so cards render consistently without affecting host elements */
 :where(.hc, .hc-card-menu, .hc-sheet-mask),
 :where(.hc, .hc-card-menu, .hc-sheet-mask) * {
@@ -102,7 +136,7 @@
   padding: 0;
   cursor: pointer;
   text-align: left;
-  transition: transform var(--_siu-t-mid) var(--_siu-ease-in);
+  transition: transform var(--_siu-ui-mid) var(--_siu-ui-in);
 }
 :where(.hc) input,
 :where(.hc) textarea {
@@ -128,7 +162,7 @@
   border: 0;
 }
 .hc .spin {
-  animation: hc-spin 0.8s linear infinite;
+  animation: var(--_siu-ui-animation, hc-spin var(--_siu-ui-800) linear infinite);
 }
 
 @keyframes hc-spin {
@@ -145,7 +179,7 @@
   from { opacity: 0; transform: scale(0.96); }
 }
 @keyframes hc-sheet-up {
-  from { opacity: 0; transform: translateY(40px); }
+  from { opacity: 0; transform: translateY(calc(40px * var(--_siu-intensity))); }
 }
 
 /* Scoped primitive controls inside cards (standalone-safe) */
@@ -174,7 +208,7 @@
   .hc .hob-btn:not(:disabled):hover { background: var(--_siu-sel); }
   .hc .hob-btn.hob-btn-primary:not(:disabled):hover { opacity: .85; background: var(--_siu-user); }
 }
-.hc .hob-btn:not(:disabled):active { transform: scale(.97); transition-duration: var(--_siu-t-fast); transition-timing-function: var(--_siu-ease-in); }
+.hc .hob-btn:not(:disabled):active { transform: scale(var(--_siu-press)); transition-duration: var(--_siu-ui-fast); transition-timing-function: var(--_siu-ui-in); }
 .hc .hob-btn:disabled { opacity: .4; cursor: default; }
 .hc .hob-btn:focus-visible { outline: 2px solid var(--_siu-accent); outline-offset: 2px; }
 
@@ -213,12 +247,12 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows var(--_siu-t-mid) var(--_siu-ease-out), opacity var(--_siu-t-mid) var(--_siu-ease-out);
+  transition: grid-template-rows var(--_siu-ui-mid) var(--_siu-ui-out), opacity var(--_siu-ui-mid) var(--_siu-ui-out);
 }
 .hc .expand.open {
   grid-template-rows: 1fr;
   opacity: 1;
-  transition-timing-function: var(--_siu-ease-in);
+  transition-timing-function: var(--_siu-ui-in);
 }
 .hc .expand > div { min-height: 0; overflow: hidden; }
 
@@ -237,12 +271,12 @@
   background: var(--_siu-field);
   color: var(--_siu-text);
   text-align: left;
-  transition: background-color var(--_siu-t-fast) var(--_siu-ease-in);
+  transition: background-color var(--_siu-ui-fast) var(--_siu-ui-in);
 }
 .hc .disclosure-label { flex: 1; min-width: 0; }
 .hc .disclosure-end { display: inline-flex; align-items: center; gap: var(--_siu-sp-4); flex: none; color: var(--_siu-text3); }
 .hc .disclosure-count { color: var(--_siu-text3); font-size: var(--_siu-fs-sm); white-space: nowrap; }
-.hc .disclosure-arrow { color: var(--_siu-text3); transition: transform var(--_siu-t-mid) var(--_siu-ease-in); }
+.hc .disclosure-arrow { color: var(--_siu-text3); transition: transform var(--_siu-ui-mid) var(--_siu-ui-in); }
 .hc .disclosure.open > .disclosure-row .disclosure-arrow { transform: rotate(180deg); }
 .hc .disclosure-row:not(:disabled):active { transform: none; background: color-mix(in srgb, var(--_siu-text) var(--_siu-tint-1), var(--_siu-field)); }
 @media (hover: hover) {
@@ -250,8 +284,47 @@
 }
 .hc .disclosure-row:disabled { cursor: default; opacity: .65; }
 
-/* Keep the sheen on its own clipped layer so controls retain their focus rings. */
+/* Stream entry is independent of user interactions and chart drawing. A part
+   can override the inherited switch without adding markup or changing layout. */
+@keyframes hc-stream-in {
+  from { opacity: var(--_siu-enter-opacity); transform: translateY(var(--_siu-enter-distance)) scale(var(--_siu-enter-scale)); }
+}
+@keyframes hc-stream-pop {
+  from { opacity: var(--_siu-enter-opacity); transform: translateY(calc(var(--_siu-enter-distance) * .6)) scale(var(--_siu-pop-scale)); }
+}
 .hc[data-streaming="true"] { position: relative; }
+.hc[data-streaming="true"] :is(
+  .hc-head, .qs,
+  .hc-elements > :not(.hc-items, .hc-stats, .hc-stats-grid, .hc-group, .hc-collage, .hc-list, .hc-md),
+  .hc-item,
+  .hc-share-row,
+  .hc-bars-row,
+  .hc-tl-event,
+  .hc-checker,
+  .hc-step,
+  .hc-collapse,
+  .hc-table tbody tr,
+  .hc-md > *,
+  .hc-list > .hc-between,
+  .hc-list > .hc-meter,
+  .hc-step-footer
+) {
+  animation: var(--_siu-enter, hc-stream-in var(--_siu-enter-time) var(--_siu-easing, var(--_siu-ease-in)) var(--_siu-enter-delay) backwards);
+}
+.hc[data-streaming="true"] :is(
+  .hc-stat,
+  .hc-slide,
+  .hc-preview,
+  .hc-tablist > button,
+  .hc-column
+) {
+  animation: var(--_siu-enter, hc-stream-pop var(--_siu-enter-time) var(--_siu-easing, var(--_siu-ease-in)) var(--_siu-enter-delay) backwards);
+}
+.hc[data-stream-reveal~="actions"] :is(.hc-actions, .hc-slide-content > .hob-btn),
+.hc[data-stream-reveal~="condition"] .hc-when-enter[data-entry="stream"] > *,
+.hc[data-stream-reveal~="trend"] .hc-trend[data-computed="true"] :is(.hc-trend-yaxis, .hc-trend-xaxis, .hc-trend-legend, .hc-trend-cols) {
+  animation: var(--_siu-enter, hc-stream-in var(--_siu-enter-time) var(--_siu-easing, var(--_siu-ease-in)) var(--_siu-enter-delay) backwards);
+}
 .hc-skeleton-title { display: inline-block; height: 1em; }
 .hc[data-streaming="true"] > .hc-elements:empty { min-height: 16px; }
 .hc .hc-pending-curve { padding-bottom: 20px; }
@@ -259,14 +332,18 @@
   position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
   pointer-events: none; z-index: 3;
 }
-.hc .hc-stream-sheen::before {
+.hc .hc-stream-dots {
+  position: absolute; inset: 0 auto auto 0; pointer-events: none; max-width: none;
+}
+/* Only legacy renderers without a motion policy use the old fallback. */
+.hc:not([data-siu-motion]) .hc-stream-sheen:not([data-particles])::before {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(110deg, transparent 12%, rgb(106 91 70 / 2%) 35%,
     rgb(106 91 70 / 5%) 50%, rgb(106 91 70 / 2%) 65%, transparent 88%);
   animation: hc-sheen 2.1s ease-in-out infinite;
 }
-:is(.dark, [data-theme="dark"]) .hc .hc-stream-sheen::before,
-.hc[data-theme="dark"] .hc-stream-sheen::before {
+:is(.dark, [data-theme="dark"]) .hc:not([data-siu-motion]) .hc-stream-sheen::before,
+.hc[data-theme="dark"]:not([data-siu-motion]) .hc-stream-sheen::before {
   background: linear-gradient(110deg, transparent 12%, rgb(255 255 255 / 3%) 35%,
     rgb(255 255 255 / 6.5%) 50%, rgb(255 255 255 / 3%) 65%, transparent 88%);
 }
@@ -274,7 +351,7 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
 }
-.hc[data-streaming="true"] .hc-media-img.loading { animation: none; background: none; }
+.hc .hc-media-img.loading { animation: none; background: none; }
 @media (prefers-reduced-motion: reduce) {
   .hc .hc-stream-sheen { display: none; }
 }
@@ -346,7 +423,7 @@
 /* Tables */
 .hc .hc-table-shell { position: relative; }
 .hc .hc-table-shell::before,
-.hc .hc-table-shell::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 2; width: 32px; pointer-events: none; opacity: 0; transition: opacity var(--_siu-t-fast) var(--_siu-ease-in); }
+.hc .hc-table-shell::after { content: ""; position: absolute; top: 0; bottom: 0; z-index: 2; width: 32px; pointer-events: none; opacity: 0; transition: opacity var(--_siu-ui-fast) var(--_siu-ui-in); }
 .hc .hc-table-shell::before { left: 0; background: linear-gradient(to right, var(--hc-surface) 16%, transparent); }
 .hc .hc-table-shell::after { right: 0; background: linear-gradient(to left, var(--hc-surface) 16%, transparent); }
 .hc .hc-table-shell.more-left::before,
@@ -362,7 +439,7 @@
 .hc .hc-table th.num, .hc .hc-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hc .hc-table th.num + th:not(.num), .hc .hc-table td.num + td:not(.num) { padding-left: var(--_siu-sp-8); }
 .hc .hc-table-switch { width: 32px; height: 19px; padding: 0; border-radius: var(--_siu-r-pill); background: var(--_siu-text3); }
-.hc .hc-table-switch span { display: block; width: 14px; height: 14px; margin: var(--_siu-sp-1); border-radius: 50%; background: var(--_siu-bg); transition: transform .15s ease; }
+.hc .hc-table-switch span { display: block; width: 14px; height: 14px; margin: var(--_siu-sp-1); border-radius: 50%; background: var(--_siu-bg); transition: transform var(--_siu-ui-150) var(--_siu-ui-ease); }
 .hc .hc-table-switch.on { background: var(--_siu-text); }
 .hc .hc-table-switch.on span { transform: translateX(13px); }
 
@@ -690,6 +767,35 @@
   flex-direction: column;
   gap: var(--_siu-sp-3);
 }
+/* The grid can open while a formula is pending. Only the renderer supplies
+   actual data, so no sample values or speculative paths are drawn here. */
+.hc .hc-trend-guides {
+  height: 168px;
+  padding: 26px 4px 10px clamp(40px, 12%, 58px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.hc .hc-trend-guides i { border-top: 1px dashed currentColor; opacity: .12; transform-origin: var(--_siu-grid-origin, left); }
+@media (prefers-reduced-motion: no-preference) {
+  .hc[data-streaming] .hc-trend-guides i {
+    animation: var(--_siu-guides, hc-trend-grid-in calc(var(--_siu-draw-time) * .413) var(--_siu-easing, ease-out) backwards);
+  }
+  .hc .hc-trend-guides i:nth-child(2) { animation-delay: calc(var(--_siu-draw-time) * .052); }
+  .hc .hc-trend-guides i:nth-child(3) { animation-delay: calc(var(--_siu-draw-time) * .104); }
+  .hc .hc-trend-guides i:nth-child(4) { animation-delay: calc(var(--_siu-draw-time) * .156); }
+  @keyframes hc-trend-grid-in { from { opacity: 0; transform: scaleX(0); } }
+  .hc .hc-trend[data-drawing] .hc-trend-data {
+    animation: hc-trend-draw var(--_siu-draw-time) var(--_siu-easing, cubic-bezier(.32,.12,.42,1))
+      calc(var(--_siu-draw-delay) + var(--_siu-draw-offset)) backwards;
+  }
+  .hc .hc-trend[data-drawing] .hc-trend-current-label {
+    animation: hc-trend-caption calc(var(--_siu-draw-time) * .143) var(--_siu-easing, ease-out)
+      calc(var(--_siu-draw-delay) + var(--_siu-draw-time) * .738 + var(--_siu-draw-offset)) backwards;
+  }
+  @keyframes hc-trend-draw { from { clip-path: var(--_siu-draw-start, inset(0 100% 0 0)); } to { clip-path: inset(0); } }
+  @keyframes hc-trend-caption { from { opacity: 0; } }
+}
 .hc .hc-trend-title { font-size: var(--_siu-fs-md); font-weight: 500; color: var(--_siu-text); }
 .hc .hc-trend-body { position: relative; width: 100%; }
 .hc .hc-trend-svg { display: block; }
@@ -863,7 +969,7 @@
 .hc .hc-label b { color: var(--_siu-accent); margin-left: var(--_siu-sp-3); }
 .hc .hc-options { display: flex; flex-wrap: wrap; gap: var(--_siu-sp-3); }
 .hc .hc-option-rows { display: flex; flex-direction: column; gap: var(--_siu-sp-1); padding: var(--_siu-sp-2); border-radius: var(--_siu-r-lg); background: var(--_siu-field); }
-.hc .hc-option-row { display: flex; align-items: center; justify-content: space-between; gap: var(--_siu-sp-5); width: 100%; min-height: 38px; padding: var(--_siu-sp-4) var(--_siu-sp-5); border-radius: var(--_siu-r-md); background: transparent; color: var(--_siu-text); font: inherit; font-size: var(--_siu-fs-base); line-height: 1.45; text-align: left; transition: background-color var(--_siu-t-fast) var(--_siu-ease-in); }
+.hc .hc-option-row { display: flex; align-items: center; justify-content: space-between; gap: var(--_siu-sp-5); width: 100%; min-height: 38px; padding: var(--_siu-sp-4) var(--_siu-sp-5); border-radius: var(--_siu-r-md); background: transparent; color: var(--_siu-text); font: inherit; font-size: var(--_siu-fs-base); line-height: 1.45; text-align: left; transition: background-color var(--_siu-ui-fast) var(--_siu-ui-in); }
 .hc .hc-option-row-main { display: flex; align-items: center; gap: var(--_siu-sp-4); min-width: 0; flex: 1; }
 .hc .hc-radio-dot {
   flex: none;
@@ -874,7 +980,7 @@
   background: transparent;
   display: grid;
   place-items: center;
-  transition: border-color var(--_siu-t-fast) var(--_siu-ease-in), background-color var(--_siu-t-fast) var(--_siu-ease-in);
+  transition: border-color var(--_siu-ui-fast) var(--_siu-ui-in), background-color var(--_siu-ui-fast) var(--_siu-ui-in);
 }
 .hc .hc-radio-dot.on {
   border-color: var(--_siu-text);
@@ -897,7 +1003,7 @@
   color: var(--_siu-bg);
   display: grid;
   place-items: center;
-  transition: border-color var(--_siu-t-fast) var(--_siu-ease-in), background-color var(--_siu-t-fast) var(--_siu-ease-in);
+  transition: border-color var(--_siu-ui-fast) var(--_siu-ui-in), background-color var(--_siu-ui-fast) var(--_siu-ui-in);
 }
 .hc .hc-check-box.on {
   border-color: var(--_siu-text);
@@ -956,7 +1062,7 @@
   box-shadow:var(--siu-overlay-shadow,0 8px 28px rgba(0, 0, 0, 0.16));
   border: 1px solid var(--_siu-line);
   transform-origin: top left;
-  animation: hc-popup-in var(--_siu-t-mid) var(--_siu-ease-in);
+  animation: var(--_siu-ui-animation, hc-popup-in var(--_siu-ui-mid) var(--_siu-ui-in));
 }
 :is(.dark, [data-theme="dark"]) .hc-card-menu,
 .hc-card-menu[data-theme="dark"] {
@@ -1009,7 +1115,7 @@
 .hc .hc-area { min-height: 112px; resize: none; }
 .hc .hc-checker { display: flex; align-items: center; justify-content: space-between; gap: var(--_siu-sp-5); min-height: 38px; padding: var(--_siu-sp-4) var(--_siu-sp-6); border-radius: var(--_siu-r-md); background: var(--_siu-field); font-size: var(--_siu-fs-base); }
 .hc .hc-checker input { appearance: none; position: relative; width: 32px; height: 19px; margin: 0; border-radius: var(--_siu-r-pill); background: var(--_siu-text3); accent-color: var(--_siu-text); }
-.hc .hc-checker input::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 14px; height: 14px; border-radius: 50%; background: var(--_siu-bg); transition: transform .15s ease; }
+.hc .hc-checker input::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 14px; height: 14px; border-radius: 50%; background: var(--_siu-bg); transition: transform var(--_siu-ui-150) var(--_siu-ui-ease); }
 .hc .hc-checker input:checked { background: var(--_siu-text); }
 .hc .hc-checker input:checked::after { transform: translateX(13px); }
 
@@ -1072,7 +1178,7 @@
   backdrop-filter: blur(4px);
   overscroll-behavior: contain;
   touch-action: none;
-  animation: hc-fade-in var(--_siu-t-mid) var(--_siu-ease-in);
+  animation: var(--_siu-ui-animation, hc-fade-in var(--_siu-ui-mid) var(--_siu-ui-in));
 }
 :is(.dark, [data-theme="dark"]) .hc-sheet-mask,
 .hc-sheet-mask[data-theme="dark"] {
@@ -1088,7 +1194,7 @@
   box-shadow:var(--siu-overlay-shadow,0 -8px 32px var(--_siu-shadow));
   padding-bottom: max(var(--_siu-sp-7), env(safe-area-inset-bottom, 0px));
   touch-action: auto;
-  animation: hc-sheet-up var(--_siu-t-slow) var(--_siu-ease-in);
+  animation: var(--_siu-ui-animation, hc-sheet-up var(--_siu-ui-slow) var(--_siu-ui-in));
 }
 :is(.dark, [data-theme="dark"]) .hc-sheet-mask .hc-sheet,
 .hc-sheet-mask[data-theme="dark"] .hc-sheet {
@@ -1430,7 +1536,7 @@
 .hc .hc-img { width: 100%; aspect-ratio: 16/10; }
 .hc .hc-media-img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; }
 .hc .hc-img .hc-media-img { object-fit: contain; }
-.hc-media-img.loading { background: linear-gradient(110deg, transparent 30%, color-mix(in srgb,var(--_siu-text) 9%, transparent) 48%, transparent 66%); background-size: 200% 100%; animation: hc-shimmer 1.6s linear infinite; }
+.hc-media-img.loading { background: linear-gradient(110deg, transparent 30%, color-mix(in srgb,var(--_siu-text) 9%, transparent) 48%, transparent 66%); background-size: 200% 100%; animation: var(--_siu-ui-animation, hc-shimmer var(--_siu-ui-1600) linear infinite); }
 .hc .hc-img-failure { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .hc .hc-img-failure .hc-img-error { padding: 0 4px; gap: 3px; line-height: 1.25; }
 .hc .hc-img-failure .hc-img-more { position: static; padding: 2px 8px; border-radius: var(--_siu-r-pill); font-size: 13px; line-height: 1.3; background: var(--_siu-user); color: var(--_siu-utext); }
@@ -1447,7 +1553,7 @@
   width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
   color: var(--_siu-text); background: rgb(255 255 255 / 90%); backdrop-filter: blur(6px);
   border: 1px solid color-mix(in srgb, var(--_siu-text) 14%, transparent);
-  box-shadow: 0 2px 9px var(--_siu-shadow); transition: opacity .18s ease, border-color .18s ease;
+  box-shadow: 0 2px 9px var(--_siu-shadow); transition: opacity var(--_siu-ui-180) var(--_siu-ui-ease), border-color var(--_siu-ui-180) var(--_siu-ui-ease);
 }
 .hc .hc-carousel-arrow::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 :is(.dark, [data-theme="dark"]) .hc .hc-carousel-arrow,
@@ -1593,59 +1699,59 @@
 .hc .hc-tab-pill {
   position: absolute; inset: 3px auto 3px 0; pointer-events: none; border-radius: 10px;
   background: var(--hc-surface); box-shadow: 0 1px 3px var(--_siu-shadow);
-  transition: transform 200ms var(--_siu-ease-in), width 200ms var(--_siu-ease-in);
+  transition: transform var(--_siu-ui-200) var(--_siu-ui-in), width var(--_siu-ui-200) var(--_siu-ui-in);
 }
 :is(.dark,[data-theme="dark"]) .hc .hc-tab-pill, .hc[data-theme="dark"] .hc-tab-pill {
   background: color-mix(in srgb, var(--_siu-field) 90%, var(--_siu-text));
 }
-.hc .hc-tabs [role="tab"] { position: relative; transition: color 150ms ease; }
+.hc .hc-tabs [role="tab"] { position: relative; transition: color var(--_siu-ui-150) var(--_siu-ui-ease); }
 .hc .hc-tabs [role="tab"][aria-selected="false"] { color: var(--_siu-text2); }
 .hc .hc-tabs .hc-tablist[data-measured] [role="tab"][aria-selected="true"] { background-color: transparent; }
 .hc .hc-stepper [role="tab"] {
-  transition: background-color var(--_siu-t-mid) ease, color var(--_siu-t-mid) ease,
-    border-color var(--_siu-t-mid) ease, box-shadow var(--_siu-t-mid) ease;
+  transition: background-color var(--_siu-ui-mid) var(--_siu-ui-ease), color var(--_siu-ui-mid) var(--_siu-ui-ease),
+    border-color var(--_siu-ui-mid) var(--_siu-ui-ease), box-shadow var(--_siu-ui-mid) var(--_siu-ui-ease);
 }
 .hc .hc-stepper [role="tab"]::after {
-  transform: scaleY(.67); transition: transform 220ms var(--_siu-ease-in), background-color 220ms ease;
+  transform: scaleY(.67); transition: transform var(--_siu-ui-220) var(--_siu-ui-in), background-color var(--_siu-ui-220) var(--_siu-ui-ease);
 }
 .hc .hc-stepper [role="tab"][data-reached=true]::after { transform: scaleY(1); }
 @keyframes hc-panel-in {
-  from { opacity: 0; transform: translateX(var(--_siu-offset)); }
+  from { opacity: 0; transform: translateX(calc(var(--_siu-offset) * var(--_siu-intensity))); }
   to { opacity: 1; transform: translateX(0); }
 }
-.hc .hc-tabs { --_siu-shift: 10px; --_siu-panel-time: var(--_siu-t-mid); }
+.hc .hc-tabs { --_siu-shift: 10px; --_siu-panel-time: var(--_siu-ui-mid); }
 .hc .hc-stepper { --_siu-shift: 12px; }
 .hc .hc-pages { --_siu-shift: 14px; }
 .hc [data-direction] {
   --_siu-offset: var(--_siu-shift);
-  animation: hc-panel-in var(--_siu-panel-time,200ms) var(--_siu-ease-in);
+  animation: var(--_siu-ui-animation, hc-panel-in var(--_siu-panel-time,var(--_siu-ui-200)) var(--_siu-ui-in));
 }
 .hc [data-direction="back"] { --_siu-offset: calc(-1 * var(--_siu-shift)); }
 
 /* A single live face keeps the answer out of the DOM until the user flips. */
-@keyframes hc-turn-front { from { opacity: .25; transform: perspective(900px) rotateY(-78deg) scale(.97); } }
-@keyframes hc-turn-back { from { opacity: .25; transform: perspective(900px) rotateY(78deg) scale(.97); } }
-@keyframes hc-deal { from { opacity: 0; transform: translateX(16px) scale(.985); } }
-@keyframes hc-lift { from { opacity: 0; transform: translateY(4px); } }
-.hc .hc-face { transition: scale var(--_siu-t-fast) var(--_siu-ease-in); }
+@keyframes hc-turn-front { from { opacity: .25; transform: perspective(900px) rotateY(calc(-78deg * var(--_siu-intensity))) scale(.97); } }
+@keyframes hc-turn-back { from { opacity: .25; transform: perspective(900px) rotateY(calc(78deg * var(--_siu-intensity))) scale(.97); } }
+@keyframes hc-deal { from { opacity: 0; transform: translateX(calc(16px * var(--_siu-intensity))) scale(.985); } }
+@keyframes hc-lift { from { opacity: 0; transform: translateY(calc(4px * var(--_siu-intensity))); } }
+.hc .hc-face { transition: scale var(--_siu-ui-fast) var(--_siu-ui-in); }
 .hc .hc-face:enabled:active { scale: .985; }
-.hc .hc-face[data-motion="front"] { animation: hc-turn-front 280ms var(--_siu-ease-in); }
-.hc .hc-face[data-motion="back"] { animation: hc-turn-back 280ms var(--_siu-ease-in); }
-.hc .hc-face[data-motion="deal"], .hc .hc-study-summary { animation: hc-deal 220ms var(--_siu-ease-in); }
-.hc .hc-study-hint, .hc .hc-study > .hc-actions { animation: hc-lift 170ms var(--_siu-ease-in); }
+.hc .hc-face[data-motion="front"] { animation: var(--_siu-ui-animation, hc-turn-front var(--_siu-ui-280) var(--_siu-ui-in)); }
+.hc .hc-face[data-motion="back"] { animation: var(--_siu-ui-animation, hc-turn-back var(--_siu-ui-280) var(--_siu-ui-in)); }
+.hc .hc-face[data-motion="deal"], .hc .hc-study-summary { animation: var(--_siu-ui-animation, hc-deal var(--_siu-ui-220) var(--_siu-ui-in)); }
+.hc .hc-study-hint, .hc .hc-study > .hc-actions { animation: var(--_siu-ui-animation, hc-lift var(--_siu-ui-170) var(--_siu-ui-in)); }
 .hc .hc-when-enter { display: contents; }
-.hc .hc-when-enter > * { animation: hc-lift 200ms var(--_siu-ease-in); }
-.hc[data-interacted] :is(.hc-error,.hc-error-summary) { animation: hc-fade-in 160ms ease; }
+.hc .hc-when-enter[data-entry="edit"] > * { animation: var(--_siu-ui-animation, hc-lift var(--_siu-ui-200) var(--_siu-ui-in)); }
+.hc[data-interacted] :is(.hc-error,.hc-error-summary) { animation: var(--_siu-ui-animation, hc-fade-in var(--_siu-ui-160) var(--_siu-ui-ease)); }
 
 /* Controls and computed values. */
 .hc :is(.hc-meter,.hc-progress-track,.hc-progress-segs) > :is(div,span),
 .hc .hc-step-dot, .hc .hc-step::after {
-  transition: width 260ms var(--_siu-ease-in), background-color 220ms ease;
+  transition: width var(--_siu-ui-260) var(--_siu-ui-in), background-color var(--_siu-ui-220) var(--_siu-ui-ease);
 }
-.hc .hc-checker input { transition: background-color var(--_siu-t-mid) ease, border-color var(--_siu-t-mid) ease; }
-.hc .hc-stars svg { fill: transparent; transition: transform 150ms var(--_siu-ease-in), color 150ms ease, fill 150ms ease; }
-.hc .hc-numeric input::-webkit-slider-thumb { transition: transform 140ms ease, box-shadow 140ms ease; }
-.hc .hc-numeric input::-moz-range-thumb { transition: transform 140ms ease, box-shadow 140ms ease; }
+.hc .hc-checker input { transition: background-color var(--_siu-ui-mid) var(--_siu-ui-ease), border-color var(--_siu-ui-mid) var(--_siu-ui-ease); }
+.hc .hc-stars svg { fill: transparent; transition: transform var(--_siu-ui-150) var(--_siu-ui-in), color var(--_siu-ui-150) var(--_siu-ui-ease), fill var(--_siu-ui-150) var(--_siu-ui-ease); }
+.hc .hc-numeric input::-webkit-slider-thumb { transition: transform var(--_siu-ui-140) var(--_siu-ui-ease), box-shadow var(--_siu-ui-140) var(--_siu-ui-ease); }
+.hc .hc-numeric input::-moz-range-thumb { transition: transform var(--_siu-ui-140) var(--_siu-ui-ease), box-shadow var(--_siu-ui-140) var(--_siu-ui-ease); }
 @media (hover: hover) and (pointer: fine) {
   .hc .hc-stars button:enabled:hover svg { transform: scale(1.12); }
   .hc .hc-numeric input:enabled:hover::-webkit-slider-thumb { transform: scale(1.08); box-shadow: 0 1px 6px var(--_siu-shadow); }
@@ -1656,34 +1762,65 @@
 .hc .hc-numeric input:enabled:active::-webkit-slider-thumb { transform: scale(1.14); }
 .hc .hc-numeric input:enabled:active::-moz-range-thumb { transform: scale(1.14); }
 .hc :is(.hob-chip,.hob-btn,.hc-local,.hc-option-row,.hc-step-footer button,.hc-number button) {
-  transition: transform 150ms var(--_siu-ease-in), background-color 150ms ease, border-color 150ms ease,
-    color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+  transition: transform var(--_siu-ui-150) var(--_siu-ui-in), background-color var(--_siu-ui-150) var(--_siu-ui-ease), border-color var(--_siu-ui-150) var(--_siu-ui-ease),
+    color var(--_siu-ui-150) var(--_siu-ui-ease), opacity var(--_siu-ui-150) var(--_siu-ui-ease), box-shadow var(--_siu-ui-150) var(--_siu-ui-ease);
 }
-.hc :is(.hob-chip,.hc-local,.hc-step-footer button,.hc-number button):enabled:active { transform: scale(.97); }
-.hc .hc-select-button .i { transition: transform var(--_siu-t-mid) var(--_siu-ease-in); }
+.hc :is(.hob-chip,.hc-local,.hc-step-footer button,.hc-number button):enabled:active { transform: scale(var(--_siu-press)); }
+.hc .hc-select-button .i { transition: transform var(--_siu-ui-mid) var(--_siu-ui-in); }
 .hc .hc-select-button[aria-expanded="true"] .i { transform: rotate(180deg); }
-.hc-card-menu button, .hc .hc-bars-row, .hc .hc-share-row { transition: background-color 140ms ease; }
+.hc-card-menu button, .hc .hc-bars-row, .hc .hc-share-row { transition: background-color var(--_siu-ui-140) var(--_siu-ui-ease); }
 .hc :is(.hc-bars-fill,.hc-share-bar-seg,.hc-trend-col) {
-  transition: width 200ms var(--_siu-ease-in), left 200ms var(--_siu-ease-in), height 200ms var(--_siu-ease-in),
-    flex-grow 200ms var(--_siu-ease-in), background-color 180ms ease, filter 180ms ease;
+  transition: width var(--_siu-ui-200) var(--_siu-ui-in), left var(--_siu-ui-200) var(--_siu-ui-in), height var(--_siu-ui-200) var(--_siu-ui-in),
+    flex-grow var(--_siu-ui-200) var(--_siu-ui-in), background-color var(--_siu-ui-180) var(--_siu-ui-ease), filter var(--_siu-ui-180) var(--_siu-ui-ease);
 }
-.hc .hc-trend-current-dot { transition: cx 180ms ease, cy 180ms ease; }
-.hc .hc-share-ring circle { transition: stroke-width 180ms ease, stroke-dasharray 200ms ease, stroke-dashoffset 200ms ease; }
-.hc-chart-tip { opacity: 0; transition: opacity var(--_siu-t-fast,120ms) ease; }
+.hc .hc-trend-current-dot { transition: cx var(--_siu-ui-180) var(--_siu-ui-ease), cy var(--_siu-ui-180) var(--_siu-ui-ease); }
+.hc .hc-share-ring circle { transition: stroke-width var(--_siu-ui-180) var(--_siu-ui-ease), stroke-dasharray var(--_siu-ui-320) var(--_siu-ui-in), stroke-dashoffset var(--_siu-ui-320) var(--_siu-ui-in); }
+.hc-chart-tip { opacity: 0; transition: opacity var(--_siu-ui-fast) var(--_siu-ui-ease); }
 
 /* Keep zoom inside the image crop. The lightbox lives in a portal. */
-.hc .hc-media-img { transition: opacity 200ms ease, transform 240ms var(--_siu-ease-in); }
+.hc .hc-media-img { transition: opacity var(--_siu-ui-200) var(--_siu-ui-ease), transform var(--_siu-ui-240) var(--_siu-ui-in); }
 .hc .hc-media-img.loading { opacity: 0; }
 @media (hover: hover) and (pointer: fine) {
   .hc :is(.hc-tile,.hc-cover):enabled:hover .hc-media-img { transform: scale(1.02); }
 }
-.hc-lightbox { animation: hc-fade-in 180ms ease; }
-.hc-lightbox img.ready { animation: hc-popup-in 200ms var(--_siu-ease-in,ease-out); }
-.hc-lightbox[data-changed] img.ready { animation: hc-fade-in 160ms ease; }
+.hc-lightbox { animation: var(--_siu-ui-animation, hc-fade-in var(--_siu-ui-180) var(--_siu-ui-ease)); }
+.hc-lightbox img.ready { animation: var(--_siu-ui-animation, hc-popup-in var(--_siu-ui-200) var(--_siu-ui-in)); }
+.hc-lightbox[data-changed] img.ready { animation: var(--_siu-ui-animation, hc-fade-in var(--_siu-ui-160) var(--_siu-ui-ease)); }
 @media (prefers-reduced-motion: reduce) {
+  .hc[data-streaming="true"],
+  .hc[data-streaming="true"] *,
+  .hc[data-stream-reveal] *,
   .hc-lightbox, .hc-chart-tip, .hc-card-menu, .hc-card-menu *, .hc-sheet-mask, .hc-sheet-mask * {
     animation: none !important; transition: none !important;
   }
   .hc .hc-numeric input::-webkit-slider-thumb { transition: none; }
   .hc .hc-numeric input::-moz-range-thumb { transition: none; }
+}
+
+/* Turn interaction effects off without suppressing independent entry, chart
+   or particle effects. Preserve state (checked position, disclosure arrow). */
+[data-siu-ui="off"] { --_siu-ui-animation: none; }
+[data-siu-ui="off"],
+[data-siu-ui="off"] :not(.hob-btn),
+[data-siu-ui="off"] *::before,
+[data-siu-ui="off"] *::after,
+.hc[data-siu-buttons="off"] .hob-btn {
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.hc[data-siu-buttons="off"] .hob-btn:not(:disabled):active,
+.hc[data-siu-ui="off"] :is(.hob-chip,.hc-local,.hc-number button):enabled:active,
+.hc[data-siu-ui="off"] .hc-stars button:enabled:is(:active,:hover) svg,
+.hc[data-siu-ui="off"] :is(.hc-tile,.hc-cover):enabled:hover .hc-media-img { transform: none; }
+.hc[data-siu-ui="off"] .hc-face:enabled:active { scale: none; }
+.hc[data-siu-ui="off"] .hc-numeric input:enabled:is(:active,:hover)::-webkit-slider-thumb { transform: none; transition: none; }
+.hc[data-siu-ui="off"] .hc-numeric input:enabled:is(:active,:hover)::-moz-range-thumb { transform: none; transition: none; }
+.hc[data-siu-ui="off"] .hc-numeric input::-webkit-slider-thumb { transition: none; }
+.hc[data-siu-ui="off"] .hc-numeric input::-moz-range-thumb { transition: none; }
+[data-siu-motion="none"], [data-siu-motion="none"] *,
+[data-siu-motion="none"]::after, [data-siu-motion="none"]::before,
+[data-siu-motion="none"] *::after, [data-siu-motion="none"] *::before {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }

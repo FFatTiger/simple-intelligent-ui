@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { safeHttps } from "../semantic.js";
-import {usePart,usePortalTheme} from "./theme.js";
+import {useBeforePaint, useMotion, usePart, usePortalTheme} from "./theme.js";
 import { CardIcon } from "./icons.js";
 import type { createMessageLookup } from "./messages.js";
 
@@ -150,6 +150,12 @@ function slideStops(track: HTMLElement) {
 export function Carousel({ selected, render, ...props }: Gallery & { selected: number; render: (i: number, cover: (source: string) => ReactNode) => ReactNode }) {
   const part=usePart();
   const track = useRef<HTMLDivElement>(null);
+  const { interactions } = useMotion();
+  const animated = interactions.enabled && interactions.duration > 0;
+  useBeforePaint(() => {
+    const el = track.current;
+    if (!animated && el) el.scrollTo?.({ left: el.scrollLeft, behavior: "instant" });
+  }, [animated]);
   const [at, setAt] = useState({ index: 0, start: true, end: false });
   const { images, enabled, msg } = props;
   const sync = () => {
@@ -165,7 +171,7 @@ export function Carousel({ selected, render, ...props }: Gallery & { selected: n
   const scroll = (left: number, smooth = true) => {
     const el = track.current;
     if (!el) return;
-    el.scrollTo({ left, behavior: smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    el.scrollTo({ left, behavior: smooth && animated ? "smooth" : "instant" });
   };
   const jump = (delta: number) => {
     const el = track.current!;

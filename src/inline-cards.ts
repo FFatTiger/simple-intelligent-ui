@@ -2561,7 +2561,7 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   }
   if (!open && cardNeedsRecord(card)) {
     if (!closed) {
-      const unclosed = ctx.issues.find((entry) => entry.code === "unclosed_card");
+      const unclosed = ctx.issues.find((entry) => entry.code === "unclosed_card" || entry.code === "card_cut");
       if (unclosed) unclosed.message += "；交互部分已按只读显示、未启用操作";
     } else if (ctx.interactionBroken) {
       issue(ctx, "interaction_readonly", "卡片里有字段或按钮解析异常，交互部分已按只读显示、未启用操作");

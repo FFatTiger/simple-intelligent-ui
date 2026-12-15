@@ -2,20 +2,26 @@
 .st-switch button {font-size:13px;border-radius:20px;color:var(--d-text-2);min-height:34px;padding:0 17px;text-align:center}
 .st-switch [aria-pressed=true]{background:var(--d-text);color:var(--d-bg);font-weight:550}
 .live-page { padding:0 16px 32px; }
-.live-page .live-play { margin:30px auto 0; max-width:620px; }
+.live-page .live-play { margin:20px auto 0; max-width:620px; }
 .live-page .live-slot { min-width:0; }
 .live-page .live-stage { width:100%; margin:0 auto; }
 .live-page .live-stage:has(svg) { margin-block:13px 7px; }
 .live-page[data-size=basic] .live-stage { max-width:424px; }
 .live-page[data-size=basic] [data-sample=class] .live-stage { max-width:376px; }
+.live-page[data-size=generic] .dg-generic-slot { width:100%; min-width:0; }
 .live-page .live-play .hc .hc-head { align-items:center; }
 .live-page .live-speed { font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; }
 .live-source { margin-top:16px; max-height:230px; overflow:auto; white-space:pre; }
+.live-source-editor { margin-top:16px; }
 .live-page .d-banner-nav > button { height:42px; min-height:42px; }
 .live-page .dg-choice { fill:color-mix(in srgb,var(--dg-ink) 7%,var(--hc-surface));stroke:var(--dg-line) }
 @media(max-width:720px){
   .st-switch{margin:13px auto 0}.st-switch button{font-size:12.5px;min-height:31px;padding:0 14px}
-  .live-page{padding-inline:14px}.live-page .live-play {margin:22px auto 0}
+  .live-page{padding-inline:14px}.live-page .live-play {margin:16px auto 0}
   .live-page .live-stage:has(svg){margin-block:9px 3px}
   .live-page .d-banner-nav > button {min-width:44px;min-height:44px;}
 }
+
+/* Playback supplies the source editor. The image itself opens the viewer. */
+.dg-generic-slot .siu-mmd-bar { display: none; }
+.dg-generic-slot .siu-mmd .siu-mmd-canvas { padding-bottom: 4px; margin-bottom: 0 !important; }

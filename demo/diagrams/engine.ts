@@ -20,12 +20,23 @@ function initialize(){
   }
 }
 
-function decorate(svg:string,sample:Sample) {
+function decorate(svg:string,sample:Sample, live=false) {
     const stage=document.createElement('div');
     stage.style.cssText='position:absolute;visibility:hidden;pointer-events:none;inset:0 auto auto 0;width:620px';
     stage.innerHTML=svg;
     document.body.append(stage);
-    try {const root=stage.querySelector('svg')!;styleDiagram(root,sample);return root.outerHTML;}
+    try {
+      const root=stage.querySelector('svg')!;
+      styleDiagram(root,sample);
+      if(live) {
+        // A single early node should keep its normal size, even before the
+        // stream has supplied the rest of the graph. No final layout is read.
+        const box=root.viewBox.baseVal;
+        const min=isComplex(sample)?576:sample.id==='class'?375:416;
+        if(box.width<min)root.setAttribute('viewBox',`${box.x-(min-box.width)/2} ${box.y} ${min} ${box.height}`);
+      }
+      return root.outerHTML;
+    }
     finally{stage.remove()}
 }
 
@@ -50,7 +61,7 @@ export async function renderPrefix(sample:Sample, source:string) {
   const id='siuprefix'+(++serial);
   try {
     const {svg}=await mermaid.render(id,source);
-    return decorate(svg,sample);
+    return decorate(svg,sample,true);
   } finally {
     document.getElementById('d'+id)?.remove();
   }

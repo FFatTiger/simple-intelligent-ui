@@ -1,0 +1,30 @@
+import type { samples } from './examples.js';
+import { styleDiagram } from './render.js';
+
+declare const mermaid: {
+  initialize(options: object):void;
+  render(id:string, source:string):Promise<{svg:string}>;
+};
+let initialized=false;
+const diagrams=new Map<string,Promise<string>>();
+// The only allowed inputs are the bundled, reviewed examples, never arbitrary Markdown.
+export function getDiagram(sample:typeof samples[number]) {
+  if(!initialized) {
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',htmlLabels:false,look:'classic',theme:'base',
+      fontFamily:'Arial, Noto Sans CJK SC, sans-serif',themeVariables:{fontSize:'15px'},
+      flowchart:{htmlLabels:false,nodeSpacing:64,rankSpacing:42,padding:15},
+      sequence:{actorMargin:55,width:98,height:44,boxMargin:12,mirrorActors:false,messageMargin:44},
+      class:{nodeSpacing:64,rankSpacing:64,htmlLabels:false}});
+    initialized=true;
+  }
+  const prev=diagrams.get(sample.id);if(prev)return prev;
+  const rendered=mermaid.render('siu'+sample.id,sample.source).then(({svg})=>{
+    const stage=document.createElement('div');
+    stage.style.cssText='position:absolute;visibility:hidden;pointer-events:none;inset:0 auto auto 0;width:620px';
+    stage.innerHTML=svg;
+    document.body.append(stage);
+    try {const root=stage.querySelector('svg')!;styleDiagram(root,sample);return root.outerHTML;}
+    finally{stage.remove()}
+  });
+  diagrams.set(sample.id,rendered);return rendered;
+}

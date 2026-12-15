@@ -8,7 +8,7 @@ export function ease(n: number) {
 
 // Sample a glyph on a regular lattice. Traversing the columns in order gives
 // each dot a short, predictable route into the next glyph.
-export function glyph(text: string, size: number, family: string, spacing: string, limit: number, weight = "600"): Shape {
+export function glyph(text: string, size: number, family: string, spacing: string, limit: number, weight = "600", density = 1): Shape {
   const mask = document.createElement("canvas");
   const pen = mask.getContext("2d", { willReadFrequently: true });
   if (!pen) return { dots: [], radius: 0, width: 0 };
@@ -27,16 +27,17 @@ export function glyph(text: string, size: number, family: string, spacing: strin
   const metrics = pen.measureText("0");
   pen.fillText(text, center, height / 2 + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2, width);
   const data = pen.getImageData(0, 0, mask.width, mask.height).data;
-  const step = Math.max(1.32, size / 15, Math.sqrt(width * size / 1800));
+  const base = Math.max(1.32, size / 15, Math.sqrt(width * size / 1800));
+  const step = base / Math.sqrt(Math.min(2, Math.max(0.25, density)));
   const dots: Point[] = [];
   for (let x = step / 2; x < width + 4; x += step) {
-    for (let y = Math.max(0, height / 2 - 7 * step); y < height && y < height / 2 + 8 * step; y += step) {
+    for (let y = Math.max(0, height / 2 - 7 * base); y < height && y < height / 2 + 8 * base; y += step) {
       if (data[(Math.floor(y * 2) * mask.width + Math.floor(x * 2)) * 4 + 3] >= 80) {
         dots.push({ x: x - center, y: y - height / 2 });
       }
     }
   }
-  return { dots, width, radius: step * (size < 30 ? 0.41 : 0.378) };
+  return { dots, width, radius: base * (size < 30 ? 0.41 : 0.378) };
 }
 
 // The leading dots arrive first, then the trailing dots catch up. Extra points

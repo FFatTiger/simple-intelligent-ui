@@ -1,5 +1,6 @@
+import { useStreamMotion } from "./stream-motion.js";
 import { StreamDots } from "./StreamDots.js";
-import {InstanceTheme,useBeforePaint,useTheme,usePart,usePortalTheme,type Appearance} from './theme.js';
+import {InstanceTheme,useBeforePaint,useTheme,usePart,usePortalTheme,useMotion,type Appearance} from './theme.js';
 import {flattenCard} from '../card-tree.js';
 import { rows, niceTrendTicks, type Sample } from '../sampling.js';
 import { validFieldValue, compileCard, evaluateCard, staticCard, richText, visible, unavailable as missing } from '../formula.js';
@@ -1557,9 +1558,9 @@ function actionFor(element: any, value?: unknown): Record<string, unknown> {
 function ConditionalContent(props: ElementProps & { elements: CardElement[] }) {
   // A visible branch already present at mount must not animate on its first edit,
   // unless it just materialized when a streaming card closed and evaluated formulas.
-  const [enter] = useState(() => Boolean(props.edited || props.settledFromStream));
+  const [enter] = useState(() => props.edited ? "edit" : props.settledFromStream ? "stream" : undefined);
   const content = <CardElementList {...props} />;
-  return enter ? <div className="hc-when-enter">{content}</div> : content;
+  return enter ? <div className="hc-when-enter" data-entry={enter}>{content}</div> : content;
 }
 
 function CardElementView({ element, ...props }: ElementProps & { element: any }) {
@@ -1586,7 +1587,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag === "tabs") return <TabViews element={element} {...props} />;
   if (element.tag === "flashcards") return <Study element={element} enabled={canNavigate} />;
   if (props.streaming && element.tag === "trend" && element.x_field) return (
-    <div className="hc-trend hc-pending-curve">
+    <div {...part("chart", "hc-trend hc-pending-curve")}>
       {element.title && <div className="hc-trend-title">{cardText(element.title)}</div>}
       <div className="hc-trend-guides" aria-hidden="true"><i /><i /><i /><i /></div>
     </div>
@@ -1822,76 +1823,11 @@ export interface CardViewProps extends Appearance {
   onOpenUrl?: (url: string) => void;
 }
 
-interface CardGrowState {
-  phase: boolean;
-  sawSkeleton: boolean;
-  awaitingFormulas: boolean;
-  hadActions: boolean;
-  hadComputedTrend: boolean;
-  height: number;
-  velocity: number;
-  target: number;
-  width: number;
-  pinning: boolean;
-  raf: number;
-  lastTime: number;
-  formulaTimer: number;
-}
-
-const GROW_STIFFNESS = 115;
-const GROW_DAMPING = 21.6; // slightly overdamped (2*sqrt(115)=21.45) for smooth deceleration with zero overshoot
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-}
-
-// CardInstance changes identity when a streamed card closes. Keep the first
-// reveal time on the stable parent so a replacement SVG continues in place.
-function useLineReveal(root: React.RefObject<HTMLDivElement | null>, streaming: boolean, deferred: boolean) {
-  const session = useRef<{ start?: number; top?: number }[] | null>(null);
-  useBeforePaint(() => {
-    if (streaming) session.current ??= [];
-    const plots = session.current;
-    const card = root.current;
-    if (!plots || !card) return;
-    if (!streaming && !deferred) session.current = null;
-    const now = performance.now();
-    card.querySelectorAll<HTMLElement>(".hc-trend").forEach((plot, i) => {
-      const entry = plots[i] ??= {};
-      if (plot.classList.contains("hc-pending-curve")) {
-        entry.top = plot.getBoundingClientRect().top - card.getBoundingClientRect().top;
-        return;
-      }
-      const data = plot.querySelector(".hc-trend-data");
-      if (!data || plot.hasAttribute("data-drawing")) return;
-      const elapsed = now - (entry.start ??= now);
-      if (elapsed >= 1440 || prefersReducedMotion()) return;
-      // A condition immediately above the chart may resolve at close. Reveal
-      // its notice in the space vacated by the moving grid, without relayout.
-      const notice = plot.previousElementSibling?.querySelector<HTMLElement>(":scope.hc-when-enter > .hc-callout:only-child");
-      if (notice && entry.top !== undefined && typeof plot.animate === "function") {
-        const shift = entry.top - (plot.getBoundingClientRect().top - card.getBoundingClientRect().top);
-        if (shift < -1) {
-          const timing = { duration: 360, easing: "cubic-bezier(.22,.65,.32,1)" };
-          plot.animate([{ translate: `0 ${shift}px` }, { translate: "0 0" }], timing);
-          notice.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0)" }], timing);
-        }
-      }
-      plot.style.setProperty("--_siu-draw-offset", `${-elapsed}ms`);
-      plot.dataset.drawing = "";
-      const done = () => {
-        plot.removeAttribute("data-drawing");
-        plot.style.removeProperty("--_siu-draw-offset");
-        data.removeEventListener("animationend", done);
-        data.removeEventListener("animationcancel", done);
-      };
-      data.addEventListener("animationend", done);
-      data.addEventListener("animationcancel", done);
-    });
-  });
-}
-
 export function CardView(props: CardViewProps) {
+  return <CardRenderer {...props} />;
+}
+
+export function CardRenderer(props: CardViewProps & { streamingReply?: boolean }) {
   const { id, source } = props.record ?? {};
   const sourceCard=props.record?.card??props.card;
   const plan = useMemo(() => compileCard(sourceCard ?? { body: { elements: [] } }, {
@@ -1902,26 +1838,17 @@ export function CardView(props: CardViewProps) {
     if (source) return `${source.itemId}-${source.cardIndex}-${source.digest}`;
     return props.skeleton ? "streaming" : `local-${JSON.stringify(plan.card)}`;
   }, [id, source, plan, props.skeleton]);
-  const {part,renderers}=useTheme(props);
-  const root=useRef<HTMLDivElement>(null);
-  useLineReveal(root, !!props.skeleton, props.formulas === false);
-  const growRef = useRef<CardGrowState>({
-    phase: false, sawSkeleton: false, awaitingFormulas: false,
-    hadActions: false, hadComputedTrend: false,
-    height: 0, velocity: 0, target: 0, width: 0,
-    pinning: false, raf: 0, lastTime: 0, formulaTimer: 0,
-  });
-  useEffect(() => () => {
-    const g = growRef.current;
-    if (g.raf) { cancelAnimationFrame(g.raf); g.raf = 0; }
-    if (g.formulaTimer) { clearTimeout(g.formulaTimer); g.formulaTimer = 0; }
-  }, []);
-  const settledFromStream = !props.skeleton && growRef.current.sawSkeleton;
-  return <InstanceTheme.Provider value={{part,root}}><CardInstance key={identity} {...props} {...renderers} cardRef={root} growRef={growRef} settledFromStream={settledFromStream} plan={plan}/></InstanceTheme.Provider>;
+  const { part, renderers, motion } = useTheme(props);
+  const root = useRef<HTMLDivElement>(null);
+  const { settled, interrupt, beforeDetach } = useStreamMotion(root, !!props.skeleton, !!props.streamingReply, identity, motion);
+  return <InstanceTheme.Provider value={{ part, root, motion }}>
+    <CardInstance key={identity} {...props} {...renderers} cardRef={root} settledFromStream={settled}
+      interrupt={interrupt} beforeDetach={beforeDetach} plan={plan} />
+  </InstanceTheme.Provider>;
 }
 
 function CardInstance({
-  cardRef,growRef,settledFromStream,plan,
+  cardRef, settledFromStream, plan, interrupt, beforeDetach, streamingReply,
   card,
   record: providedRecord,
   onValuesChange,
@@ -1932,7 +1859,6 @@ function CardInstance({
   disableIncompleteSubmit = false,
   readOnly = false,
   skeleton = false,
-  formulas: formulasProp,
   className = "",
   sourceHeader,
   initialValues: draft, disabledReason, imagePolicy, hiddenExtraFieldKeys,
@@ -1941,21 +1867,16 @@ function CardInstance({
   messages,
   t: translate,
   onOpenUrl,
-}: CardViewProps & {plan:ReturnType<typeof compileCard>;cardRef:React.RefObject<HTMLDivElement|null>;growRef:React.RefObject<CardGrowState>;settledFromStream:boolean}) {
-  const part=usePart();
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [fromStream] = useState(settledFromStream);
-  const [revealMask] = useState(() => settledFromStream ? {
-    actions: !growRef.current.hadActions,
-    computedTrend: !growRef.current.hadComputedTrend,
-  } : null);
-  const [justSettled, setJustSettled] = useState(settledFromStream);
-  useEffect(() => {
-    if (!justSettled) return;
-    const timer = window.setTimeout(() => setJustSettled(false), 600);
-    return () => clearTimeout(timer);
-  }, [justSettled]);
-
+}: CardViewProps & {
+  plan: ReturnType<typeof compileCard>;
+  cardRef: React.RefObject<HTMLDivElement | null>;
+  streamingReply?: boolean;
+  interrupt: () => void;
+  beforeDetach: () => void;
+  settledFromStream: boolean;
+}) {
+  const part = usePart();
+  useBeforePaint(() => beforeDetach, []);
   readOnly = readOnly || skeleton || plan.invalid;
   const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
@@ -2224,7 +2145,7 @@ function CardInstance({
   const subtitle = cardText(record.card.header?.subtitle);
   const isDone = record.status === "done";
   const disabled = skeleton || readOnly || busy || isDone || Boolean(record.processing);
-  const canNavigate = !skeleton && !plan.invalid;
+  const canNavigate = !skeleton && !streamingReply && !plan.invalid;
   const snapshot=useMemo(()=>plan.enabled?evaluateCard(plan,isDone ? (record.result?.action?.kind==='ended'?{}:record.result?.values??record.result?.fields??{}) : values):staticCard(plan),[plan,isDone,record.result,values]);
   const doneState = isDone ? resolveCardDoneState(snapshot.card, record.result) : undefined;
   const displayValues = doneState ? doneState.values : values;
@@ -2333,165 +2254,14 @@ function CardInstance({
   const showSubmittedBadge = !readOnly && isDone && !doneState?.ended;
 
   const rootPart = part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`);
-  const hostHeight = rootPart.style?.height;
-  const hostOverflow = rootPart.style?.overflow;
-  const skeletonRef = useRef(skeleton);
-  skeletonRef.current = skeleton;
-
-  // Smoothly interpolate .hc outer height while streaming and across stream->closed / formula handoffs.
-  const syncHeightRef = useRef<() => void>(() => {});
-  syncHeightRef.current = () => {
-    const el = cardRef.current;
-    const grow = growRef.current;
-    if (!el) return;
-
-    const release = () => {
-      if (grow.raf) { cancelAnimationFrame(grow.raf); grow.raf = 0; }
-      grow.pinning = false;
-      grow.velocity = 0;
-      el.style.height = hostHeight !== undefined ? String(hostHeight) : "";
-      el.style.overflow = hostOverflow !== undefined ? String(hostOverflow) : "";
-    };
-
-    if (prefersReducedMotion() || hostHeight !== undefined) {
-      if (grow.pinning) release();
-      grow.phase = false;
-      grow.sawSkeleton = false;
-      grow.awaitingFormulas = false;
-      return;
-    }
-
-    if (skeleton) {
-      grow.phase = true;
-      grow.sawSkeleton = true;
-      grow.awaitingFormulas = false;
-      grow.hadActions = elements.some(e => e.tag === "button");
-      grow.hadComputedTrend = false;
-      if (grow.formulaTimer) { clearTimeout(grow.formulaTimer); grow.formulaTimer = 0; }
-    } else if (grow.sawSkeleton) {
-      grow.phase = true;
-      if (formulasProp === false && !grow.awaitingFormulas) {
-        grow.awaitingFormulas = true;
-        grow.formulaTimer = window.setTimeout(() => {
-          grow.formulaTimer = 0;
-          grow.awaitingFormulas = false;
-          if (!grow.pinning) { grow.phase = false; grow.sawSkeleton = false; }
-        }, 4000);
-      } else if (formulasProp !== false) {
-        grow.awaitingFormulas = false;
-        if (grow.formulaTimer) { clearTimeout(grow.formulaTimer); grow.formulaTimer = 0; }
-      }
-    }
-
-    if (!grow.phase) return;
-
-    const prevInlineH = el.style.height;
-    el.style.height = "auto";
-    const rect = el.getBoundingClientRect();
-    el.style.height = prevInlineH;
-    const naturalH = rect.height;
-    const naturalW = rect.width;
-    if (!(naturalH > 0)) return;
-
-    const startLoop = () => {
-      if (grow.raf) return;
-      grow.lastTime = performance.now();
-      const step = (now: number) => {
-        grow.raf = 0;
-        if (!el.isConnected) { grow.pinning = false; return; }
-        const totalDt = Math.min(0.05, Math.max(0.001, (now - grow.lastTime) / 1000));
-        grow.lastTime = now;
-        const steps = Math.max(1, Math.ceil(totalDt / 0.008));
-        const dt = totalDt / steps;
-        for (let i = 0; i < steps; i++) {
-          const force = GROW_STIFFNESS * (grow.target - grow.height);
-          const damp = GROW_DAMPING * grow.velocity;
-          grow.velocity += (force - damp) * dt;
-          grow.height += grow.velocity * dt;
-        }
-        if (Math.abs(grow.target - grow.height) < 0.4 && Math.abs(grow.velocity) < 1.5) {
-          grow.height = grow.target;
-          release();
-          if (!skeletonRef.current && !grow.awaitingFormulas) {
-            grow.phase = false;
-            grow.sawSkeleton = false;
-          }
-          return;
-        }
-        el.style.height = `${Math.max(0, grow.height).toFixed(2)}px`;
-        grow.raf = requestAnimationFrame(step);
-      };
-      grow.raf = requestAnimationFrame(step);
-    };
-
-    if (grow.height <= 0) {
-      grow.width = naturalW;
-      const startH = Math.min(naturalH, Math.max(36, Math.round(naturalH * 0.52)));
-      grow.height = startH;
-      grow.target = naturalH;
-      if (naturalH - startH > 1) {
-        grow.pinning = true;
-        el.style.height = `${startH.toFixed(2)}px`;
-        el.style.overflow = "hidden";
-        startLoop();
-      } else {
-        grow.height = naturalH;
-      }
-      return;
-    }
-
-    if (grow.width > 0 && Math.abs(naturalW - grow.width) > 2) {
-      grow.width = naturalW;
-      grow.height = naturalH;
-      grow.target = naturalH;
-      release();
-      if (!skeleton && !grow.awaitingFormulas) { grow.phase = false; grow.sawSkeleton = false; }
-      return;
-    }
-
-    grow.width = naturalW;
-    grow.target = naturalH;
-    if (Math.abs(grow.target - grow.height) > 0.5 || grow.pinning) {
-      grow.pinning = true;
-      el.style.height = `${Math.max(0, grow.height).toFixed(2)}px`;
-      el.style.overflow = "hidden";
-      startLoop();
-    } else if (!skeleton && !grow.awaitingFormulas) {
-      grow.phase = false;
-      grow.sawSkeleton = false;
-    }
-  };
-
-  useBeforePaint(() => {
-    if (!skeleton && !growRef.current.phase && !growRef.current.sawSkeleton) return;
-    syncHeightRef.current();
-  });
-
-  useEffect(() => {
-    const body = bodyRef.current;
-    if ((!skeleton && !growRef.current.phase && !growRef.current.sawSkeleton) || !body || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      if (!growRef.current.phase && !skeletonRef.current) { ro.disconnect(); return; }
-      syncHeightRef.current();
-    });
-    ro.observe(body);
-    return () => ro.disconnect();
-  }, [skeleton, formulasProp]);
-
-  // Stop any rAF targeting this DOM node on unmount while preserving grow.height/velocity for handoff.
-  useEffect(() => () => {
-    const grow = growRef.current;
-    if (grow.raf) { cancelAnimationFrame(grow.raf); grow.raf = 0; }
-  }, [growRef]);
-
-  const settledRevealAttr = justSettled && revealMask
-    ? [revealMask.actions ? "actions" : "", revealMask.computedTrend ? "trend" : ""].filter(Boolean).join(" ") || undefined
-    : undefined;
-
   return (
     <MediaPolicy click={imagePolicy==="click"}><CardRenderContext.Provider value={ctxValue}>
-      <div ref={cardRef} onClickCapture={e => { e.currentTarget.dataset.interacted = "true"; }}
-        onKeyDownCapture={e => { e.currentTarget.dataset.interacted = "true"; }} data-streaming={skeleton ? "true" : undefined} data-stream-reveal={settledRevealAttr} aria-busy={skeleton || undefined} {...rootPart}>
+      <div ref={cardRef} onClickCapture={e => {
+        if (skeleton || streamingReply) { e.preventDefault(); e.stopPropagation(); return; }
+        interrupt();
+        e.currentTarget.dataset.interacted = "true";
+      }} onKeyDownCapture={e => { interrupt(); e.currentTarget.dataset.interacted = "true"; }}
+        onInputCapture={interrupt} data-streaming={skeleton ? "true" : undefined} aria-busy={skeleton || undefined} {...rootPart}>
         {sourceHeader}
         <div {...part("header","hc-head")}>
           <div {...part("title","qt")} tabIndex={-1}>{skeleton && !record.card.header?.title ? <span className="hc-skeleton-title" aria-label={msg("writingCard")} /> : title}</div>
@@ -2501,8 +2271,8 @@ function CardInstance({
         {subtitle ? <CardMd className="qs" text={subtitle} inline /> : null}
         {blocked && !isDone && <div className="hc-unavailable" role="status">{disabledReason!.trim()}</div>}
         {showTopUnavailable ? <div className="hc-unavailable">{unavailable}</div> : null}
-        <div ref={bodyRef} {...part("body","hc-elements")}>
-          <CardElementList edited={edited} streaming={skeleton} settledFromStream={fromStream} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
+        <div {...part("body","hc-elements")}>
+          <CardElementList edited={edited} streaming={skeleton} settledFromStream={settledFromStream} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
         </div>
         {skeleton && <StreamDots />}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
@@ -2554,6 +2324,12 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
   const steps=initial!==undefined;
   const [index, select, direction] = useDirectionalIndex(initial ?? 0);
   const list = useRef<HTMLDivElement>(null);
+  const { interactions } = useMotion();
+  const animated = interactions.enabled && interactions.duration > 0;
+  useBeforePaint(() => {
+    const bar = list.current;
+    if (!animated && bar) bar.scrollTo?.({ left: bar.scrollLeft, behavior: "instant" });
+  }, [animated]);
   const [pill, setPill] = useState<{ x: number; width: number }>();
   const count = element.tabs.length;
   const active=Math.min(index,count-1);
@@ -2573,16 +2349,19 @@ function TabViews({ element, initial, ...props }: ElementProps & { element: Card
     bar.querySelectorAll('[role="tab"]').forEach(tab => observer.observe(tab));
     return () => observer.disconnect();
   }, [active, count, props.streaming, steps]);
-  function move(i:number){
+  function revealTab(button: HTMLElement | null) {
+    button?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: animated ? "auto" : "instant" });
+  }
+  function move(i: number) {
     select(i);
-    document.getElementById(`${id}-t${i}`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    revealTab(document.getElementById(`${id}-t${i}`));
   }
   return <div {...part(steps?"stepper":"tabs",steps?"hc-stepper":"hc-tabs")}>
     <div ref={list} className="hc-tablist" role="tablist" data-measured={pill ? true : undefined} data-siu-gesture="" aria-label={cardText(element.label) || title || msg("tabsLabel")}>
       {pill && <span aria-hidden="true" className="hc-tab-pill" style={{ width: pill.width, transform: `translateX(${pill.x}px)` }} />}
       {element.tabs.map(({ label }, i) => <button type="button" role="tab" {...part("tab")} data-reached={steps?i<=active:undefined} key={i} id={`${id}-t${i}`}
         tabIndex={active === i ? 0 : -1} aria-selected={active === i} aria-controls={`${id}-p${i}`}
-        disabled={!props.canNavigate} onClick={() => move(i)} onFocus={e => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+        disabled={!props.canNavigate} onClick={() => move(i)} onFocus={e => revealTab(e.currentTarget)}
         onKeyDown={e => {
           const next = { Home: 0, End: count - 1, ArrowRight: (i + 1) % count, ArrowLeft: (i + count - 1) % count }[e.key];
           if (next === undefined) return;

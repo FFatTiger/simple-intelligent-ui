@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { useBeforePaint } from "./theme.js";
+import { playbackTime, type ResolvedCardMotion } from "./motion.js";
+import { prefersReducedMotion, useBeforePaint, useMotion } from "./theme.js";
 import { ease, glyph, transfer, type Shape } from "./particle-shapes.js";
 
 // Only collect labels and values the renderer has already committed. In
@@ -18,7 +19,7 @@ const textTargets = [
 const graphicTargets = ".hc-share-donut, .hc-bars-fill, .hc-progress-track, .hc-meter, .hc-cover, .hc-preview";
 const targets = `${textTargets},${graphicTargets}`;
 const maxConcurrent = 4;
-const duration = 780;
+
 
 type Sprite = {
   element: HTMLElement;
@@ -46,18 +47,19 @@ function matrix(size: number): Shape {
 
 // Use only the bounds of a chart or media tile. No curve sampling, pixel
 // extraction from images, or additional resource loads are needed.
-function graphic(element: HTMLElement, width: number, height: number): Shape {
+function graphic(element: HTMLElement, width: number, height: number, density: number): Shape {
   const dots = [];
   if (element.matches(".hc-share-donut")) {
-    for (let i = 0; i < 90; i++) {
-      const angle = i * Math.PI / 45;
+    const segments = Math.ceil(90 * density);
+    for (let i = 0; i < segments; i++) {
+      const angle = i * 2 * Math.PI / segments;
       for (let j = -1; j < 2; j++) {
         const r = Math.min(width, height) * 0.409 + j * 3;
         dots.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
       }
     }
   } else {
-    const columns = Math.min(95, Math.ceil(width / 3.4));
+    const columns = Math.ceil(Math.min(95, width / 3.4) * density);
     const rows = Math.min(9, Math.max(1, Math.floor(height / 3)));
     for (let x = 0; x < columns; x++) for (let y = 0; y < rows; y++) {
       dots.push({ x: ((x + 0.5) / columns - 0.5) * width, y: (y - (rows - 1) / 2) * 3 });
@@ -66,7 +68,18 @@ function graphic(element: HTMLElement, width: number, height: number): Shape {
   return { dots, radius: 1.06, width };
 }
 
-function sprite(element: HTMLElement, start: number): Sprite | undefined {
+// The scatter path is deterministic, so retiming a preview never changes its seed.
+export function scatter(shape: Shape, intensity: number): Shape {
+  return {
+    ...shape,
+    dots: shape.dots.map(({ x, y }, i) => {
+      const angle = i * 2.39996, radius = (3 + i % 8) * intensity;
+      return { x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius };
+    }),
+  };
+}
+
+function sprite(element: HTMLElement, start: number, { particles, intensity }: ResolvedCardMotion): Sprite | undefined {
   const style = getComputedStyle(element);
   if (style.visibility !== "visible" || style.filter !== "none" || !element.getClientRects().length) return;
   const size = Math.min(54, Math.max(10, parseFloat(style.fontSize)));
@@ -92,11 +105,13 @@ function sprite(element: HTMLElement, start: number): Sprite | undefined {
   if (label && (box.width > 420 || box.width > element.getBoundingClientRect().width + 2)) return;
   const w = image ? Math.min(box.width * 0.65, 88) : box.width;
   const h = image ? Math.min(box.height * 0.6, 40) : box.height;
-  const width = Math.ceil(w + 34), height = Math.ceil(h + 26);
+  const width = Math.ceil(w + 60), height = Math.ceil(h + 56);
   const canvas = document.createElement("canvas");
   const pen = canvas.getContext("2d");
   if (!pen) return;
-  const shape = label ? glyph(label, size, style.fontFamily, style.letterSpacing, w, style.fontWeight) : graphic(element, w, h);
+  const shape = label ? glyph(label, size, style.fontFamily, style.letterSpacing, w, style.fontWeight, particles.density)
+    : graphic(element, w, h, particles.density);
+  shape.radius *= particles.size;
   if (!shape.dots.length) return;
   canvas.className = "hc-stream-dots";
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -106,10 +121,16 @@ function sprite(element: HTMLElement, start: number): Sprite | undefined {
   canvas.style.height = `${height}px`;
   pen.scale(dpr, dpr);
   pen.translate(width / 2, height / 2);
-  return { element, bounds, canvas, pen, start, shape, source: matrix(size), width, height, label };
+  const source = matrix(size);
+  source.radius *= particles.size;
+  return { element, bounds, canvas, pen, start, shape,
+    source: particles.mode === "scatter" ? scatter(shape, intensity) : source, width, height, label };
 }
 
-function attach(layer: HTMLDivElement, card: HTMLElement) {
+function attach(layer: HTMLDivElement, card: HTMLElement, motion: ResolvedCardMotion) {
+  const { speed, particles, parts, intensity } = motion;
+  const rate = speed * particles.speed;
+  const duration = playbackTime(particles.duration, rate);
   const live: Sprite[] = [];
   const seen = new WeakSet<HTMLElement>();
   let frame = 0;
@@ -140,8 +161,14 @@ function attach(layer: HTMLDivElement, card: HTMLElement) {
       s.canvas.style.transform = `translate(${x - s.width / 2}px,${y - s.height / 2}px)`;
       pen.clearRect(-s.width / 2, -s.height / 2, s.width, s.height);
       pen.fillStyle = ink;
+      // Canvas ignores invalid colors, preserving the theme ink fallback.
+      if (particles.color !== "auto") pen.fillStyle = particles.color;
       const alpha = ease(t / 0.14) * (1 - ease((t - 0.61) / 0.36));
-      transfer(pen, s.source, s.shape, (t - 0.06) / 0.56, -s.shape.width * 0.37, alpha);
+      if (particles.mode === "scatter") {
+        transfer(pen, s.shape, s.source, (t - 0.04) / 0.85, 0, alpha);
+      } else {
+        transfer(pen, s.source, s.shape, (t - 0.06) / 0.56, -s.shape.width * Math.min(0.45, 0.37 * intensity), alpha);
+      }
     }
     if (live.length) frame = requestAnimationFrame(paint);
   }
@@ -153,9 +180,11 @@ function attach(layer: HTMLDivElement, card: HTMLElement) {
       if (element.closest(".hc") !== card || !element.closest(".hc-elements, .hc-head, .qs")) return;
       if (element.closest('[hidden], [inert], [aria-hidden="true"]:not(.hc-progress-track), [contenteditable], a, code, pre, textarea, select, .hc-input-wrap, .hc-slide:not(:first-child)')) return;
       if (!element.matches(graphicTargets) && element.querySelector(textTargets)) return;
-      const delay = Math.min(100, live.length * 38);
+      const slot = element.closest<HTMLElement>('[data-siu-part="stat"], [data-siu-part="item"], [data-siu-part="chart"]')?.dataset.siuPart;
+      if (!(slot === "stat" || slot === "item" || slot === "chart" ? parts[slot].particles : particles.enabled)) return;
+      const delay = Math.min(duration * 0.15, playbackTime(Math.min(100, live.length * 38), rate));
       let s: Sprite | undefined;
-      try { s = sprite(element, performance.now() + delay); } catch { return; }
+      try { s = sprite(element, performance.now() + delay, motion); } catch { return; }
       if (!s) return;
       // The DOM remains the source of truth. A self-expiring animation lets
       // the original ink take over even if the browser suspends the canvas.
@@ -198,21 +227,17 @@ function attach(layer: HTMLDivElement, card: HTMLElement) {
 
 export function StreamDots() {
   const ref = useRef<HTMLDivElement>(null);
+  const motion = useMotion();
+  const { speed, intensity, particles: p, parts } = motion;
   useBeforePaint(() => {
+    if (!p.duration || !(p.enabled || parts.stat.particles || parts.item.particles || parts.chart.particles)) return;
     const layer = ref.current;
     const card = layer?.parentElement;
-    if (!layer || !card || typeof MutationObserver === "undefined" || typeof requestAnimationFrame === "undefined") return;
-    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    let stop: (() => void) | undefined;
-    function sync() {
-      stop?.();
-      stop = undefined;
-      if (motion?.matches || !layer || !card || !layer.getClientRects().length) return;
-      stop = attach(layer, card);
-    }
-    sync();
-    motion?.addEventListener?.("change", sync);
-    return () => { motion?.removeEventListener?.("change", sync); stop?.(); };
-  }, []);
+    if (!layer || !card || !layer.getClientRects().length || prefersReducedMotion() ||
+        typeof MutationObserver === "undefined" || typeof requestAnimationFrame === "undefined") return;
+    return attach(layer, card, motion);
+    // Streaming parents often allocate fresh option objects for every token.
+  }, [speed, intensity, p.enabled, p.color, p.mode, p.speed, p.density, p.size, p.duration,
+    parts.stat.particles, parts.item.particles, parts.chart.particles]);
   return <div ref={ref} className="hc-stream-sheen" aria-hidden="true" />;
 }

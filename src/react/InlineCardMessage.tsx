@@ -1,8 +1,10 @@
+import type { CardMotion } from "./motion.js";
+import { CardThemeProvider } from "./theme.js";
 import type { CardStyle, CardStyles, CardClassNames } from "./theme.js";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { parseReply } from "../inline-cards.js";
 import type { Card, CardActionRequest, CardState } from "../types.js";
-import { CardView, type CardActionOutcome, type CardMarkdownProps, type CardValuesOutcome } from "./CardView.js";
+import { CardRenderer, type CardActionOutcome, type CardMarkdownProps, type CardValuesOutcome } from "./CardView.js";
 import type { CardMessages, CardTranslator } from "./messages.js";
 
 export interface InlineCardMessageProps {
@@ -42,6 +44,10 @@ export interface InlineCardMessageProps {
   hiddenExtraFieldKeys?: readonly string[];
   className?: string;
   style?: CardStyle;
+  /** Host policy for all card segments in this message. */
+  motion?: CardMotion;
+  /** Sparse, zero-based overrides, aligned with records, not text segments. */
+  motionByCard?: Readonly<Record<number, CardMotion | undefined>>;
   cardStyle?: CardStyle;
   cardStyles?: CardStyles;
   cardClassNames?: CardClassNames;
@@ -66,6 +72,8 @@ export function InlineCardMessage({
   onOpenUrl,
   className,
   style,
+  motion,
+  motionByCard,
   cardStyle,
   cardStyles,
   cardClassNames,
@@ -97,33 +105,36 @@ export function InlineCardMessage({
         const record = mismatch ? undefined : candidate;
         const readOnly = Boolean(mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
         return (
-          <CardView
-            key={`card-${idx}`}
-            card={record ? undefined : segment.card}
-            record={record}
-            readOnly={readOnly}
-            initialValues={mismatch ? undefined : initialValues?.[idx]}
-            disabledReason={disabledReason}
-            imagePolicy={imagePolicy}
-            formulas={streaming ? false : formulas}
-            hiddenExtraFieldKeys={hiddenExtraFieldKeys}
-            skeleton={segment.streaming}
-            className={cardClassName}
-            style={cardStyle}
-            styles={cardStyles}
-            classNames={cardClassNames}
-            renderMarkdown={renderMarkdown}
-            renderIcon={renderIcon}
-            messages={messages}
-            t={t}
-            onOpenUrl={onOpenUrl}
-            onAction={onAction ? (req) => onAction(req, { cardIndex: idx, card: record?.card ?? segment.card }) : undefined}
-            onValuesChange={
-              onValuesChange
-                ? (delta, opts) => onValuesChange(delta, { ...opts, cardIndex: idx, card: record?.card ?? segment.card })
-                : undefined
-            }
-          />
+          <CardThemeProvider key={`card-${idx}`} value={{ motion }}>
+            <CardRenderer
+              motion={motionByCard?.[idx]}
+              streamingReply={streaming}
+              card={record ? undefined : segment.card}
+              record={record}
+              readOnly={readOnly}
+              initialValues={mismatch ? undefined : initialValues?.[idx]}
+              disabledReason={disabledReason}
+              imagePolicy={imagePolicy}
+              formulas={streaming || !segment.closed ? false : formulas}
+              hiddenExtraFieldKeys={hiddenExtraFieldKeys}
+              skeleton={segment.streaming}
+              className={cardClassName}
+              style={cardStyle}
+              styles={cardStyles}
+              classNames={cardClassNames}
+              renderMarkdown={renderMarkdown}
+              renderIcon={renderIcon}
+              messages={messages}
+              t={t}
+              onOpenUrl={onOpenUrl}
+              onAction={onAction ? (req) => onAction(req, { cardIndex: idx, card: record?.card ?? segment.card }) : undefined}
+              onValuesChange={
+                onValuesChange
+                  ? (delta, opts) => onValuesChange(delta, { ...opts, cardIndex: idx, card: record?.card ?? segment.card })
+                  : undefined
+              }
+            />
+          </CardThemeProvider>
         );
       })}
     </>

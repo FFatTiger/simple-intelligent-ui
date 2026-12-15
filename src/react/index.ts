@@ -32,3 +32,5 @@ export {
 export type { CardIconName } from "./icons.js";
 export {CardThemeProvider} from './theme.js'
 export type {CardTheme,CardSlot,CardStyle,CardClassNames,CardStyles} from './theme.js'
+export { resolveCardMotion } from "./motion.js";
+export type { CardMotion, CardMotionPreset, ResolvedCardMotion } from "./motion.js";

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { resolveCardMotion, type CardMotion, type CardMotionPreset } from "../src/react/index.js";
-import { T, param, type Lang } from "./strings.js";
+import { T, param } from "./strings.js";
+import type { MotionControlsProps } from "./Playground.js";
 
 const presets: CardMotionPreset[] = ["none", "minimal", "smooth", "signature"];
 const families = ["growth", "reveal", "particles", "charts", "interactions"] as const;
 type Family = typeof families[number];
 export function initialMotion(): CardMotion {
-  return { preset: presets.find(preset => preset === param("motion")) ?? "signature" };
+  return { preset: presets.find(preset => preset === param("motion")) ?? resolveCardMotion().preset };
 }
 
 function Range({ label, value, min, max, step, unit, change }: {
@@ -30,17 +31,13 @@ function Segments<K extends string>({ options, value, label, change }: {
   </div>;
 }
 
-export function MotionPanel({ lang, options, change, replay, close, reduced }: {
-  lang: Lang; options: CardMotion; change: (value: CardMotion) => void;
-  replay: () => void; close: () => void; reduced: boolean;
-}) {
+export function MotionPanel({ lang, options, change, replay, reduced }: MotionControlsProps) {
   const s = T[lang];
   const tr = (zh: string, en: string) => lang === "zh" ? zh : en;
   const [open, setOpen] = useState<Family | "global" | null>(null);
   const [code, setCode] = useState(false);
   const [copied, setCopied] = useState<"ok" | "error" | null>(null);
   const config = useRef<HTMLPreElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
   const resolved = resolveCardMotion(options);
   const { preset, growth, reveal, particles, charts, interactions } = resolved;
   const off = preset === "none";
@@ -52,8 +49,8 @@ export function MotionPanel({ lang, options, change, replay, close, reduced }: {
   const notes = {
     none: tr("即时呈现，关闭所有卡片动效。", "Show cards instantly with all motion off."),
     minimal: tr("轻微淡入，保留简短的交互反馈。", "A subtle fade with short interaction feedback."),
-    smooth: tr("组件库默认。卡片平滑展开，折线逐步绘出。", "Library default. Smooth growth and progressive charts."),
-    signature: tr("演示站默认。粒子重排成新内容。", "Demo default. Dots assemble into incoming content."),
+    smooth: tr("卡片平滑展开，折线逐步绘出。", "Smooth growth and progressive charts."),
+    signature: tr("默认开启全部动效，粒子重排成新内容。", "All effects on by default. Dots assemble into new content."),
   };
   const presetNames = lang === "zh" ? ["关闭", "轻柔", "平滑", "完整"] : ["Off", "Minimal", "Smooth", "Signature"];
   const snippet = `motion={${JSON.stringify(options, null, 2)}}`;
@@ -62,12 +59,6 @@ export function MotionPanel({ lang, options, change, replay, close, reduced }: {
     const timer = window.setTimeout(() => setCopied(null), 1900);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  useEffect(() => {
-    const box = panel.current?.getBoundingClientRect();
-    if (box && (box.top < 56 || box.top > window.innerHeight - 170)) {
-      panel.current?.scrollIntoView({ block: "start", behavior: "instant" });
-    }
-  }, []);
   async function copy() {
     try { await navigator.clipboard.writeText(snippet); setCopied("ok"); }
     catch { setCode(true); setCopied("error"); }
@@ -99,14 +90,11 @@ export function MotionPanel({ lang, options, change, replay, close, reduced }: {
     unit="ms" change={duration => patch(key, { duration })} />;
   const delay = (key: "charts" | "reveal") => <Range label={tr("延迟", "Delay")} value={resolved[key].delay} min={0} max={1500} step={10}
     unit="ms" change={delay => patch(key, { delay })} />;
-  return <div ref={panel} className="d-panel d-tune" role="region" id="motion" aria-label={s.motion}>
+  return <div className="d-panel d-tune" role="region" id="motion" aria-label={s.motion}>
     <div className="d-tune-heading">
       <h3>{s.motion}</h3>
       <button type="button" className="d-tune-replay" onClick={replay} disabled={disabled || reduced}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4v5h5M3.5 8.5a6.7 6.7 0 1 1 1 5" /></svg>{s.replay}
-      </button>
-      <button type="button" className="d-icon" aria-label={s.close} onClick={close}>
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" stroke="currentColor" strokeWidth="1.5" /></svg>
       </button>
     </div>
     <Segments label={tr("动效预设", "Motion preset")} options={presets.map((k, i) => [k, presetNames[i]] as const)} value={preset}

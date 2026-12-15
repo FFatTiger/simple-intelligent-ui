@@ -9,6 +9,7 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   build: {
+    rollupOptions: { input: { demo: `${demoDir}index.html`, motion: `${demoDir}motion.html` } },
     outDir: "dist",
     emptyOutDir: true,
     target: "es2022",

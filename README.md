@@ -204,14 +204,16 @@ import css from './example.module.css'
 
 ### Card motion
 
-Choose a preset with `motion={{ preset: 'smooth' }}` on `CardView` or `InlineCardMessage`. To try the controls in the local demo, open **Queue → Motion** or append `?panel=motion&example=live-calc` to the demo URL. **Copy config** copies a JSX `motion` prop with just the preset and your overrides. Use **Replay** to see entrance effects again.
+All five motion effects are enabled by default. Existing React projects that import the package stylesheet and pass `streaming` to `InlineCardMessage` need no new props. If you copied the CSS into your project, refresh that copy when upgrading. Static cards appear immediately. The renderer respects the system’s reduced-motion setting.
+
+Open the [motion playground](https://ffattiger.github.io/simple-intelligent-ui/motion.html) or visit `/motion.html` on the local demo server. **Replay** previews entrance effects. **Copy config** copies a JSX `motion` prop for `CardView` or `InlineCardMessage` with your preset and overrides.
 
 | Preset | Card behavior |
 | --- | --- |
 | `none` | Show available content immediately and disable all effects. |
 | `minimal` | A short fade and subtle interaction feedback. |
-| `smooth` | The library default. Adds height transitions, element motion and progressive trend lines. |
-| `signature` | The demo default. Adds spring growth and monochrome dots assembling into new content. |
+| `smooth` | Adds height transitions, element motion and progressive trend lines. |
+| `signature` | The default. Adds spring growth and monochrome dots assembling into new content. |
 
 ```tsx
 import { CardThemeProvider, InlineCardMessage, type CardMotion } from 'simple-intelligent-ui/react'

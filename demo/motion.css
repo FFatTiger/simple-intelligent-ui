@@ -1,4 +1,8 @@
-/* The player stays unchanged until the user opens the motion settings. */
+/* Only loaded by the standalone motion playground. */
+.d-lab .d-bar { border-bottom-color: var(--d-line); }
+.d-lab .d-play { margin-top: clamp(22px, 5vw, 64px); }
+.d-lab .d-back { font-size: 13px; color: var(--d-text-2); }
+@media (max-width: 580px) { .d-lab .d-back { display: none; } }
 .d-play[data-static] :is(.d-conversation, .d-dot-fill, .d-dot-track) { animation: none; transition: none; }
 .d-preview-stage { min-width: 0; }
 .d-stage-wrap { scroll-margin-top: 16px; }
@@ -76,16 +80,12 @@
     gap: 30px; max-width: 100%;
   }
   .d-play[data-tuning] .d-preview-stage { position: sticky; top: 76px; }
-  .d-play[data-tuning] .d-fold[inert] { display: none; }
   .d-tune { margin-top: 4px; }
 }
 @media (max-width: 580px) {
   .d-tune-range { min-height: 40px; }
   .d-tune-range input { height: 40px; }
   .d-tune .d-tune-replay, .d-tune .d-icon, .d-tune-footer button, .d-tune-segments button { min-height: 38px; }
-  .d-queue .d-now { flex-wrap: wrap; }
-  .d-queue .d-now strong { flex-basis: 100%; }
-  .d-queue .d-now button { padding-inline: 0; margin-right: 20px; }
 }
 @media (max-width: 365px) {
   .d-tune { padding-inline: 12px; }

@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { resolveCardMotion, type CardMotion } from "../src/react/index.js";
-import { MotionPanel } from "./MotionPanel.js";
 import { parseReply } from "../src/index.js";
 import { playbackOffsets, SCENE_GROUPS, type DemoExample } from "./examples.js";
 import { Reply, useCardRecords, type EventEntry } from "./reply.js";
@@ -15,10 +14,10 @@ const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const initial = queue.concat(extras).find(id => id === param("example"));
 const streamOnLoad = !motion.matches && param("still") !== "1" && (!location.hash || location.hash === "#top");
 
-type Panel = "queue" | "source" | "motion" | null;
+type Panel = "queue" | "source" | null;
 
-function Queue({ s, current, next, choose, replay, inspect, tune }: {
-  s: Strings; current: string; next: number; choose: (id: string) => void; replay: () => void; inspect: () => void; tune: () => void;
+function Queue({ s, current, next, choose, replay, inspect }: {
+  s: Strings; current: string; next: number; choose: (id: string) => void; replay: () => void; inspect: () => void;
 }) {
   function row(id: string, i: number, primary: boolean) {
     const playing = id === current;
@@ -37,10 +36,6 @@ function Queue({ s, current, next, choose, replay, inspect, tune }: {
         <button type="button" onClick={replay}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4v5h5M3.5 8.5a6.7 6.7 0 1 1 1 5" /></svg>
           {s.replay}
-        </button>
-        <button type="button" aria-controls="motion" onClick={tune}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h3m4 0h9M2 14h9m4 0h3" /><circle cx="7" cy="6" r="2" /><circle cx="13" cy="14" r="2" /></svg>
-          {s.motion}
         </button>
         <button type="button" aria-controls="source" onClick={inspect}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 5-4.5 5L6 15m8-10 4.5 5-4.5 5M11.5 3 8.5 17" /></svg>
@@ -148,16 +143,25 @@ function useStream(initialText: string, lang: Lang, animate: boolean) {
   return { source, offset, cards, events, holdFrom, setHoldFrom, reset, finish };
 }
 
-export function Playground({ lang, options, changeMotion }: {
-  lang: Lang; options: CardMotion; changeMotion: (value: CardMotion) => void;
-}) {
+export type MotionControlsProps = {
+  lang: Lang; options: CardMotion; change: (value: CardMotion) => void; replay: () => void; reduced: boolean;
+};
+
+type MotionEditor = {
+  options: CardMotion;
+  change: (value: CardMotion) => void;
+  Controls: ComponentType<MotionControlsProps>;
+};
+
+export function Playground({ lang, editor }: { lang: Lang; editor?: MotionEditor }) {
+  const options = editor?.options;
   const resolved = useMemo(() => resolveCardMotion(options), [options]);
   const animated = resolved.preset !== "none" && resolved.intensity > 0;
   const s = T[lang];
   const [scene, setScene] = useState({ id: initial ?? queue[0], serial: 0 });
   const [reduced, setReduced] = useState(() => motion.matches);
-  const [panel, setPanel] = useState<Panel>(() => param("source") === "1" ? "source" : param("panel") === "motion" ? "motion" : null);
-  const [auto, setAuto] = useState(() => streamOnLoad && animated && !initial && !panel);
+  const [panel, setPanel] = useState<Panel>(() => param("source") === "1" ? "source" : null);
+  const [auto, setAuto] = useState(() => streamOnLoad && animated && !initial && !panel && !editor);
   const [cursor, setCursor] = useState(() => Math.max(0, queue.indexOf(scene.id)));
   const next = (cursor + 1) % queue.length;
   const example = s.examples.find(e => e.id === scene.id) ?? s.examples[0];
@@ -194,12 +198,12 @@ export function Playground({ lang, options, changeMotion }: {
   const holding = auto && !streaming && !panel;
   const pause = useCallback(() => setAuto(false), []);
 
-  const choose = useCallback((id: string, tuning = false) => {
+  const choose = useCallback((id: string) => {
     // A one-off scene borrows a turn without consuming the next entry in the loop.
     if (queue.includes(id)) setCursor(queue.indexOf(id));
     const target = T[lang].examples.find(e => e.id === id)!;
     setScene(prev => ({ id, serial: prev.serial + 1 }));
-    if (!tuning) setPanel(null);
+    setPanel(null);
     reset(target.reply, animated && !motion.matches, lang);
   }, [lang, reset, animated]);
 
@@ -257,11 +261,11 @@ export function Playground({ lang, options, changeMotion }: {
   }
 
   function tune(next: CardMotion) {
-    changeMotion(next);
+    editor?.change(next);
     pause();
     if (next.preset === "none" || next.intensity === 0 || motion.matches) {
       finish();
-    } else if (next.preset !== options.preset && !streaming && touched.current !== cards.generation &&
+    } else if (next.preset !== options?.preset && !streaming && touched.current !== cards.generation &&
       !events.length && !cards.records.length && (stage.current?.getBoundingClientRect().bottom ?? 0) > 120) {
       // Keep a live stream and any in-progress form or navigation intact.
       reset(source, true, lang);
@@ -269,9 +273,9 @@ export function Playground({ lang, options, changeMotion }: {
   }
 
   function showScene(id: string) {
-    if (panel && panel !== "motion") close();
+    if (panel) close();
     revealStage();
-    choose(id, panel === "motion");
+    choose(id);
   }
 
   function onDotKeyDown(e: ReactKeyboardEvent, currentIdx: number) {
@@ -310,7 +314,7 @@ export function Playground({ lang, options, changeMotion }: {
 
   return (
     <section className="d-play" aria-label={s.play} data-example-id={example.id} data-original={original || undefined} data-auto={auto} data-streaming={streaming}
-      data-tuning={panel === "motion" || undefined} data-motion={resolved.preset} data-static={!animated || undefined}>
+      data-tuning={editor ? true : undefined} data-motion={resolved.preset} data-static={!animated || undefined}>
       <div className="d-preview-stage">
         <div className="d-stage-wrap" ref={stage}>
           <div key={`${lang}-${scene.serial}`} className="d-conversation">
@@ -392,7 +396,7 @@ export function Playground({ lang, options, changeMotion }: {
             )}
           </div>
           <button type="button" className="d-list" ref={queueButton} aria-expanded={panel === "queue"}
-            aria-label={`${s.queue} · ${s.motion} · ${s.viewSource}`} title={`${s.queue} · ${s.motion} · ${s.viewSource}`} aria-controls="queue"
+            aria-label={`${s.queue} · ${s.viewSource}`} title={`${s.queue} · ${s.viewSource}`} aria-controls="queue"
             onClick={() => setPanel(panel === "queue" ? null : "queue")}>
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M3 5h14M3 10h9M3 15h7" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
@@ -400,22 +404,18 @@ export function Playground({ lang, options, changeMotion }: {
             </svg>
           </button>
         </div>
+        <div className="d-fold" id="queue" inert={panel !== "queue"}><div>
+          <Queue s={s} current={example.id} next={next} choose={showScene} replay={replay} inspect={() => {
+            pause();
+            queueButton.current?.focus({ preventScroll: true });
+            setPanel("source");
+          }} />
+        </div></div>
+        <div className="d-fold" id="source" inert={panel !== "source"}><div>
+          <Inspector s={s} text={source} edit={text => reset(text, false, lang)} events={events} close={close} />
+        </div></div>
       </div>
-      {panel === "motion" && <MotionPanel lang={lang} options={options} change={tune} reduced={reduced} replay={replay} close={close} />}
-      <div className="d-fold" id="queue" inert={panel !== "queue"}><div>
-        <Queue s={s} current={example.id} next={next} choose={showScene} replay={replay} tune={() => {
-          pause();
-          queueButton.current?.focus({ preventScroll: true });
-          setPanel("motion");
-        }} inspect={() => {
-          pause();
-          queueButton.current?.focus({ preventScroll: true });
-          setPanel("source");
-        }} />
-      </div></div>
-      <div className="d-fold" id="source" inert={panel !== "source"}><div>
-        <Inspector s={s} text={source} edit={text => reset(text, false, lang)} events={events} close={close} />
-      </div></div>
+      {editor && <editor.Controls lang={lang} options={editor.options} change={tune} reduced={reduced} replay={replay} />}
     </section>
   );
 }

@@ -19,7 +19,7 @@ const card = preview + '<button>OK</button></card>';
 
 it("exposes four complete presets and raw, unscaled parameters from the React entry", () => {
   const defaults: ResolvedCardMotion = resolveCardMotion();
-  expect(defaults).toEqual(resolveCardMotion({ preset: "smooth" }));
+  expect(defaults).toEqual(resolveCardMotion({ preset: "signature" }));
   expect(presets.map(preset => flags({ preset }))).toEqual([
     [false, false, false, false, false], [false, false, true, false, true],
     [true, false, true, true, true], [true, true, true, true, true],
@@ -32,6 +32,14 @@ it("exposes four complete presets and raw, unscaled parameters from the React en
     charts: { duration: 1260, delay: 180, direction: "left-to-right" },
     interactions: { duration: 180, pressScale: 0.97 },
   });
+});
+
+it("enables all five families by default and allows individual opt-outs", () => {
+  expect(flags({})).toEqual([true, true, true, true, true]);
+  expect(flags({ particles: false })).toEqual([true, false, true, true, true]);
+  const html = render(<InlineCardMessage text={preview} streaming />);
+  expect(html).toContain('data-siu-motion="signature"');
+  expect(html).toContain('--_siu-draw-time:1260ms');
 });
 
 it.each(families)("changes only %s via booleans or nested enabled", key => {
@@ -55,7 +63,7 @@ it("merges nested options before deriving part switches and honors a preset rese
     stat: { particles: false, reveal: false }, item: { particles: true, reveal: true }, chart: { reveal: false },
   });
   expect(resolveMotionLayers([base, nested, { particles: true }]).motion.particles).toMatchObject({ enabled: true, size: 2 });
-  expect(resolveMotionLayers([base, nested, { preset: "smooth" }]).motion).toEqual(resolveCardMotion());
+  expect(resolveMotionLayers([base, nested, { preset: "smooth" }]).motion).toEqual(resolveCardMotion({ preset: "smooth" }));
   expect(resolveCardMotion(base).particles.enabled).toBe(true);
 });
 
@@ -67,7 +75,7 @@ it("keeps none and zero intensity authoritative over local switches", () => {
     expect(families.every(key => !motion[key].enabled)).toBe(true);
     expect(Object.values(motion.parts).flatMap(Object.values).every(enabled => !enabled)).toBe(true);
   }
-  expect(resolveMotionLayers([{ preset: "none" }, { preset: "smooth" }]).motion).toEqual(resolveCardMotion());
+  expect(resolveMotionLayers([{ preset: "none" }, { preset: "smooth" }]).motion).toEqual(resolveCardMotion({ preset: "smooth" }));
 });
 
 it("bounds extreme values and falls back consistently for malformed host options", () => {
@@ -79,7 +87,7 @@ it("bounds extreme values and falls back consistently for malformed host options
   });
   expect(bad).toMatchObject({ speed: 0.25, intensity: 2, easing: resolveCardMotion().easing,
     growth: { stiffness: 115, damping: 4 }, particles: { duration: 780, size: 3, speed: 0.25, density: 0.25, color: "auto" },
-    reveal: { distance: -48, opacity: 1, duration: 3000, delay: 1500 }, charts: { duration: 0, delay: 80 },
+    reveal: { distance: -48, opacity: 1, duration: 3000, delay: 1500 }, charts: { duration: 0, delay: 180 },
     interactions: { pressScale: 0.8, duration: 180 },
   });
   expect(playbackTime(3000, 0.25 * 0.25)).toBe(6000);
@@ -144,10 +152,10 @@ it.each(presets)("never evaluates or acts during a %s preview, including an earl
 });
 
 it("does not read an untrusted motion policy from tags or a card record", () => {
-  const html = render(<InlineCardMessage text={'<card motion="signature" preset="signature"><item title="Test"/></card>'} />);
-  expect(html).not.toMatch(/data-siu-motion="signature"/);
-  const untrusted = { body: { elements: [] }, motion: { preset: "signature" }, config: { formulas: false as const, motion: { preset: "none" } } };
-  expect(render(<CardView card={untrusted} />)).toContain('data-siu-motion="smooth"');
+  const html = render(<InlineCardMessage text={'<card motion="none" preset="none"><item title="Test"/></card>'} />);
+  expect(html).not.toMatch(/data-siu-motion="none"/);
+  const untrusted = { body: { elements: [] }, motion: { preset: "minimal" }, config: { formulas: false as const, motion: { preset: "none" } } };
+  expect(render(<CardView card={untrusted} />)).toContain('data-siu-motion="signature"');
 });
 
 it("keeps the signature spring bounded and lands at natural height for every tuning extreme", () => {

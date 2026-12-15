@@ -71,7 +71,7 @@ function effect<T extends object>(previous: Effect<T> | undefined, next?: Effect
 
 /** Merge before filling defaults so inherited per-part switches stay optional. */
 export function resolveMotionLayers(layers: readonly (CardMotion | undefined)[]) {
-  let preset: CardMotionPreset = "smooth";
+  let preset: CardMotionPreset = "signature";
   let config: CardMotion = {};
   for (const layer of layers) {
     if (!layer) continue;

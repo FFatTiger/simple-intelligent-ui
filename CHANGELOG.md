@@ -4,6 +4,12 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A card that stops inside a half-written tag (an attribute quote or `>` never arrives) and has no `</card>` now ends where the tag breaks. The broken paragraph is dropped, and the prose and cards after it render normally instead of being swallowed into the first card as raw markup. A `</card>` inside the broken tag's quotes is still ignored.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

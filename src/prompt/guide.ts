@@ -510,7 +510,7 @@ Write cards directly inside your reply using \`<card>…</card>\`. Text before a
 - \`title\` sets the card title. If omitted, a leading \`# Title\` line becomes the title and a following plain line becomes the subtitle.
 - \`badge\` shows a short status label next to the title; \`tone\` is one of \`success\`, \`info\`, \`warning\`, \`danger\`, \`neutral\`.
 - Standard Markdown works inside cards: paragraphs, lists, bold, links, inline code, fenced code blocks, GFM tables, standalone \`---\` dividers, and standalone \`![alt](https://...)\` images.
-- Parsing is forgiving: unknown attributes are ignored, an unclosed \`</card>\` is auto-closed at the end of the reply, and unparseable parts fall back to text. Cards exceeding limits (200 elements or 100 KB) degrade to read-only.
+- Parsing is forgiving: unknown attributes are ignored, an unclosed \`</card>\` is auto-closed before the next card, at a half-written tag, or at the end of the reply, and unparseable parts fall back to text. Cards exceeding limits (200 elements or 100 KB) degrade to read-only.
 
 ## Display Components
 

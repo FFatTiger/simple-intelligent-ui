@@ -399,6 +399,24 @@ describe("正文里的卡片：宽松规则", () => {
     expect(res.issues.some((i) => i.code === "unclosed_card")).toBe(true);
   });
 
+  it("卡片写到半截标签断了：在断开处收尾，后面的正文和下一张卡片照常显示", () => {
+    const res = parseReply([
+      '<card title="周末菜单">',
+      '<item title="周六" sub="番茄炒蛋" />',
+      '<item title="周日" sub="红烧肉配',
+      "",
+      "菜单先这样，下面挑一个主食。",
+      "",
+      '<card title="主食"><choice name="staple" label="主食" options="米饭|面条" /><button primary submit>定了</button></card>',
+    ].join("\n"));
+    expect(res.segments.map((s) => s.type)).toEqual(["card", "text", "card"]);
+    expect(cards(res.segments)[0]!.card.body.elements).toEqual([{ tag: "item", title: "周六", description: "番茄炒蛋" }]);
+    expect(res.segments[1]).toMatchObject({ type: "text", text: expect.stringContaining("菜单先这样") });
+    expect(JSON.stringify(res.segments[1])).not.toContain("红烧肉");
+    expect(cards(res.segments)[1]!.card.header).toMatchObject({ title: "主食" });
+    expect(res.issues.map((i) => i.code)).toEqual(["unclosed_card"]);
+  });
+
   it("属性值支持单引号、中文引号、裸值；坏链接保留链接意图不当动作按钮；只有网址按钮的卡片不算交互", () => {
     const res = parseReply('<card title=“版本说明” badge=已发布 tone=success><button url="https://example.com/a">查看公告</button><button url=\'javascript:alert(1)\'>坏链接</button></card>');
     const card = cards(res.segments)[0]!.card;

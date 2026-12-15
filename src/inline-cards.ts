@@ -360,11 +360,19 @@ class CodeTracker {
 /**
  * 卡片从 from 起到哪里结束：`</card>`；没等到就到回复结尾（流式里还在写）；
  * 下一张卡片直接开头了（上一张漏了 `</card>`）就在它前面截断，记 beforeNext。
+ * 中间有个标签没写完（引号或 `>` 没了）又等不到 `</card>`：卡片在这个标签前收尾，
+ * 这半截标签所在的这段丢掉，后面的正文和卡片照常显示，记 cut。
  */
-function findCardEnd(src: string, from: number): { body: string; end: number; closed: boolean; beforeNext: boolean } {
+function findCardEnd(src: string, from: number): { body: string; end: number; closed: boolean; beforeNext: boolean; cut?: boolean } {
   const code = new CodeTracker(src);
   let i = from;
   const len = src.length;
+  let broken = -1;
+  const unclosed = (stop: number, beforeNext: boolean) => {
+    if (broken < 0) return { body: beforeNext ? src.slice(from, stop).replace(/\n$/, "") : src.slice(from, stop), end: stop, closed: false, beforeNext };
+    const para = src.indexOf("\n\n", broken);
+    return { body: src.slice(from, broken).replace(/\n$/, ""), end: para === -1 || para > stop ? stop : para, closed: false, beforeNext: false, cut: true };
+  };
   while (i < len) {
     const line = code.line(i);
     if (line.handled) { i = line.next; continue; }
@@ -372,16 +380,22 @@ function findCardEnd(src: string, from: number): { body: string; end: number; cl
     if (src[i] === "`") { i += code.backtick(i); continue; }
     if (code.ticks > 0) { code.newline(i); i += 1; continue; }
     if (src[i] === "<" && src[i - 1] !== "\\") {
+      // 半截标签之后的内容可能还在它的引号里，里面的 `</card>` 不算；只认另起一行的下一张卡片
+      if (broken >= 0) {
+        if (code.atLineStart(i) && scanTagAt(src, i)?.name === "card") return unclosed(i, true);
+        i += 1;
+        continue;
+      }
       const close = matchCloseTagAt(src, i, "card");
       if (close) return { body: src.slice(from, i), end: close.end, closed: true, beforeNext: false };
       const open = scanTagAt(src, i);
       if (open && open.name !== "card") { i = open.end; continue; }
-      if (!open && /^<[a-z][\w-]*(?:\s|$)/i.test(src.slice(i))) break;
-      if (open?.name === "card") return { body: src.slice(from, i).replace(/\n$/, ""), end: i, closed: false, beforeNext: true };
+      if (!open && /^<[a-z][\w-]*(?:\s|$)/i.test(src.slice(i))) broken = i;
+      if (open?.name === "card") return unclosed(i, true);
     }
     i += 1;
   }
-  return { body: src.slice(from), end: len, closed: false, beforeNext: false };
+  return unclosed(len, false);
 }
 
 /** 带子项的容器里，哪些子标签不算「下一个块级组件」（漏了结束标签时不在子项前截断）。 */
@@ -479,6 +493,7 @@ interface Block {
   raw?: string;
   closed?: boolean;
   beforeNext?: boolean;
+  cut?: boolean;
 }
 
 /** 把回复切成文字和卡片：`<card>…</card>`，或只装了一张卡片的代码块。代码块和行内代码里的 `<card>` 不算。 */
@@ -540,7 +555,7 @@ function splitBlocks(source: string, streaming: boolean): { blocks: Block[]; pen
         pushText(src.slice(textStart, i));
         // 流式时表格最后一行还没写完（没换行），先不画，免得半行带着 `|` 和半截标签露出来
         const body = streaming && !found.closed ? found.body.replace(/(^|\n)[ \t]*[|｜][^\n]*$/, "$1") : found.body;
-        blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext });
+        blocks.push({ kind: "card", attrs: open.attrs, body, raw: src.slice(i, found.end), closed: found.closed, beforeNext: found.beforeNext, cut: found.cut });
         i = found.end;
         textStart = i;
         continue;
@@ -2441,7 +2456,7 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   const ctx: Ctx = { issues: [], streaming: streaming && !block.closed, auto: 0, interactionBroken: false };
   const open = streaming && !block.closed;
   const closed = Boolean(block.closed);
-  if (!closed && !open) issue(ctx, "unclosed_card", block.beforeNext ? "上一张卡片缺少 </card>，已在新卡片前补上" : "卡片缺少结束标签 </card>，已补到回复结尾");
+  if (!closed && !open) issue(ctx, "unclosed_card", block.cut ? "卡片写到一半断了：有个标签没写完，也没有 </card>，已在断开处收尾，这半截标签所在的一段没有显示" : block.beforeNext ? "上一张卡片缺少 </card>，已在新卡片前补上" : "卡片缺少结束标签 </card>，已补到回复结尾");
   unknownAttrs(ctx, "card", block.attrs ?? {});
   let body = block.body ?? "";
   if((block.raw?.length??0)>MAX_CARD_BYTES || new TextEncoder().encode(block.raw??'').length>MAX_CARD_BYTES){

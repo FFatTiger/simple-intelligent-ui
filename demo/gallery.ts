@@ -1,11 +1,13 @@
 // Component gallery: every component rendered live, one tile each. Text exists in both demo languages.
 
+type Localized = { en: string; zh: string };
+
 export interface GalleryItem {
   id: string;
   tag: string;
-  name: { en: string; zh: string };
-  desc: { en: string; zh: string };
-  src: { en: string; zh: string };
+  name: Localized;
+  desc: Localized;
+  src: Localized;
 }
 
 export const GALLERY: GalleryItem[] = [
@@ -30,7 +32,7 @@ export const GALLERY: GalleryItem[] = [
   {
     id: "share",
     tag: "<share>",
-    name: { en: "Share of a total", zh: "占比" },
+    name: { en: "Proportion charts", zh: "占比图" },
     desc: { en: "Inspect the ring or segmented bar with a tap or arrow keys.", zh: "轻触或用方向键查看占比环和分段条的数值。" },
     src: {
       en: `<card title="Where the weekend went">
@@ -64,7 +66,7 @@ export const GALLERY: GalleryItem[] = [
   {
     id: "trend",
     tag: "<trend>",
-    name: { en: "Trend", zh: "趋势" },
+    name: { en: "Trend chart", zh: "趋势图" },
     desc: { en: "Focus a chart and use arrow keys to compare all series at each point.", zh: "聚焦图表，按方向键查看同一时点各系列的数值。" },
     src: {
       en: `<card title="Bakery footfall">
@@ -86,7 +88,7 @@ export const GALLERY: GalleryItem[] = [
   {
     id: "bars",
     tag: "<bars>",
-    name: { en: "Ranking bars", zh: "条形排行" },
+    name: { en: "Bar chart", zh: "条形图" },
     desc: { en: "Inspect sorted values with a tap or arrow keys.", zh: "轻触或用方向键查看排序后的数值。" },
     src: {
       en: `<card title="Book club votes">
@@ -108,7 +110,7 @@ export const GALLERY: GalleryItem[] = [
   {
     id: "progress",
     tag: "<progress>",
-    name: { en: "Progress", zh: "进度" },
+    name: { en: "Progress indicator", zh: "进度指示器" },
     desc: { en: "Named steps with the current one, or value out of total.", zh: "分步骤标出当前一步，或者「已完成 / 总数」。" },
     src: {
       en: `<card title="Moving house">
@@ -254,7 +256,7 @@ The house is from 1962. Test a chip before sanding.
   {
     id: "choice",
     tag: "<choice>",
-    name: { en: "Choices", zh: "选择" },
+    name: { en: "Choice group", zh: "选项组" },
     desc: { en: "Single or multiple; chips when few, a dropdown when many, or let people write their own.", zh: "单选或多选；选项少摆成小块，多了变下拉，也能让人自己写。" },
     src: {
       en: `<card title="Dinner order">
@@ -274,7 +276,7 @@ The house is from 1962. Test a chip before sanding.
   {
     id: "fields",
     tag: "<input> · <date> · <toggle>",
-    name: { en: "Fields", zh: "填写" },
+    name: { en: "Form fields", zh: "表单字段" },
     desc: { en: "Text, numbers, dates, times and switches. Values save as people type.", zh: "文字、数字、日期、时间、开关。边填边存。" },
     src: {
       en: `<card title="Dog walking request">
@@ -335,22 +337,63 @@ The house is from 1962. Test a chip before sanding.
 
 import { scenes } from "./semantic.js";
 const en = scenes(false), zh = scenes(true);
-function tile(id: string, tag: string, name: string, cn: string, desc: string, description: string, body: string, content: string): GalleryItem {
-  const card = (title: string, source: string) => `<card title="${title}"${id === "paged" ? " paged" : ""}>\n${source}\n</card>`;
-  return { id, tag: `<${tag}>`, name: { en: name, zh: cn }, desc: { en: desc, zh: description }, src: { en: card(name, body), zh: card(cn, content) } };
+
+function tile(id: string, tag: string, name: Localized, title: Localized, desc: Localized, body: Localized): GalleryItem {
+  const card = (lang: keyof Localized) => `<card title="${title[lang]}"${id === "paged" ? " paged" : ""}>\n${body[lang]}\n</card>`;
+  return { id, tag: `<${tag}>`, name, desc, src: { en: card("en"), zh: card("zh") } };
 }
+
 GALLERY.push(
-  tile("tabs", "tabs", "Log levels", "日志级别", "Browse read-only panels using arrow keys.", "用方向键切换只读面板。", en.logs, zh.logs),
-  tile("checklist", "checklist", "Daily care", "每日养护", "Restore only the original checks in this group.", "只恢复这个分组的初始勾选。", en.care, zh.care),
-  tile("slider", "slider", "Brew temperature", "冲煮温度", "Half-degree increments from 80 to 100 °C.", "从 80 到 100 °C，每格半度。", en.live, zh.live),
-  tile("computed-trend","trend x","Storage cost","存储费用对比","Sample rates for illustration only.","调整滑块，比较两种示例费率。",en.curve,zh.curve),
-  tile("walkthrough","steps","TCP handshake","TCP 三次握手","Read one step at a time.","按步骤查看连接状态。",en.walkthrough,zh.walkthrough),
-  tile("rating", "rating", "Taste test", "试饮打分", "Choose one to five stars, or clear your rating.", "选 1 至 5 星，也可以清除评分。", en.rating, zh.rating),
-  tile("carousel", "carousel", "Roast finder", "咖啡豆对比", "Swipe to compare. Only the button chooses a roast.", "横滑比较，点击按钮选款。", en.carousel, zh.carousel),
-  tile("collage", "collage", "Coffee studies", "咖啡剪影", "Open the last tile to see the hidden photos.", "点击末格查看折叠的原图。", `<collage>\n${en.photos(6)}\n</collage>`, `<collage>\n${zh.photos(6)}\n</collage>`),
-  tile("stats-grid", "stats", "Service health", "服务状态", "Group related metrics in a grid.", "在宫格里对照相关指标。", en.grid, zh.grid),
-  tile("range-bars", "bars mode=\"range\"", "Daily spread", "日间区间", "Compare ranges, including negative and equal endpoints.", "对比跨零区间和等值点。", en.range, zh.range),
-  tile("accordion", "details", "Inspection notes", "检查笔记", "Expand individual sections or the entire group.", "逐条查看或全部展开。", en.accordion, zh.accordion),
-  tile("paged", "card paged", "Practice plan", "练习计划", "One question per page, one final answer.", "每页一题，最后统一提交。", en.questions, zh.questions),
-  tile("flashcards", "flashcards", "Quick review", "翻卡自测", "Flip, mark and restart locally.", "翻面、标记和重来都在本地。", en.study, zh.study),
+  tile("tabs", "tabs", { en: "Tabs", zh: "标签页" },
+    { en: "Log levels", zh: "日志级别" },
+    { en: "Browse read-only panels using arrow keys.", zh: "用方向键切换只读面板。" },
+    { en: en.logs, zh: zh.logs }),
+  tile("checklist", "checklist", { en: "Checklist", zh: "检查清单" },
+    { en: "Daily care", zh: "每日养护" },
+    { en: "Restore only the original checks in this group.", zh: "只恢复这个分组的初始勾选。" },
+    { en: en.care, zh: zh.care }),
+  tile("slider", "slider", { en: "Slider and calculation", zh: "滑块与动态计算" },
+    { en: "Brew temperature", zh: "冲煮温度" },
+    { en: "Half-degree increments from 80 to 100 °C.", zh: "从 80 到 100 °C，每格半度。" },
+    { en: en.live, zh: zh.live }),
+  tile("computed-trend", "trend x", { en: "Reactive chart", zh: "响应式曲线" },
+    { en: "Storage cost", zh: "存储费用对比" },
+    { en: "Sample rates for illustration only.", zh: "调整滑块，比较两种示例费率。" },
+    { en: en.curve, zh: zh.curve }),
+  tile("walkthrough", "steps", { en: "Steps", zh: "分步引导" },
+    { en: "TCP handshake", zh: "TCP 三次握手" },
+    { en: "Read one step at a time.", zh: "按步骤查看连接状态。" },
+    { en: en.walkthrough, zh: zh.walkthrough }),
+  tile("rating", "rating", { en: "Star rating", zh: "星级评分" },
+    { en: "Taste test", zh: "试饮打分" },
+    { en: "Choose one to five stars, or clear your rating.", zh: "选 1 至 5 星，也可以清除评分。" },
+    { en: en.rating, zh: zh.rating }),
+  tile("carousel", "carousel", { en: "Carousel", zh: "轮播" },
+    { en: "Roast finder", zh: "咖啡豆对比" },
+    { en: "Swipe to compare. Only the button chooses a roast.", zh: "横滑比较，点击按钮选款。" },
+    { en: en.carousel, zh: zh.carousel }),
+  tile("collage", "collage", { en: "Photo collage", zh: "图片拼贴" },
+    { en: "Coffee studies", zh: "咖啡剪影" },
+    { en: "Open the last tile to see the hidden photos.", zh: "点击末格查看折叠的原图。" },
+    { en: `<collage>\n${en.photos(6)}\n</collage>`, zh: `<collage>\n${zh.photos(6)}\n</collage>` }),
+  tile("stats-grid", "stats", { en: "Metric grid", zh: "指标网格" },
+    { en: "Service health", zh: "服务状态" },
+    { en: "Group related metrics in a grid.", zh: "在宫格里对照相关指标。" },
+    { en: en.grid, zh: zh.grid }),
+  tile("range-bars", "bars mode=\"range\"", { en: "Range bars", zh: "区间条形图" },
+    { en: "Daily spread", zh: "日间区间" },
+    { en: "Compare ranges, including negative and equal endpoints.", zh: "对比跨零区间和等值点。" },
+    { en: en.range, zh: zh.range }),
+  tile("accordion", "details", { en: "Accordion", zh: "折叠面板" },
+    { en: "Inspection notes", zh: "检查笔记" },
+    { en: "Expand individual sections or the entire group.", zh: "逐条查看或全部展开。" },
+    { en: en.accordion, zh: zh.accordion }),
+  tile("paged", "card paged", { en: "Paged form", zh: "分页表单" },
+    { en: "Practice plan", zh: "练习计划" },
+    { en: "One question per page, one final answer.", zh: "每页一题，最后统一提交。" },
+    { en: en.questions, zh: zh.questions }),
+  tile("flashcards", "flashcards", { en: "Flashcards", zh: "翻卡" },
+    { en: "Quick review", zh: "翻卡自测" },
+    { en: "Flip, mark and restart locally.", zh: "翻面、标记和重来都在本地。" },
+    { en: en.study, zh: zh.study }),
 );

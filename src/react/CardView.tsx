@@ -1,3 +1,4 @@
+import { StreamDots } from "./StreamDots.js";
 import {InstanceTheme,useBeforePaint,useTheme,usePart,usePortalTheme,type Appearance} from './theme.js';
 import {flattenCard} from '../card-tree.js';
 import { rows, niceTrendTicks, type Sample } from '../sampling.js';
@@ -2453,7 +2454,7 @@ function CardInstance({
         <div ref={bodyRef} {...part("body","hc-elements")}>
           <CardElementList edited={edited} streaming={skeleton} settledFromStream={fromStream} blocked={blocked} elements={elements} applyDelta={applyFieldDelta} expired={doneState?.ended} readOnly={readOnly} values={displayValues} unmatchedValues={unmatchedValues} setValue={handleSetValue} errors={errors} disabled={disabled} canNavigate={canNavigate} isDone={isDone} keepSubmitOnDone={keepSubmitOnDone} quickChoice={isQuickChoice} chosenButton={doneState?.chosenButton} chosenActionId={doneState?.chosenActionId} submit={submit} openUrl={openUrl} formElements={bodyForm} formIncomplete={Boolean(bodyForm && disableIncompleteSubmit && !isFormComplete(bodyForm, values))} disableIncompleteSubmit={disableIncompleteSubmit} />
         </div>
-        {skeleton && <div className="hc-stream-sheen" aria-hidden="true" />}
+        {skeleton && <StreamDots />}
         {!isDone && errorCount > 0 ? <div className="hc-error-summary" role="alert"><Icon name="alert" size={14} /><span>{msg("errorsSummary", { count: errorCount })}</span></div> : null}
         {visibleExtraFields.length ? <div className="hc-result-list">{visibleExtraFields.map(([key, value]) => <div className="hc-result-row" key={key}><span>{key}</span><b><CardValue value={value} /></b></div>)}</div> : null}
         {doneState?.unmatchedButtonText ? <div className="hc-result hc-done-result"><Icon name="check" size={15} /><span>{doneState.unmatchedButtonText}</span></div> : null}

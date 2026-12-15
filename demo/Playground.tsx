@@ -164,6 +164,7 @@ export function Playground({ lang }: { lang: Lang }) {
   }, []);
 
   const streaming = offset < source.length;
+  const original = source === example.reply;
   const percent = streaming && source.length ? Math.floor(offset / source.length * 100) : 100;
   const holding = auto && !streaming && !panel;
   const pause = useCallback(() => setAuto(false), []);
@@ -259,14 +260,14 @@ export function Playground({ lang }: { lang: Lang }) {
   }
 
   return (
-    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-auto={auto} data-streaming={streaming}>
+    <section className="d-play" aria-label={s.play} data-example-id={example.id} data-original={original || undefined} data-auto={auto} data-streaming={streaming}>
       <div className="d-stage-wrap" ref={stage}>
         <div key={`${lang}-${scene.serial}`} className="d-conversation">
           <p className="d-user">{example.prompt}</p>
           <div className="d-reply" aria-busy={streaming} onPointerDownCapture={pause} onClickCapture={pause}
             onFocusCapture={pause} onInputCapture={pause} onKeyDownCapture={pause}>
             <Reply text={source.slice(0, offset)} streaming={streaming} lang={lang} cards={cards} />
-            {!reduced && source === example.reply && (example.id === "live-calc" || example.id === "computed-trend") && (
+            {!reduced && original && (example.id === "live-calc" || example.id === "computed-trend") && (
               <StreamFxLayer key={cards.generation} scene={example.id} />
             )}
           </div>

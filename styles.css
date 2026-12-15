@@ -305,6 +305,10 @@
   position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
   pointer-events: none; z-index: 3;
 }
+.hc .hc-stream-dots {
+  position: absolute; inset: 0 auto auto 0; pointer-events: none; max-width: none;
+}
+.hc .hc-stream-sheen[data-particles]::before { content: none; }
 .hc .hc-stream-sheen::before {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(110deg, transparent 12%, rgb(106 91 70 / 2%) 35%,

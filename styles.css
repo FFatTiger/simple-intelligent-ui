@@ -295,7 +295,7 @@
   animation: hc-stream-pop 400ms var(--_siu-ease-in) both;
 }
 .hc[data-stream-reveal~="actions"] :is(.hc-actions, .hc-slide-content > .hob-btn),
-.hc[data-stream-reveal~="trend"] .hc-trend[data-computed="true"] :is(.hc-trend-body, .hc-trend-xaxis, .hc-trend-legend) {
+.hc[data-stream-reveal~="trend"] .hc-trend[data-computed="true"] :is(.hc-trend-yaxis, .hc-trend-xaxis, .hc-trend-legend, .hc-trend-cols) {
   animation: hc-stream-in 420ms var(--_siu-ease-in) both;
 }
 .hc-skeleton-title { display: inline-block; height: 1em; }
@@ -739,6 +739,31 @@
   display: flex;
   flex-direction: column;
   gap: var(--_siu-sp-3);
+}
+/* The grid can open while a formula is pending. Only the renderer supplies
+   actual data, so no sample values or speculative paths are drawn here. */
+.hc .hc-trend-guides {
+  height: 168px;
+  padding: 26px 4px 10px clamp(40px, 12%, 58px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.hc .hc-trend-guides i { border-top: 1px dashed currentColor; opacity: .12; transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .hc .hc-trend-guides i { animation: hc-trend-grid-in 520ms ease-out both; }
+  .hc .hc-trend-guides i:nth-child(2) { animation-delay: 65ms; }
+  .hc .hc-trend-guides i:nth-child(3) { animation-delay: 130ms; }
+  .hc .hc-trend-guides i:nth-child(4) { animation-delay: 195ms; }
+  @keyframes hc-trend-grid-in { from { opacity: 0; transform: scaleX(0); } }
+  .hc .hc-trend[data-drawing] .hc-trend-data {
+    animation: hc-trend-draw 1260ms cubic-bezier(.32,.12,.42,1) calc(180ms + var(--_siu-draw-offset)) both;
+  }
+  .hc .hc-trend[data-drawing] .hc-trend-current-label {
+    animation: hc-trend-caption 180ms ease-out calc(1110ms + var(--_siu-draw-offset)) both;
+  }
+  @keyframes hc-trend-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes hc-trend-caption { from { opacity: 0; } }
 }
 .hc .hc-trend-title { font-size: var(--_siu-fs-md); font-weight: 500; color: var(--_siu-text); }
 .hc .hc-trend-body { position: relative; width: 100%; }

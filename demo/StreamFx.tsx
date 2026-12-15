@@ -113,7 +113,7 @@ export function StreamFxLayer({ scene }: { scene: Scene }) {
           const second = stamp(labels[1], temperature ? 0.86 : 0.96, limit);
           const eq = stamp("=", 0.88);
           const t = elapsed - i * 160;
-          const speed = temperature ? 1 : 1.52;
+          const speed = temperature ? 1 : 0.65;
           const phase = t / speed;
           const result = value?.textContent;
           const ready = !!result && /^[¥\d.,-]+$/.test(result);

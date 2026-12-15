@@ -334,20 +334,35 @@ export const SCENE_GROUPS = [
 // Playback changes only the pace. Every frame is an unmodified prefix of the reply.
 export function playbackOffsets(text: string, lang: "zh" | "en") {
   const offsets: number[] = [];
+  // A conditional block stays invisible until the reply closes. When a chart
+  // follows, send the block as one prefix instead of timing its hidden text.
+  const lastChart = text.toLowerCase().lastIndexOf("<trend");
+  let tagStart = -1, deferred = 0;
   let inTag = false, quote = "", url = false, weight = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (!inTag && ch === "<" && /[a-z/]/i.test(text[i + 1])) inTag = true;
+    if (!inTag && ch === "<" && /[a-z/]/i.test(text[i + 1])) {
+      inTag = true;
+      tagStart = i;
+    }
     if (text.startsWith("https://", i)) url = true;
     weight += url ? 1 / 54 : inTag ? 1 / 23 : /\s/.test(ch) ? 0.1 : lang === "zh" ? 1 / 3 : 1 / 6;
     if (url && /[\s)"'>]/.test(ch)) url = false;
     if (inTag) {
       if (quote) { if (ch === quote) quote = ""; }
       else if (ch === '"' || ch === "'") quote = ch;
-      else if (ch === ">") { inTag = false; weight = 1; }
+      else if (ch === ">") {
+        if (tagStart < lastChart) {
+          const tag = text.slice(tagStart, i + 1);
+          if (/^<when[\s>]/i.test(tag) && !tag.endsWith("/>")) deferred++;
+          if (/^<\/when[\s>]/i.test(tag) && deferred > 0) deferred--;
+        }
+        inTag = false;
+        weight = 1;
+      }
     }
     if (weight >= 1 || i === text.length - 1) {
-      offsets.push(i + 1);
+      if (!deferred || i >= lastChart || i === text.length - 1) offsets.push(i + 1);
       weight = 0;
     }
   }

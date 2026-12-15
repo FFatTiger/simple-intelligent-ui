@@ -108,6 +108,29 @@ it.each(["<card paged>", "<card><form paged>"])("keeps %s fields read-only and d
   }
 });
 
+it.each(["zh", "en"] as const)("advances over deferred conditions before a trend in %s", lang => {
+  const scenes = lang === "zh" ? DEMO_EXAMPLES_ZH : DEMO_EXAMPLES;
+  const text = scenes.find(e => e.id === "computed-trend")!.reply;
+  const steps = playbackOffsets(text, lang).map(end => text.slice(0, end));
+  const stats = steps.findIndex(s => s.includes("</stats>"));
+  const plot = steps.findIndex(s => render(s).includes("hc-pending-curve"));
+  expect(stats).toBeGreaterThan(0);
+  expect(plot).toBeGreaterThan(stats);
+  expect(plot - stats).toBeLessThanOrEqual(10);
+  expect(steps[plot]).not.toContain("</card>");
+  expect(render(steps[plot])).toContain('class="hc-trend-guides" aria-hidden="true"');
+  expect(render(steps[plot])).not.toContain("hc-trend-svg");
+  expect(steps.at(-1)).toBe(text);
+});
+
+it("groups paths and point markers for a shared horizontal reveal, leaving gridlines fixed", () => {
+  const text = '<card><trend labels="A|B|C" values="3|5|4" />';
+  const html = render(text);
+  expect(html).toMatch(/hc-trend-gridline.*<g class="hc-trend-data">.*<path .*<circle /);
+  expect(html.slice(html.indexOf('class="hc-trend-data"'))).not.toContain("hc-trend-gridline");
+  expect(render(text + '</card>', false)).not.toContain('data-drawing');
+});
+
 it("keeps the chart title and never evaluates even a closed card in a streaming reply", () => {
   const text = '<card title="Cost"><slider name="x" label="X"/><when test="{x < 0}">hidden branch</when><trend x="x" title="Curve" from="0" to="100">';
   const done = text + '<series value="{x*x}"/></trend></card>';

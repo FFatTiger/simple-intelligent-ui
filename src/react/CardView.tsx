@@ -1155,37 +1155,39 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
     </div>)}
   </div> : <svg className="hc-trend-svg" width={chartWidth} height={height} viewBox={`0 0 ${chartWidth} ${height}`} aria-hidden="true">
     {ticks.map((tick, index) => <line key={index} className="hc-trend-gridline" x1={gutter} x2={gutter + plotWidth} y1={yAt(tick)} y2={yAt(tick)} />)}
-    {samples && current>=0 && <line className="hc-trend-current-line" x1={xAt(current)} x2={xAt(current)} y1={padTop} y2={height-padBottom}/>}
     {zeroY !== undefined ? <line className="hc-trend-zeroline" x1={gutter} x2={gutter + plotWidth} y1={zeroY} y2={zeroY} /> : null}
-    {prepared.map((item, seriesIndex) => {
-      const color = prepared.length === 1 ? SHARE_COLORS[0] : SHARE_COLORS[seriesIndex % SHARE_COLORS.length];
-      const runs: Array<Array<{ index: number; value: number }>> = [];
-      let current: Array<{ index: number; value: number }> = [];
-      item.points.forEach((point, index) => {
-        if (point.value === null) {
-          if (current.length) runs.push(current);
-          current = [];
-        } else {
-          current.push({ index, value: point.value });
-        }
-      });
-      if (current.length) runs.push(current);
-      return <g key={seriesIndex}>
-        {runs.map((run, runIndex) => run.length > 1 ? <path
-          key={runIndex}
-          d={run.map((pt, idx) => `${idx ? "L" : "M"}${xAt(pt.index).toFixed(1)} ${yAt(pt.value).toFixed(1)}`).join(" ")}
-          fill="none"
-          stroke={color}
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        /> : null)}
-        {runs.flatMap((run) => (showDots || run.length === 1) ? run.map((pt) => (
-          <circle key={pt.index} cx={xAt(pt.index).toFixed(1)} cy={yAt(pt.value).toFixed(1)} r="2.6" fill={color} />
-        )) : [])}
-      </g>;
-    })}
-    {samples && current>=0 && samples[current].values.map((y,i)=>y===null?null:<circle className="hc-trend-current-dot" key={i} cx={xAt(current)} cy={yAt(y)} r="4" fill={SHARE_COLORS[i]} />)}
+    <g className="hc-trend-data">
+      {samples && current>=0 && <line className="hc-trend-current-line" x1={xAt(current)} x2={xAt(current)} y1={padTop} y2={height-padBottom}/>}
+      {prepared.map((item, seriesIndex) => {
+        const color = prepared.length === 1 ? SHARE_COLORS[0] : SHARE_COLORS[seriesIndex % SHARE_COLORS.length];
+        const runs: Array<Array<{ index: number; value: number }>> = [];
+        let current: Array<{ index: number; value: number }> = [];
+        item.points.forEach((point, index) => {
+          if (point.value === null) {
+            if (current.length) runs.push(current);
+            current = [];
+          } else {
+            current.push({ index, value: point.value });
+          }
+        });
+        if (current.length) runs.push(current);
+        return <g key={seriesIndex}>
+          {runs.map((run, runIndex) => run.length > 1 ? <path
+            key={runIndex}
+            d={run.map((pt, idx) => `${idx ? "L" : "M"}${xAt(pt.index).toFixed(1)} ${yAt(pt.value).toFixed(1)}`).join(" ")}
+            fill="none"
+            stroke={color}
+            strokeWidth="2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          /> : null)}
+          {runs.flatMap((run) => (showDots || run.length === 1) ? run.map((pt) => (
+            <circle key={pt.index} cx={xAt(pt.index).toFixed(1)} cy={yAt(pt.value).toFixed(1)} r="2.6" fill={color} />
+          )) : [])}
+        </g>;
+      })}
+      {samples && current>=0 && samples[current].values.map((y,i)=>y===null?null:<circle className="hc-trend-current-dot" key={i} cx={xAt(current)} cy={yAt(y)} r="4" fill={SHARE_COLORS[i]} />)}
+    </g>
   </svg>;
 
   const trendLabel = title ? (unit ? `${title} (${unit})` : title) : (unit ? `${msg("trendChart")} (${unit})` : msg("trendChart"));
@@ -1586,6 +1588,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (props.streaming && element.tag === "trend" && element.x_field) return (
     <div className="hc-trend hc-pending-curve">
       {element.title && <div className="hc-trend-title">{cardText(element.title)}</div>}
+      <div className="hc-trend-guides" aria-hidden="true"><i /><i /><i /><i /></div>
     </div>
   );
   if(element[missing]) return <div className="hc-empty">—</div>;
@@ -1842,6 +1845,52 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 }
 
+// CardInstance changes identity when a streamed card closes. Keep the first
+// reveal time on the stable parent so a replacement SVG continues in place.
+function useLineReveal(root: React.RefObject<HTMLDivElement | null>, streaming: boolean, deferred: boolean) {
+  const session = useRef<{ start?: number; top?: number }[] | null>(null);
+  useBeforePaint(() => {
+    if (streaming) session.current ??= [];
+    const plots = session.current;
+    const card = root.current;
+    if (!plots || !card) return;
+    if (!streaming && !deferred) session.current = null;
+    const now = performance.now();
+    card.querySelectorAll<HTMLElement>(".hc-trend").forEach((plot, i) => {
+      const entry = plots[i] ??= {};
+      if (plot.classList.contains("hc-pending-curve")) {
+        entry.top = plot.getBoundingClientRect().top - card.getBoundingClientRect().top;
+        return;
+      }
+      const data = plot.querySelector(".hc-trend-data");
+      if (!data || plot.hasAttribute("data-drawing")) return;
+      const elapsed = now - (entry.start ??= now);
+      if (elapsed >= 1440 || prefersReducedMotion()) return;
+      // A condition immediately above the chart may resolve at close. Reveal
+      // its notice in the space vacated by the moving grid, without relayout.
+      const notice = plot.previousElementSibling?.querySelector<HTMLElement>(":scope.hc-when-enter > .hc-callout:only-child");
+      if (notice && entry.top !== undefined && typeof plot.animate === "function") {
+        const shift = entry.top - (plot.getBoundingClientRect().top - card.getBoundingClientRect().top);
+        if (shift < -1) {
+          const timing = { duration: 360, easing: "cubic-bezier(.22,.65,.32,1)" };
+          plot.animate([{ translate: `0 ${shift}px` }, { translate: "0 0" }], timing);
+          notice.animate([{ clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0)" }], timing);
+        }
+      }
+      plot.style.setProperty("--_siu-draw-offset", `${-elapsed}ms`);
+      plot.dataset.drawing = "";
+      const done = () => {
+        plot.removeAttribute("data-drawing");
+        plot.style.removeProperty("--_siu-draw-offset");
+        data.removeEventListener("animationend", done);
+        data.removeEventListener("animationcancel", done);
+      };
+      data.addEventListener("animationend", done);
+      data.addEventListener("animationcancel", done);
+    });
+  });
+}
+
 export function CardView(props: CardViewProps) {
   const { id, source } = props.record ?? {};
   const sourceCard=props.record?.card??props.card;
@@ -1855,6 +1904,7 @@ export function CardView(props: CardViewProps) {
   }, [id, source, plan, props.skeleton]);
   const {part,renderers}=useTheme(props);
   const root=useRef<HTMLDivElement>(null);
+  useLineReveal(root, !!props.skeleton, props.formulas === false);
   const growRef = useRef<CardGrowState>({
     phase: false, sawSkeleton: false, awaitingFormulas: false,
     hadActions: false, hadComputedTrend: false,

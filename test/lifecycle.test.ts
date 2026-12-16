@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applyCardAction,
   applyCardValues,
@@ -8,6 +8,7 @@ import {
   freezeCard,
   parseReply,
   prepareCardActions,
+  repairReply,
   replyHistoryText,
   type CardState,
   type ReplySegment,
@@ -503,5 +504,102 @@ describe("freezeCard", () => {
     });
     if (!("record" in submitted)) throw new Error("expected record");
     expect(freezeCard(submitted.record, "Timed out")).toBe(submitted.record);
+  });
+});
+
+describe("repairReply", () => {
+  const brokenSingle = [
+    "先看一下这周的安排。",
+    "",
+    '<card title="周末菜单">',
+    '<item title="周六" sub="番茄炒蛋" />',
+    '<item title="周日" sub="红烧肉配',
+    "",
+    "菜单先这样，下面挑一个主食。",
+    "",
+    '<card title="主食"><choice name="staple" label="主食" options="米饭|面条" /><button primary submit>定了</button></card>',
+  ].join("\n");
+
+  it("repairs a degraded card in place and preserves surrounding prose", async () => {
+    const ask = vi.fn(async (prompt: string, index: number) => {
+      expect(index).toBe(0);
+      expect(prompt).toContain("周末菜单");
+      return '好的：\n<card title="周末菜单">\n<item title="周六" sub="番茄炒蛋" />\n<item title="周日" sub="红烧肉配米饭" />\n</card>';
+    });
+    const result = await repairReply(brokenSingle, ask);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(result.repaired).toEqual([0]);
+    const parsed = parseReply(result.reply);
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.segments.map((s) => s.type)).toEqual(["text", "card", "text", "card"]);
+    expect(parsed.segments[0]).toMatchObject({ type: "text", text: "先看一下这周的安排。" });
+    expect(parsed.segments[2]).toMatchObject({ type: "text", text: "菜单先这样，下面挑一个主食。" });
+  });
+
+  it("keeps the original reply when rewrite fails, throws, or returns invalid markup", async () => {
+    const badAsk = vi.fn(async () => "我重写不了。");
+    expect(await repairReply(brokenSingle, badAsk)).toEqual({ reply: brokenSingle, repaired: [] });
+
+    const brokenRewriteAsk = vi.fn(async () => '<card title="周末菜单"><item title="周六" sub="未闭合 /></card>');
+    expect(await repairReply(brokenSingle, brokenRewriteAsk)).toEqual({ reply: brokenSingle, repaired: [] });
+
+    const throwingAsk = vi.fn(async () => {
+      throw new Error("timeout");
+    });
+    expect(await repairReply(brokenSingle, throwingAsk)).toEqual({ reply: brokenSingle, repaired: [] });
+  });
+
+  it("skips repair when stopReason is abnormal", async () => {
+    const ask = vi.fn(async () => '<card title="周末菜单"><stat label="A" value="1" /></card>');
+    for (const stopReason of ["length", "aborted", "error"]) {
+      const result = await repairReply(brokenSingle, ask, { stopReason });
+      expect(result).toEqual({ reply: brokenSingle, repaired: [] });
+    }
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("replaces multiple degraded cards from back to front without corrupting earlier ranges", async () => {
+    const multi = [
+      "开头。",
+      "",
+      '<card title="卡一"><choice name="a" label="甲" options="" /><button primary submit>提交</button></card>',
+      "",
+      "中间文字。",
+      "",
+      '<card title="卡二"><stat label="正常" value="1" /></card>',
+      "",
+      "再来一张。",
+      "",
+      '<card title="卡三"><choice name="b" label="乙" options="" /><button primary submit>确定</button></card>',
+      "",
+      "结尾。",
+    ].join("\n");
+
+    const order: number[] = [];
+    const result = await repairReply(multi, async (_prompt, index) => {
+      order.push(index);
+      if (index === 2) {
+        return '<card title="卡三"><choice name="b" label="乙" options="一|二|三" /><button primary submit>确定</button></card>';
+      }
+      if (index === 0) {
+        return '<card title="卡一"><choice name="a" label="甲" options="东|西" /><button primary submit>提交</button></card>';
+      }
+      return null;
+    });
+
+    // Processed back-to-front so earlier ranges stay valid
+    expect(order).toEqual([2, 0]);
+    expect(result.repaired).toEqual([0, 2]);
+    const parsed = parseReply(result.reply);
+    expect(parsed.issues).toEqual([]);
+    const cardSegments = parsed.segments.filter((s): s is CardSegment => s.type === "card");
+    expect(cardSegments).toHaveLength(3);
+    expect(cardSegments.every((c) => !c.degraded)).toBe(true);
+    expect(parsed.segments.filter((s) => s.type === "text").map((s) => s.text)).toEqual([
+      "开头。",
+      "中间文字。",
+      "再来一张。",
+      "结尾。",
+    ]);
   });
 });

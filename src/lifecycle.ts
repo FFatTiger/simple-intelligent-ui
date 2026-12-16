@@ -1,5 +1,14 @@
 import { flattenCard, isCardField } from "./card-tree.js";
-import { cardIsQuickChoice, cardPlainText, CUSTOM_OPTION_VALUE, type ReplySegment } from "./inline-cards.js";
+import {
+  cardIsQuickChoice,
+  cardPlainText,
+  cardRepairPrompt,
+  CUSTOM_OPTION_VALUE,
+  isAbnormalStopReason,
+  parseReply,
+  repairedCardSource,
+  type ReplySegment,
+} from "./inline-cards.js";
 import { checkNumericFieldValue } from "./numeric-fields.js";
 import type {
   Card,
@@ -737,4 +746,68 @@ export function freezeCard(
     },
     updatedAt: now,
   };
+}
+
+export type RepairCardAsk = (
+  prompt: string,
+  index: number,
+  segment: Extract<ReplySegment, { type: "card" }>,
+) => Promise<string | null | undefined> | string | null | undefined;
+
+export interface RepairReplyOptions {
+  /** Stop reason of the turn that produced `reply`. Abnormal stops (`length`, `aborted`, `error`) skip repair. */
+  stopReason?: string;
+  /** Optional subset of zero-based card indices to repair (defaults to all `degraded` cards). */
+  indices?: readonly number[];
+}
+
+export interface RepairReplyResult {
+  /** Repaired reply text, or the original `reply` if no card was replaced. */
+  reply: string;
+  /** Zero-based indices of cards that were successfully repaired, sorted ascending. */
+  repaired: number[];
+}
+
+/**
+ * Finds visibly degraded cards in a completed reply (skipping abnormal turn stops),
+ * asks the host to rewrite each card from back to front so earlier ranges stay valid,
+ * validates each rewrite via `repairedCardSource`, and keeps the original card on failure.
+ */
+export async function repairReply(
+  reply: string,
+  ask: RepairCardAsk,
+  options?: RepairReplyOptions,
+): Promise<RepairReplyResult> {
+  if (isAbnormalStopReason(options?.stopReason)) {
+    return { reply, repaired: [] };
+  }
+  const cards = parseReply(reply).segments.filter(
+    (segment): segment is Extract<ReplySegment, { type: "card" }> => segment.type === "card",
+  );
+  const targets = options?.indices
+    ? [...new Set(options.indices)].filter((index) => Number.isInteger(index) && Boolean(cards[index]?.degraded))
+    : cards.flatMap((card, index) => (card.degraded ? [index] : []));
+  if (!targets.length) {
+    return { reply, repaired: [] };
+  }
+
+  let fixed = reply.replace(/\r\n?/g, "\n");
+  const repaired: number[] = [];
+  for (const index of [...targets].sort((a, b) => b - a)) {
+    const card = cards[index];
+    if (!card?.degraded) continue;
+    let rewritten: string | null | undefined;
+    try {
+      rewritten = await ask(cardRepairPrompt(card, index), index, card);
+    } catch {
+      continue;
+    }
+    if (typeof rewritten !== "string" || !rewritten) continue;
+    const markup = repairedCardSource(rewritten);
+    if (!markup) continue;
+    fixed = fixed.slice(0, card.range[0]) + markup + fixed.slice(card.range[1]);
+    repaired.push(index);
+  }
+  repaired.sort((a, b) => a - b);
+  return { reply: repaired.length ? fixed : reply, repaired };
 }

@@ -140,9 +140,9 @@ You should see a card between two text blocks. Change a field and press the acti
 
 Mermaid diagrams are enabled by default in `<InlineCardMessage />` and `<CardView />`—existing integrations get support by upgrading `simple-intelligent-ui` with no extra setup or CSS import. The bundled Mermaid 12.4.1 runtime is code-split and lazy-loaded inside a sandboxed iframe only when a reply actually contains a fenced `mermaid` block; ordinary chat messages never download or parse it.
 
-- **Bare ` ```mermaid ` blocks** in reply text render directly as standalone `.hc` cards (bubble → card → bubble) without shifting `records` or `onAction` indices for `<card>` blocks.
+- **Bare ` ```mermaid ` blocks** in reply text render directly as standalone `.hc` cards (bubble → card → bubble) without shifting `records` or `onAction` indices for `<card>` blocks. Only unindented fences are diagrams; a fence indented inside a list item stays an ordinary code block.
 - **Inside `<card title="…">`** wraps the diagram with a card header, notes, metrics, or action buttons.
-- **Opt out or override**: pass `mermaid={false}` on `CardThemeProvider`, `InlineCardMessage`, or `CardView` to disable built-in rendering (and pass `{ mermaid: false }` to `getCardCheatsheet` / `getCardGuide`), or pass `mermaid={{ loadMermaid }}` to supply your own self-hosted Mermaid bundle.
+- **Opt out or override**: pass `mermaid={false}` to `InlineCardMessage` or `CardView`, or `value={{ mermaid: false }}` to `CardThemeProvider` to disable built-in rendering. Pass `mermaid={{ loadMermaid }}` instead to supply your own self-hosted Mermaid bundle.
 
 ```tsx
 import { CardThemeProvider, InlineCardMessage } from "simple-intelligent-ui/react";

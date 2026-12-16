@@ -4,6 +4,20 @@ All notable changes to `simple-intelligent-ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Mermaid diagrams are on by default. A bare ` ```mermaid ` fence in a reply now renders as a diagram, including inside `<card>` bodies, and the Mermaid runtime is lazy-loaded only when a reply contains one. Hosts that already customise code-fence rendering for `mermaid` will see those fences rendered as diagrams; to keep the old behaviour, pass `mermaid={false}` to `InlineCardMessage` or `CardView`.
+- Only unindented ` ```mermaid ` fences are diagrams. A fence indented inside a list item stays an ordinary code block, so the list is no longer split.
+- `mermaid.css` is removed. Its styles were already in `styles.css`, which is the only stylesheet to import.
+
+### Fixed
+
+- Diagram stylesheets can no longer target host elements next to the diagram with sibling or adjacent selectors such as `#root ~ div`.
+- The `cursor` property is no longer allowed in diagram styles. Its `image-set()` form could load a remote resource.
+- Diagrams cannot set `transform` or `overflow` on their root `<svg>`, so they cannot move or clip the surrounding card.
+
 ## [0.3.1] - 2026-12-15
 
 ### Added

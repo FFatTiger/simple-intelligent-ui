@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Card lifecycle helpers exported from `simple-intelligent-ui` (zero runtime dependencies):
+  - `cardPhase(segment, record?, opts?)` returning `"streaming" | "editable" | "submitted" | "frozen" | "degraded"`, adopted internally by `InlineCardMessage` and `CardView`.
+  - `applyCardValues(record, card, req, opts?)` and `applyCardAction(record, card, req, opts?)` for version-checked silent draft updates and full action validation/submission (`status: "done"`, `result`, `version + 1`, stale `__custom` cleanup).
+  - `cardAnswerText(card, record, { locale })` for bilingual (`"en"` / `"zh"`) model-facing submission text aligned with `replyHistoryText` field labels.
+  - `freezeCard(record, reason, opts?)` to freeze an open card (`status: "done"`, `feedback.unavailable = reason`).
+  - `repairReply(reply, ask, opts?)` to detect degraded cards (skipping abnormal stop reasons), rewrite them back-to-front via a host-supplied `ask(prompt, index)`, validate with `repairedCardSource`, and keep original cards on failure.
+- Digest-aligned `records` support (`Record<digest, CardState>`) on `InlineCardMessage` and `replyPlainText`, preserving array-index alignment for backward compatibility.
+- Opening guidance in `SKILL.md`, card guides, and cheatsheets clarifying that card markup applies to chat UIs that render cards, plus the 10-stage "卡片的一生" lifecycle guide in `README.md`.
+
 ### Changed
 
 - Mermaid diagrams are on by default. A bare ` ```mermaid ` fence in a reply now renders as a diagram, including inside `<card>` bodies, and the Mermaid runtime is lazy-loaded only when a reply contains one. Hosts that already customise code-fence rendering for `mermaid` will see those fences rendered as diagrams; to keep the old behaviour, pass `mermaid={false}` to `InlineCardMessage` or `CardView`.

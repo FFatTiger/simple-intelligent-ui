@@ -5,7 +5,7 @@ description: Write inline cards for chat replies with scannable metrics, charts,
 
 # Writing Inline Cards
 
-Write cards directly inside your reply using `<card>…</card>`. Text before and after the card renders as normal chat bubbles in the exact order written (bubble → card → bubble). A card is part of your reply: use the surrounding bubble for the takeaway, context, and next step without repeating what the card already shows.
+This markup works in chat interfaces that render cards; when a channel displays plain text instead, write ordinary prose so readers see your answer rather than raw tags. Write cards directly inside your reply using `<card>…</card>`. Text before and after the card renders as normal chat bubbles in the exact order written (bubble → card → bubble). A card is part of your reply: use the surrounding bubble for the takeaway, context, and next step without repeating what the card already shows.
 
 ```markdown
 <card title="Title" subtitle="Subtitle (optional)" badge="Status (optional)" tone="info">

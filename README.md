@@ -129,7 +129,7 @@ You should see a card between two text blocks. Change a field and press the acti
 
 | Import path | Contents | Dependencies |
 |---|---|---|
-| `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
+| `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, lifecycle helpers (`cardPhase`, `applyCardValues`, `applyCardAction`, `cardAnswerText`, `freezeCard`, `repairReply`), `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
 | `simple-intelligent-ui/react` | `CardView`, `InlineCardMessage`, bundled icons, default messages (`DEFAULT_CARD_MESSAGES`, `ZH_CARD_MESSAGES`) | `react`, `react-dom` (peer) |
 | `simple-intelligent-ui/mermaid` | `MermaidDiagram`, `MermaidMarkdown`, `defaultLoadMermaid` (lazy-loaded by default from `/react`) | `react`, `react-dom` (peer) |
 | `simple-intelligent-ui/styles.css` | Scoped card styles (`.hc`) with `--siu-*` light & dark CSS variables | None |
@@ -143,6 +143,7 @@ Mermaid diagrams are enabled by default in `<InlineCardMessage />` and `<CardVie
 - **Bare ` ```mermaid ` blocks** in reply text render directly as standalone `.hc` cards (bubble → card → bubble) without shifting `records` or `onAction` indices for `<card>` blocks. Only unindented fences are diagrams; a fence indented inside a list item stays an ordinary code block.
 - **Inside `<card title="…">`** wraps the diagram with a card header, notes, metrics, or action buttons.
 - **Opt out or override**: pass `mermaid={false}` to `InlineCardMessage` or `CardView`, or `value={{ mermaid: false }}` to `CardThemeProvider` to disable built-in rendering. Pass `mermaid={{ loadMermaid }}` instead to supply your own self-hosted Mermaid bundle.
+- **Delivering the Mermaid prompt reference**: the cheatsheet and guide tell the model to consult `references/mermaid.md` (or `references/mermaid-zh.md`) before drawing its first diagram or using a less common diagram family. Give the model `getMermaidGuide(locale)` either by shipping the `references/mermaid*.md` files inside your agent's skill directory (matching the path in the cheatsheet) or by exposing a small tool that returns `getMermaidGuide(locale)`. If your host only injects `getCardCheatsheet()` into the system prompt and does not provide the reference file or tool, pass `{ mermaid: false }` to `getCardCheatsheet(locale, { mermaid: false })` and `getCardGuide(locale, { mermaid: false })`.
 
 ```tsx
 import { CardThemeProvider, InlineCardMessage } from "simple-intelligent-ui/react";
@@ -161,7 +162,9 @@ When supplying a custom `loadMermaid`, keep its URL and contents strictly under 
 
 ## Built-in authoring skill
 
-Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese; `references/mermaid.md` and `references/mermaid-zh.md` are loaded on demand before an agent draws its first diagram or uses a less common type (`getMermaidGuide()`). Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts` or `src/prompt/mermaid.ts`.
+Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese; `references/mermaid.md` and `references/mermaid-zh.md` are loaded on demand before an agent draws its first diagram or uses a less common type (`getMermaidGuide()`).
+
+Hosts can supply `getMermaidGuide()` in two ways: keep `references/mermaid.md` / `references/mermaid-zh.md` in the skill directory (matching the path mentioned in the cheatsheet and guide), or expose an on-demand tool whose body returns `getMermaidGuide(locale)`. If a host only appends `getCardCheatsheet()` to its system prompt without exposing that reference file or tool, pass `{ mermaid: false }` so the prompt does not point the model to a missing file. Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts` or `src/prompt/mermaid.ts`.
 
 ### Local calculations and host policies
 
@@ -183,22 +186,143 @@ A closed card can calculate from its own named fields. Root-level `<when>` and `
 
 The parser always renders what it can. Most slips, such as a missing `</card>` at the end or an unknown attribute, render as intended. When a fallback is visible to the reader, the card segment is marked `degraded`: a half-written tag cut the card short, fields or buttons fell back to read-only, or component markup ended up as text. Streaming cards are never marked.
 
-A host that can call the model again can fix such a card before anyone notices:
+A host that can call the model again can use `repairReply(reply, ask, opts?)` to fix degraded cards in place before anyone notices. It skips abnormal stops (`isAbnormalStopReason(stopReason)`), rewrites degraded cards from back to front so earlier `range` offsets remain valid, validates each rewrite with `repairedCardSource`, and keeps the original card whenever a rewrite fails or throws:
 
 ```ts
-import { cardRepairPrompt, parseReply, repairedCardSource } from 'simple-intelligent-ui'
+import { parseReply, repairReply } from 'simple-intelligent-ui'
 
-const cards = parseReply(reply).segments.filter(s => s.type === 'card')
-const index = cards.findIndex(card => card.degraded)
-if (index >= 0) {
-  const card = cards[index]
-  const rewrite = await askModel(cardRepairPrompt(card, index)) // a hidden turn in the same conversation
-  const markup = repairedCardSource(rewrite) // exactly one complete, clean card, or null
-  if (markup) reply = reply.slice(0, card.range[0]) + markup + reply.slice(card.range[1])
+const degraded = parseReply(reply).segments
+  .filter(s => s.type === 'card')
+  .flatMap((card, index) => (card.degraded ? [index] : []))
+
+// Pass `holdCards={degraded}` to InlineCardMessage while repairReply runs.
+const { reply: fixed, repaired } = await repairReply(
+  reply,
+  (prompt, index) => askModel(prompt, { cardIndex: index }), // hidden turn; model, timeout, and billing stay in the host
+  { stopReason },
+)
+if (repaired.length) reply = fixed
+```
+
+While the rewrite runs, pass `holdCards={degraded}` to `InlineCardMessage`. Each held card keeps its streaming look and stays read-only, so nothing on screen announces the repair; dropping the list renders the repaired result in place. `range` and `degraded` are runtime-only and do not appear in serialized segments. If a rewrite fails, `repairReply` keeps the original card: it still renders as well as the parser can.
+
+## 卡片的一生
+
+Inline cards live inside normal reply text rather than tool calls, so there is no external tool-call ID tying the model turn, the rendered widget, and the user's answer together. `simple-intelligent-ui` standardizes all ten stages of a card's lifecycle across the core package (`simple-intelligent-ui`), the prompt kit (`simple-intelligent-ui/prompt`), and the React renderer (`simple-intelligent-ui/react`):
+
+| Stage | Package exports | Host responsibilities |
+| --- | --- | --- |
+| 1. **Teach the model** | `getCardCheatsheet`, `getCardGuide`, `getMermaidGuide`, `skills/simple-intelligent-ui/` | Inject the cheatsheet into the system prompt (and expose the guide/Mermaid reference via skill files or an on-demand tool, or pass `{ mermaid: false }` if not exposed). |
+| 2. **Stream & parse** | `parseReply(text, { streaming })`, `mayHaveInlineCards`, `pendingCardStart` | Stream reply text as usual; keep `streaming={true}` until the turn finishes so partial cards render progressively and interactive controls stay locked. |
+| 3. **Determine phase** | `cardPhase(segment, record?, opts?)` → `"streaming" \| "editable" \| "submitted" \| "frozen" \| "degraded"` | Derive UI state from one source of truth across `streaming`, `holdCards`, `degraded`, `record.status`, and `feedback.unavailable` (`InlineCardMessage` and `CardView` call it internally). |
+| 4. **Drafts & submit** | `prepareCardActions`, `applyCardValues(record, card, req)`, `applyCardAction(record, card, req, opts?)` | Create a `CardState` record (`status: "open"`, `version: 0`) when a turn finishes for cards where `cardSegmentCanActivate(seg, stopReason) && cardNeedsRecord(seg.card)`. Persist silent draft edits with `applyCardValues` and submissions with `applyCardAction`; enforce auth, storage, and byte limits in the host. |
+| 5. **Answer text for the model** | `cardAnswerText(card, record, { locale })` | Format a completed card submission into the next-turn user message for the model. Uses the same field labels as `replyHistoryText` so history replay and live receipts match. |
+| 6. **Freeze** | `freezeCard(record, reason)` | Freeze an open card (`status: "done"`, `feedback.unavailable = reason`) when the user replies with text instead of clicking the card, the card expires, or the host can no longer accept answers. React displays the reason and locks the card. |
+| 7. **Persist & reopen** | `inlineCardDigest`, `inlineCardRecordMatches`, `recoverInlineCards`, `InlineCardMessage` (`records`) | Save the `card` snapshot captured when the record was created. On reopen, `done` records render read-only from `result` and `open` records restore drafts from `values`. Align `records` by card source digest (`Record<digest, CardState>`) rather than index alone so inserting or shifting cards never misaligns state (index arrays remain supported for compatibility). |
+| 8. **Repair broken cards** | `repairReply(reply, ask, opts?)`, `cardRepairPrompt`, `repairedCardSource`, `isAbnormalStopReason`, `holdCards` | Hold `degraded` cards in streaming look after a normal turn end, call `repairReply` with a host-supplied `ask(prompt, index)`, and replace the stored reply text if any card was repaired. |
+| 9. **Plain-text fallback** | `cardPlainText`, `cardRecordPlainText`, `replyPlainText`, `replyHistoryText` | Export readable text for copy, search, notifications, channels that cannot render cards, and compact conversation history for the model. |
+| 10. **Schema versioning** | `Card.schema` (`"2.0"`) | `Card.schema` only increments when card syntax or schema introduces a breaking change; additive components keep `"2.0"`. Because persisted records store their creation-time `card` snapshot, historical records keep rendering cleanly across upgrades. |
+
+### End-to-end lifecycle example
+
+Server-side transition handlers (zero DOM/React dependencies):
+
+```ts
+import {
+  applyCardAction,
+  applyCardValues,
+  cardAnswerText,
+  cardNeedsRecord,
+  cardSegmentCanActivate,
+  freezeCard,
+  parseReply,
+  prepareCardActions,
+  type CardActionRequest,
+  type CardState,
+  type CardValuesRequest,
+} from "simple-intelligent-ui";
+
+// 1. When a model turn completes, create open records keyed by segment.digest
+export function initCardRecords(itemId: string, reply: string, stopReason?: string): Record<string, CardState> {
+  const byDigest: Record<string, CardState> = {};
+  let cardIndex = 0;
+  for (const seg of parseReply(reply).segments) {
+    if (seg.type !== "card") continue;
+    const idx = cardIndex++;
+    if (!cardSegmentCanActivate(seg, stopReason) || !cardNeedsRecord(seg.card)) continue;
+    const { card, actions } = prepareCardActions(seg.card);
+    byDigest[seg.digest] = {
+      card, // Creation-time snapshot stored in the record
+      actions,
+      source: { itemId, cardIndex: idx, digest: seg.digest },
+      status: "open",
+      version: 0,
+    };
+  }
+  return byDigest;
+}
+
+// 2. Silent draft save (does not wake the model)
+export function saveDraft(current: CardState, req: CardValuesRequest) {
+  return applyCardValues(current, current.card, req); // { record } | { conflict }
+}
+
+// 3. Submit action, persist the done record, and build the model-facing answer text
+export function submitAction(current: CardState, req: CardActionRequest) {
+  const outcome = applyCardAction(current, current.card, req);
+  if ("conflict" in outcome) return { status: 409 as const, conflictRecord: outcome.conflict };
+  if ("error" in outcome) return { status: 400 as const, error: outcome.error };
+  const answerForModel = cardAnswerText(current.card, outcome.record, { locale: "en" });
+  return { status: 200 as const, record: outcome.record, answerForModel };
+}
+
+// 4. Freeze any still-open cards if the user types a plain reply instead
+export function supersedeOpenCard(current: CardState): CardState {
+  return freezeCard(current, "User replied directly in chat");
 }
 ```
 
-While the rewrite runs, pass `holdCards={[index]}` to `InlineCardMessage`. The card keeps its streaming look and stays read-only, so nothing on screen announces the repair; dropping the index renders the result in place. `range` offsets refer to the reply with line endings normalized to `\n`. `range` and `degraded` are runtime-only and do not appear in serialized segments. If the rewrite also fails, keep the original reply: it still renders as well as the parser can.
+React client using digest-aligned `records`:
+
+```tsx
+import { InlineCardMessage } from "simple-intelligent-ui/react";
+import type { CardActionRequest, CardState } from "simple-intelligent-ui";
+
+export function ChatTurn({
+  text,
+  streaming,
+  recordsByDigest,
+  onSaveDraft,
+  onSubmitAction,
+}: {
+  text: string;
+  streaming: boolean;
+  recordsByDigest: Record<string, CardState>;
+  onSaveDraft: (digest: string, values: Record<string, unknown>, version?: number) => Promise<void>;
+  onSubmitAction: (digest: string, req: CardActionRequest) => Promise<{ ok: boolean; message?: string; conflictRecord?: CardState }>;
+}) {
+  return (
+    <InlineCardMessage
+      text={text}
+      streaming={streaming}
+      records={recordsByDigest}
+      onValuesChange={async (delta, { card }) => {
+        const found = Object.entries(recordsByDigest).find(([, r]) => r.card === card);
+        if (!found) return;
+        const [digest, entry] = found;
+        await onSaveDraft(digest, delta, entry.version);
+      }}
+      onAction={async (req, { card }) => {
+        const found = Object.entries(recordsByDigest).find(([, r]) => r.card === card);
+        if (!found) return;
+        const [digest, entry] = found;
+        const res = await onSubmitAction(digest, { ...req, version: entry.version });
+        if (!res.ok) return { ok: false, message: res.message ?? "Action failed", conflictRecord: res.conflictRecord };
+      }}
+    />
+  );
+}
+```
 
 ## Styling and overrides
 

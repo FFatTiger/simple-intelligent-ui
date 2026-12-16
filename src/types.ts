@@ -505,6 +505,8 @@ export interface CardActionRequest {
 
 export interface CardValuesRequest {
   values: Record<string, unknown>;
+  /** 客户端保存草稿时所看到的卡片版本号，用于防止覆盖其他设备的较新改动。 */
+  version?: number;
   /** 发起请求的页面实例标识。 */
   clientId?: string;
 }

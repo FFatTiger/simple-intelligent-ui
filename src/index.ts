@@ -161,5 +161,13 @@ export { checkNumericFieldValue, type NumericFieldError } from "./numeric-fields
 
 export type { CardCalc, CardWhen, CardSteps, CardDisplay, CardStepItem, CardTrendFormulaSeries } from "./types.js";
 export {niceTrendTicks} from './sampling.js';
-export { cardPhase } from "./lifecycle.js";
-export type { CardPhase, CardPhaseOptions, CardPhaseSegment } from "./lifecycle.js";
+export { applyCardAction, applyCardValues, cardPhase } from "./lifecycle.js";
+export type {
+  ApplyCardActionOptions,
+  ApplyCardActionResult,
+  ApplyCardValuesOptions,
+  ApplyCardValuesResult,
+  CardPhase,
+  CardPhaseOptions,
+  CardPhaseSegment,
+} from "./lifecycle.js";

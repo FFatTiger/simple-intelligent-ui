@@ -4,7 +4,7 @@
 // Optional flags:
 //   --url <http://127.0.0.1:31467>   Use an already-running demo server
 //   --out-dir <docs/media>           Output directory for mermaid-{light,dark}.webp
-//   --shots-dir <.shots/467>         Also export keyframe PNGs (mid-growth + viewer code)
+//   --shots-dir <.shots/467>         Also export keyframe PNGs (mid-growth, complete, viewer diagram & code)
 //   --quality <82>                   libwebp_anim quality (0-100)
 //   --fps <12>                       Capture cadence during motion phases
 
@@ -16,8 +16,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DEFAULT_PORT = 31467;
-const VIEWPORT = { width: 1296, height: 1025 };
-const DEVICE_SCALE = 1.5;
+const VIEWPORT = { width: 960, height: 759 };
+const DEVICE_SCALE = 2;
 const OUTPUT_WIDTH = 1170;
 const OUTPUT_HEIGHT = 925;
 const MAX_BYTES = 600 * 1024;
@@ -195,8 +195,20 @@ const FRAME_CSS = `
   .d-bar, .d-hero, .d-banner-nav, .d-fold, #gallery, #lifecycle, #host, #start, footer {
     display: none !important;
   }
+  .d-wrap {
+    max-width: none !important;
+    padding-inline: 22px !important;
+  }
   .d-play {
-    margin: 28px auto !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 22px auto !important;
+  }
+  .siu-mmd-stage > svg {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 538px !important;
   }
 `;
 
@@ -216,6 +228,8 @@ async function recordTheme(browser, baseUrl, theme, workDir, opts, ffmpeg) {
   const entries = [];
   let seq = 0;
   let growingShotFile = "";
+  let completeShotFile = "";
+  let viewerDiagramShotFile = "";
   let viewerCodeShotFile = "";
 
   async function snap(durationMs) {
@@ -310,6 +324,7 @@ async function recordTheme(browser, baseUrl, theme, workDir, opts, ffmpeg) {
     }
 
     // Pause cleanly on the completed chat reply & flowchart.
+    completeShotFile = entries[entries.length - 1].file;
     entries[entries.length - 1].durationMs = 1100;
 
     // 5. Move cursor onto the diagram and click to open the viewer.
@@ -323,6 +338,7 @@ async function recordTheme(browser, baseUrl, theme, workDir, opts, ffmpeg) {
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45);
     await page.waitForSelector(".siu-mmd-viewer .siu-mmd-viewer-stage svg", { timeout: 5000 });
     await captureMotion(320);
+    viewerDiagramShotFile = entries[entries.length - 1].file;
     entries[entries.length - 1].durationMs = 1000;
 
     // 6. Switch to "Code" tab.
@@ -385,6 +401,12 @@ async function recordTheme(browser, baseUrl, theme, workDir, opts, ffmpeg) {
       mkdirSync(opts.shotsDir, { recursive: true });
       if (growingShotFile) {
         scalePng(ffmpeg, growingShotFile, join(opts.shotsDir, "mermaid-growing.png"));
+      }
+      if (completeShotFile) {
+        scalePng(ffmpeg, completeShotFile, join(opts.shotsDir, "mermaid-complete.png"));
+      }
+      if (viewerDiagramShotFile) {
+        scalePng(ffmpeg, viewerDiagramShotFile, join(opts.shotsDir, "mermaid-viewer-diagram.png"));
       }
       if (viewerCodeShotFile) {
         scalePng(ffmpeg, viewerCodeShotFile, join(opts.shotsDir, "mermaid-viewer-code.png"));

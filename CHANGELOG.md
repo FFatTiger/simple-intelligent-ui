@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `freezeCard(record, reason, opts?)` to freeze an open card (`status: "done"`, `feedback.unavailable = reason`).
   - `repairReply(reply, ask, opts?)` to detect degraded cards (skipping abnormal stop reasons), rewrite them back-to-front via a host-supplied `ask(prompt, index)`, validate with `repairedCardSource`, and keep original cards on failure.
 - Digest-aligned `records` support (`Record<digest, CardState>`) on `InlineCardMessage` and `replyPlainText`, preserving array-index alignment for backward compatibility.
-- The 10-stage "卡片的一生" lifecycle guide in `README.md`.
+- The 10-stage "Card lifecycle" guide in `README.md`.
 
 ### Changed
 

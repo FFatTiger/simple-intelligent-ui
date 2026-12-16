@@ -206,7 +206,7 @@ if (repaired.length) reply = fixed
 
 While the rewrite runs, pass `holdCards={degraded}` to `InlineCardMessage`. Each held card keeps its streaming look and stays read-only, so nothing on screen announces the repair; dropping the list renders the repaired result in place. `range` and `degraded` are runtime-only and do not appear in serialized segments. If a rewrite fails, `repairReply` keeps the original card: it still renders as well as the parser can.
 
-## 卡片的一生
+## Card lifecycle
 
 Inline cards live inside normal reply text rather than tool calls, so there is no external tool-call ID tying the model turn, the rendered widget, and the user's answer together. `simple-intelligent-ui` standardizes all ten stages of a card's lifecycle across the core package (`simple-intelligent-ui`), the prompt kit (`simple-intelligent-ui/prompt`), and the React renderer (`simple-intelligent-ui/react`):
 

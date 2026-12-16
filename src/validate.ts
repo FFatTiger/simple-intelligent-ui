@@ -12,7 +12,7 @@ import type {
 } from "./types.js";
 import { cardButtonAction, cardIsQuickChoice, CUSTOM_OPTION_VALUE } from "./inline-cards.js";
 
-import { checkExtensions, extensions, MAX_CARD_BYTES, MAX_CARD_ELEMENTS } from "./semantic.js";
+import { checkExtensions, extensions, MAX_CARD_BYTES, MAX_CARD_ELEMENTS, validIconName } from "./semantic.js";
 export { MAX_CARD_BYTES, MAX_CARD_ELEMENTS };
 const utf8ByteLength = (text: string): number => new TextEncoder().encode(text).length;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_]{0,19}$/;
@@ -30,7 +30,6 @@ const STAT_TONES = new Set(["good", "bad", "neutral"]);
 const CALLOUT_TONES = new Set(["info", "warning", "danger", "success"]);
 const STEP_STATUSES = new Set(["done", "current", "todo"]);
 const SHARE_STYLES = new Set(["ring", "bar"]);
-const ITEM_ICON = /^[a-z][A-Za-z0-9]{0,23}$/;
 const URL_PROTOCOL = /^(?:https?:\/\/)/i;
 const IMAGE_URL = /^(?:https:\/\/|data:image\/)/i;
 
@@ -292,6 +291,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       const error = requireText(value, field, path);
       if (error) return error;
     }
+    if (value.icon !== undefined && !validIconName(value.icon)) return failure(path, "的 icon 无效：只能用字母开头的图标名（字母、数字、-、_）");
     if (value.tone !== undefined && !STAT_TONES.has(value.tone as string)) return failure(path, "的 tone 只能是 good、bad、neutral");
     if (value.trend !== undefined) {
       if (!Array.isArray(value.trend) || value.trend.length < 3) return failure(path, "的 trend 至少要 3 个数字（近几期的数），少于 3 个不画走势线");
@@ -306,7 +306,7 @@ function validateElement(value: unknown, path: string, context: ValidationContex
       const error = requireText(value, "description", path);
       if (error) return error;
     }
-    if (value.icon !== undefined && (typeof value.icon !== "string" || !ITEM_ICON.test(value.icon))) return failure(path, "的 icon 无效：只能用图标集里的名字（小写字母和数字）");
+    if (value.icon !== undefined && !validIconName(value.icon)) return failure(path, "的 icon 无效：只能用字母开头的图标名（字母、数字、-、_）");
     if (value.thumb !== undefined && !validImageUrl(value.thumb)) return failure(path, "的 thumb 只支持 https:// 或 data:image/");
     if (value.badge !== undefined) {
       const error = validateBadge(value.badge, `${path}的 badge`);

@@ -307,11 +307,11 @@ describe("正文里的卡片：宽松规则", () => {
     expect(feedback.split("\n")[0]).toContain("已经尽量显示给用户");
   });
 
-  it("生造的图标名忽略并告诉模型常用的有哪些；item 右侧写了两样只显示第一样", () => {
+  it("生造的图标名保留供圆点兜底并告诉模型常用的有哪些；item 右侧写了两样只显示第一样", () => {
     const res = parseReply('<card title="t"><item icon="siren" title="A" badge="延期" value="3 天" /><item icon="check" title="B" value="ok" /></card>');
     const seg = cards(res.segments)[0]!;
     expect(seg.card.body.elements).toEqual([
-      { tag: "item", title: "A", badge: { text: "延期", tone: "neutral" } },
+      { tag: "item", icon: "siren", title: "A", badge: { text: "延期", tone: "neutral" } },
       { tag: "item", icon: "check", title: "B", value: "ok" },
     ]);
     const icon = res.issues.find((i) => i.code === "unknown_icon")!;

@@ -77,7 +77,7 @@ interface ScannedTag {
 }
 
 /** 卡片里能用的图标（web/src/icons.tsx 的名字）；速查里列的常用几个在前。生造的名字忽略并记一条。 */
-import { CARD_ICONS, checkExtensions, safeHttps, validName, validScore, MAX_CARD_BYTES, MAX_CARD_ELEMENTS } from "./semantic.js";
+import { CARD_ICONS, checkExtensions, safeHttps, validIconName, validName, validScore, MAX_CARD_BYTES, MAX_CARD_ELEMENTS } from "./semantic.js";
 import { parseDecimal, checkNumericFieldValue, sliderScale } from "./numeric-fields.js";
 export { CARD_ICONS };
 const CARD_ICON_SET = new Set<string>(CARD_ICONS);
@@ -720,13 +720,13 @@ function calloutTone(ctx: Ctx, raw: string | undefined): CardCalloutTone {
   return mapped;
 }
 
-function icon(ctx: Ctx, raw: string | undefined): string | undefined {
+function icon(ctx: Ctx, raw: string | undefined, tag: "item" | "stat" = "item"): string | undefined {
   const name = trim(raw)?.toLowerCase();
   if (!name) return undefined;
   const resolved = ICON_ALIASES[name] ?? name;
   if (!CARD_ICON_SET.has(resolved)) {
-    issue(ctx, "unknown_icon", `<item> 的 icon="${name}" 不在 Hob 的图标集里，已忽略。常用的有：${CARD_ICONS.slice(0, 8).join("、")}`);
-    return undefined;
+    issue(ctx, "unknown_icon", `<${tag}> 的 icon="${name}" 不在图标集里，已用圆点占位。常用的有：${CARD_ICONS.slice(0, 8).join("、")}`);
+    return validIconName(name) ? name : "unknown";
   }
   return resolved;
 }
@@ -1773,7 +1773,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             prose += [label, value, note].filter(Boolean).join("：") + "\n";
           } else {
             const trend = statTrend(ctx, attrStr(open.attrs, "trend"));
-            const glyph = icon(ctx, attrStr(open.attrs, "icon"));
+            const glyph = icon(ctx, attrStr(open.attrs, "icon"), "stat");
             push({ tag: "stat", label, value, ...(glyph ? { icon: glyph } : {}), ...badgeAttrs(ctx, open), ...(unit ? { unit } : {}), ...(note ? { note } : {}), ...(formulaSource(attrStr(open.attrs,'tone'))!==undefined?{tone_formula:formulaSource(attrStr(open.attrs,'tone'))}:{tone: statTone(ctx, attrStr(open.attrs, "tone"))}), ...(trend ? { trend } : {}) });
           }
           i = next;
@@ -1849,7 +1849,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             issue(ctx, "item_missing_title", "<item> 没写 title，已忽略");
             if (childButton) ctx.interactionBroken = true;
           } else {
-            const iconValue = icon(ctx, attrStr(open.attrs, "icon"));
+            const iconValue = icon(ctx, attrStr(open.attrs, "icon"), "item");
             const thumb = trim(attrStr(open.attrs, "thumb"));
             if (thumb && !IMAGE_URL.test(thumb)) issue(ctx, "invalid_thumb_url", `<item title="${title}"> 的 thumb 不是 https:// 地址，已忽略`);
             push({

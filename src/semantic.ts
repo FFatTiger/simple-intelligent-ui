@@ -18,6 +18,10 @@ export function safeHttps(value: unknown): value is string {
     return url.protocol === "https:" && !!url.hostname && !url.username && !url.password;
   } catch { return false; }
 }
+const ICON_NAME = /^[a-z][A-Za-z0-9_-]{0,31}$/;
+export function validIconName(value: unknown): value is string {
+  return typeof value === "string" && ICON_NAME.test(value);
+}
 export function validName(name: unknown): name is string {
   return typeof name === "string" && !!name && name.trim() === name && [...name].length <= 64 &&
     !/[\x00-\x1f\x7f-\x9f]|__custom$/.test(name) && !["__proto__", "constructor", "prototype"].includes(name);
@@ -175,7 +179,7 @@ export function checkExtensions(elements: unknown[], plugin = false, previews?: 
           (v.default_value !== undefined && (typeof v.default_value !== "number" || checkNumericFieldValue({ tag, ...v }, v.default_value, { strict: true })))) return fail(path, code);
     }
     if ((tag === "stat" || tag === "callout") && v.badge !== undefined && !badge(v.badge)) return fail(path + ".badge");
-    if (tag === "stat" && v.icon !== undefined && !CARD_ICONS.includes(v.icon)) return fail(path + ".icon");
+    if (tag === "stat" && v.icon !== undefined && !validIconName(v.icon)) return fail(path + ".icon");
     if (tag === "item") {
       if (v.rating !== undefined && (!validScore(v.rating) || [v.button, v.value, v.badge].some(x => x !== undefined))) return fail(path + ".rating", "invalid_rating");
       if ((v.value_sub !== undefined && (text(v.value_sub) === undefined || v.value === undefined)) ||

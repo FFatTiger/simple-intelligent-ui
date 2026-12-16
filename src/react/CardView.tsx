@@ -129,13 +129,27 @@ function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) 
   })}</Wrapper>;
 }
 
-function Icon({ name, size = 16, w = 1.7, className }: { name: CardIconName; size?: number; w?: number; className?: string }) {
+function Icon({ name, size = 16, w = 1.7, className }: { name: string; size?: number; w?: number; className?: string }) {
   const { renderIcon } = useCardCtx();
   if (renderIcon) {
     const custom = renderIcon(name, { size, w, className });
-    if (custom !== undefined && custom !== null) return <>{custom}</>;
+    if (custom !== undefined && custom !== null && custom !== false) return <>{custom}</>;
   }
-  return <CardIcon name={name} size={size} w={w} className={className} />;
+  if (isCardIconName(name)) {
+    return <CardIcon name={name} size={size} w={w} className={className} />;
+  }
+  return (
+    <svg
+      className={`i hc-icon-fallback${className ? ` ${className}` : ""}`}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+    </svg>
+  );
 }
 
 const MASKED_VALUE = "••••••";
@@ -862,8 +876,9 @@ function CardStatView({ element }: { element: any }) {
   const unit = element.unit ? cardText(element.unit) : "";
   const note = element.note ? cardText(element.note) : "";
   const trend = Array.isArray(element.trend) ? element.trend.filter((value: unknown) => typeof value === "number") as number[] : [];
+  const iconName = typeof element.icon === "string" && element.icon.trim() ? element.icon.trim() : undefined;
   return <div {...part("stat","hc-stat")}>
-    <div className="hc-stat-label">{isCardIconName(element.icon) && <Icon name={element.icon} size={16} />}<span>{cardText(element.label)}</span>{element.badge && <CardBadgeView badge={element.badge} />}</div>
+    <div className="hc-stat-label">{iconName && <Icon name={iconName} size={16} />}<span>{cardText(element.label)}</span>{element.badge && <CardBadgeView badge={element.badge} />}</div>
     <div className="hc-stat-main">
       <span className={`hc-stat-value hc-stat-${tone}`}>{cardText(element.value)}</span>
       {unit ? <span className="hc-stat-unit">{unit}</span> : null}
@@ -1682,7 +1697,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
       if (urlBehavior) openUrl(urlBehavior);
       else submit(element, formElements);
     };
-    const iconName: CardIconName | undefined = typeof element.icon === "string" && isCardIconName(element.icon) ? element.icon : undefined;
+    const iconName = typeof element.icon === "string" && element.icon.trim() ? element.icon.trim() : undefined;
     return <div {...part("item",`hc-item${hasClick ? " hc-clickable" : ""}`)} onClick={hasClick ? onItemClick : undefined}>
       {safeHttps(element.thumb) ? <ImageGroup thumb images={[{ src: element.thumb, alt: cardText(element.title) }]} msg={msg} enabled={canNavigate} /> : !click && typeof element.thumb === "string" && /^data:image\/(?:png|gif|webp|jpeg|jpg);/i.test(element.thumb) ? <img referrerPolicy="no-referrer" className="hc-item-thumb" src={element.thumb} alt="" /> : iconName ? <span className="hc-item-ic"><Icon name={iconName} size={17} /></span> : null}
       <div className="hc-item-main">

@@ -526,6 +526,7 @@
   background: color-mix(in srgb, var(--_siu-text) var(--_siu-tint-1), transparent);
   color: var(--_siu-text2);
 }
+.hc .hc-icon-fallback { color: var(--_siu-text2); }
 .hc .hc-item-thumb {
   flex: none;
   width: 40px;

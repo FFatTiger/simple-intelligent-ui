@@ -262,7 +262,6 @@ const ALLOWED_CSS_PROPS = new Set([
   "max-width",
   "width",
   "height",
-  "cursor",
   "pointer-events",
   "animation",
   "animation-name",
@@ -276,6 +275,9 @@ const ALLOWED_CSS_PROPS = new Set([
   "box-shadow",
   "--mermaid-font-family",
 ]);
+
+// The root <svg> is positioned and clipped by the host; letting the diagram move or clip it is not needed.
+const ROOT_BLOCKED_PROPS = new Set(["transform", "overflow", "overflow-x", "overflow-y"]);
 
 const URL_REF_CSS_PROPS = new Set([
   "fill",
@@ -449,7 +451,7 @@ function sanitizeDeclarations(
   idMap: Map<string, string>,
   keyframeMap?: Map<string, string>,
   counters?: { decls: number },
-  appearance?: { dark: boolean; family: string; tag: string; insideMarker: boolean; classList: string },
+  appearance?: { dark: boolean; family: string; tag: string; insideMarker: boolean; classList: string; root: boolean },
 ): string {
   const out: string[] = [];
   for (const [prop, rawVal] of splitCssDeclarations(declText)) {
@@ -460,6 +462,7 @@ function sanitizeDeclarations(
       }
     }
     if (!ALLOWED_CSS_PROPS.has(prop)) continue;
+    if (appearance?.root && ROOT_BLOCKED_PROPS.has(prop)) continue;
     let val = sanitizeCssValue(
       prop,
       rawVal,
@@ -842,6 +845,7 @@ function copySafeAttributes(
         tag,
         insideMarker: opts.insideMarker,
         classList,
+        root: opts.isRoot,
       });
       if (sanitized) dstEl.setAttribute("style", sanitized);
       continue;
@@ -878,6 +882,7 @@ function copySafeAttributes(
     }
 
     if (!ALLOWED_ATTRS.has(lowerName)) continue;
+    if (opts.isRoot && ROOT_BLOCKED_PROPS.has(lowerName)) continue;
 
     let finalVal = rawVal;
     if (URL_REF_ATTRS.has(lowerName) && /url\s*\(/i.test(rawVal)) {

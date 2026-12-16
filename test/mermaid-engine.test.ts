@@ -552,6 +552,33 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       expect(hostileCheck.cssHasSibling).toBe(false);
       expect(hostileCheck.texts).toEqual(["SafeText\u00a0A", "LineTwo"]);
 
+      // 3b. Root <svg> cannot be moved or clipped; cursor is not an allowed property (image-set bypass).
+      const rootCssCheck = await page.evaluate(() => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" id="raw2" width="100" height="50" transform="translate(500 500)" overflow="visible" style="transform: scale(9); overflow: visible; fill: #123456">
+          <style>#raw2 .n { cursor: image-set("https://evil.example/c.png" 1x); cursor: pointer; fill: #abcdef; }</style>
+          <rect class="n" x="1" y="1" width="10" height="10"/>
+        </svg>`;
+        const clean = (window as any).__sanitizeSvgToElement(svg, document, {
+          hostId: "root-css",
+          rawRenderId: "raw2",
+          family: "flowchart-v2",
+          dark: false,
+        });
+        const css = clean.querySelector("style")?.textContent ?? "";
+        return {
+          rootTransformAttr: clean.hasAttribute("transform"),
+          rootOverflowAttr: clean.hasAttribute("overflow"),
+          rootStyle: clean.getAttribute("style") ?? "",
+          css,
+        };
+      });
+      expect(rootCssCheck.rootTransformAttr).toBe(false);
+      expect(rootCssCheck.rootOverflowAttr).toBe(false);
+      expect(rootCssCheck.rootStyle).not.toMatch(/transform|overflow/);
+      expect(rootCssCheck.rootStyle).toContain("fill");
+      expect(rootCssCheck.css).not.toMatch(/cursor|image-set/);
+      expect(rootCssCheck.css).toContain("#siu-m-root-css .n");
+
       // 4. Loader failure recovery
       const loaderRecovery = await page.evaluate(async (mermaidJs: string) => {
         const w = window as any;

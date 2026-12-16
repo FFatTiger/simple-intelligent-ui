@@ -1,16 +1,17 @@
 import { flattenCard, isCardField } from "./card-tree.js";
-import { cardIsQuickChoice, CUSTOM_OPTION_VALUE, type ReplySegment } from "./inline-cards.js";
+import { cardIsQuickChoice, cardPlainText, CUSTOM_OPTION_VALUE, type ReplySegment } from "./inline-cards.js";
 import { checkNumericFieldValue } from "./numeric-fields.js";
 import type {
   Card,
   CardActionDescriptor,
   CardActionRequest,
   CardActionResult,
+  CardCalc,
   CardElement,
   CardState,
   CardValuesRequest,
 } from "./types.js";
-import { describeCardActions } from "./validate.js";
+import { cardTitle, describeCardActions } from "./validate.js";
 
 /** Lifecycle phase of a parsed/rendered card. */
 export type CardPhase = "streaming" | "editable" | "submitted" | "frozen" | "degraded";
@@ -521,4 +522,189 @@ export function applyCardAction(
     updatedAt: now,
   };
   return { record: nextRecord };
+}
+
+export type CardAnswerLocale = "en" | "zh";
+
+export interface CardAnswerTextOptions {
+  /** Output language (`"en"` by default). */
+  locale?: CardAnswerLocale;
+}
+
+function cardValue(value: unknown, locale: CardAnswerLocale): string {
+  const empty = locale === "en" ? "(empty)" : "（没填）";
+  const sep = locale === "en" ? ", " : "、";
+  if (value === undefined || value === null || value === "") return empty;
+  if (typeof value === "boolean") return locale === "en" ? (value ? "On" : "Off") : value ? "开" : "关";
+  if (Array.isArray(value)) return value.length ? value.map((item) => cardValue(item, locale)).join(sep) : empty;
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function formatCardFieldValue(card: Card, name: string, value: unknown, locale: CardAnswerLocale): string {
+  const element = cardField(card, name)?.element;
+  if (element && (element.tag === "select_static" || element.tag === "multi_select_static" || element.tag === "overflow")) {
+    return cardOption(card, name, value, locale);
+  }
+  if (element?.tag === "input" && element.input_type === "password" && value !== undefined && value !== null && value !== "") {
+    return "••••••";
+  }
+  if (element?.tag === "slider" && element.unit && typeof value === "number") {
+    return `${value} ${cardText(element.unit)}`;
+  }
+  if (element?.tag === "rating" && typeof value === "number") {
+    return `${value}/5`;
+  }
+  return cardValue(value, locale);
+}
+
+function dynamicCodeFence(text: string): string {
+  let maxRun = 2;
+  for (const match of text.matchAll(/`+/g)) {
+    if (match[0].length > maxRun) maxRun = match[0].length;
+  }
+  return "`".repeat(maxRun + 1);
+}
+
+function formatBoundedCardValue(value: string, indent = "  "): { multiline: boolean; text: string } {
+  const normalized = value.replace(/\r\n?/g, "\n");
+  if (!normalized.includes("\n")) return { multiline: false, text: normalized };
+  const fence = dynamicCodeFence(normalized);
+  const body = normalized
+    .split("\n")
+    .map((line) => `${indent}${line}`)
+    .join("\n");
+  return { multiline: true, text: `\n${indent}${fence}text\n${body}\n${indent}${fence}` };
+}
+
+function cardCalculations(card: Card, values: Record<string, unknown>, locale: CardAnswerLocale): string[] {
+  const calcs = card.body.elements.filter((el): el is CardCalc => el.tag === "calc");
+  if (!calcs.length) return [];
+  const fields = cardElements(card).filter(isCardField);
+  if (fields.some((field) => field.tag === "input" && field.input_type === "password")) return [];
+  const content = calcs.map((el) => `${el.name}={${el.name}}`).join("\n");
+  const text = cardPlainText(
+    { body: { elements: [{ tag: "markdown", content }, ...calcs, ...fields] } },
+    { mode: "current", values },
+  );
+  const prefix = locale === "en" ? "- Calculated: " : "- 计算结果：";
+  return text.split("\n", calcs.length).map((line) => `${prefix}${line}`);
+}
+
+function cardFormFields(card: Card, values: Record<string, unknown>, locale: CardAnswerLocale): string[] {
+  return cardElements(card)
+    .filter(isCardField)
+    .flatMap((element) => {
+      const raw = element as unknown as { name?: unknown; label?: unknown; text?: unknown };
+      if (typeof raw.name !== "string" || !raw.name) return [];
+      const label = (cardText(raw.label) || cardText(raw.text) || raw.name).replace(/[\r\n]+/g, " ");
+      const val = values[raw.name];
+      let rendered: string;
+      if (element.tag === "select_static" && val === CUSTOM_OPTION_VALUE) {
+        rendered = cardValue(values[`${raw.name}__custom`], locale);
+      } else if (
+        (element.tag === "select_static" || element.tag === "multi_select_static" || element.tag === "overflow") &&
+        val !== undefined &&
+        val !== null &&
+        val !== ""
+      ) {
+        rendered = cardOption(card, raw.name, val, locale);
+      } else {
+        rendered = formatCardFieldValue(card, raw.name, val, locale);
+      }
+      const bounded = formatBoundedCardValue(rendered, "  ");
+      const sep = locale === "en" ? (bounded.multiline ? ":" : ": ") : "：";
+      return [`- ${label}${sep}${bounded.text}`];
+    });
+}
+
+function buttonReceiptPrefix(
+  title: string,
+  buttonText: string,
+  locale: CardAnswerLocale,
+  meta?: { itemTitle?: string; actionName?: string },
+): string {
+  if (locale === "en") {
+    const itemPart = meta?.itemTitle ? ` on item "${meta.itemTitle}"` : "";
+    const actionPart = meta?.actionName ? ` (action: ${meta.actionName})` : "";
+    return `User clicked "${buttonText}"${actionPart}${itemPart} on card "${title}"`;
+  }
+  const itemPart = meta?.itemTitle ? `的条目「${meta.itemTitle}」` : "";
+  const actionPart = meta?.actionName ? `（动作：${meta.actionName}）` : "";
+  return `用户在卡片「${title}」${itemPart}上点了「${buttonText}」${actionPart}`;
+}
+
+/**
+ * Formats a completed card submission into the text message sent back to the model
+ * on the next turn. Uses the same field labels as `replyHistoryText` so history
+ * replay and live submissions stay aligned.
+ */
+export function cardAnswerText(
+  card: Card,
+  record: Pick<CardState, "status" | "values" | "result" | "actions">,
+  options: CardAnswerTextOptions = {},
+): string {
+  const result = record.result;
+  if (record.status !== "done" || !result || result.action?.kind === "ended") return "";
+
+  const locale: CardAnswerLocale = options.locale ?? "en";
+  const title = cardTitle(card) || (locale === "en" ? "Untitled card" : "未命名卡片");
+  const descriptor = isRecordObject(result.action)
+    ? resolveCardAction(card, record, {
+        action: result.action,
+        action_id: result.actionId,
+        button_text: result.buttonText,
+      })
+    : undefined;
+
+  if (cardIsQuickChoice(card) && descriptor?.kind !== "button") {
+    const singleSelect = cardElements(card).find((el) => el.tag === "select_static");
+    const fieldName =
+      descriptor?.fieldName ??
+      (typeof result.action?.name === "string" ? result.action.name : undefined) ??
+      (singleSelect && "name" in singleSelect && typeof singleSelect.name === "string" ? singleSelect.name : undefined);
+    const field = cardField(card, fieldName);
+    if (!field) return "";
+    const rawValue =
+      fieldName && result.values && Object.prototype.hasOwnProperty.call(result.values, fieldName)
+        ? result.values[fieldName]
+        : fieldName && record.values && Object.prototype.hasOwnProperty.call(record.values, fieldName)
+          ? record.values[fieldName]
+          : descriptor?.optionValue ?? result.action?.option ?? result.action?.value;
+    let selected: string;
+    if (rawValue === CUSTOM_OPTION_VALUE) {
+      const customRaw =
+        fieldName && result.values && Object.prototype.hasOwnProperty.call(result.values, `${fieldName}__custom`)
+          ? result.values[`${fieldName}__custom`]
+          : fieldName
+            ? record.values?.[`${fieldName}__custom`]
+            : undefined;
+      const customText = typeof customRaw === "string" ? customRaw.trim() : "";
+      selected = customText || cardValue(undefined, locale);
+    } else if (rawValue !== undefined) {
+      selected = cardOption(card, fieldName, rawValue, locale);
+    } else if (fieldName && result.fields && Object.prototype.hasOwnProperty.call(result.fields, fieldName)) {
+      selected = cardValue(result.fields[fieldName], locale);
+    } else {
+      selected = cardValue(undefined, locale);
+    }
+    return locale === "en"
+      ? `User selected "${selected}" for "${field.label}" on card "${title}".`
+      : `用户在卡片「${title}」的「${field.label}」里选了「${selected}」。`;
+  }
+
+  const buttonText = result.buttonText || descriptor?.label || (locale === "en" ? "Submit" : "提交");
+  const itemTitle = result.itemTitle ?? descriptor?.itemTitle;
+  const actionName = result.actionName ?? descriptor?.actionName;
+  const values: Record<string, unknown> = result.values ?? result.fields ?? record.values ?? {};
+  const hasFields = Object.keys(values).length > 0 || cardElements(card).some(isCardField);
+  const prefix = buttonReceiptPrefix(title, buttonText, locale, { itemTitle, actionName });
+  if (!hasFields) {
+    return locale === "en" ? `${prefix}.` : `${prefix}。`;
+  }
+  const lines = [...cardFormFields(card, values, locale), ...cardCalculations(card, values, locale)];
+  if (locale === "en") {
+    return `${prefix} with values:${lines.length ? `\n${lines.join("\n")}` : ""}`;
+  }
+  return `${prefix}，填写的内容：${lines.length ? `\n${lines.join("\n")}` : ""}`;
 }

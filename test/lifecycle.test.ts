@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   applyCardAction,
   applyCardValues,
+  cardAnswerText,
   cardPhase,
   CUSTOM_OPTION_VALUE,
   parseReply,
   prepareCardActions,
+  replyHistoryText,
   type CardState,
   type ReplySegment,
 } from "../src/index.ts";
@@ -309,5 +311,165 @@ describe("applyCardAction", () => {
       expect(custom.record.result?.values).toEqual({ fmt: CUSTOM_OPTION_VALUE, fmt__custom: "JSON lines" });
       expect(custom.record.result?.fields).toEqual({ fmt: "JSON lines" });
     }
+  });
+});
+
+describe("cardAnswerText", () => {
+  it("formats button-only and item-button receipts in zh and en", () => {
+    const simpleSeg = firstCard('<card title="确认"><button primary action="ok">确定</button></card>');
+    const simpleDone = applyCardAction(
+      { card: simpleSeg.card, status: "open" },
+      simpleSeg.card,
+      { action: { tag: "button", action: "ok" } },
+    );
+    if (!("record" in simpleDone)) throw new Error("expected record");
+    expect(cardAnswerText(simpleSeg.card, simpleDone.record, { locale: "zh" })).toBe(
+      "用户在卡片「确认」上点了「确定」（动作：ok）。",
+    );
+    expect(cardAnswerText(simpleSeg.card, simpleDone.record, { locale: "en" })).toBe(
+      'User clicked "确定" (action: ok) on card "确认".',
+    );
+
+    const itemSeg = firstCard(
+      '<card title="账单"><item title="冷链账单异常" sub="多计 420 元"><button action="dispute">发起核对</button></item></card>',
+    );
+    const { card: itemCard, actions: itemActions } = prepareCardActions(itemSeg.card);
+    const itemDone = applyCardAction(
+      { card: itemCard, actions: itemActions, status: "open" },
+      itemCard,
+      { action: { tag: "button" }, action_id: itemActions[0]!.id },
+    );
+    if (!("record" in itemDone)) throw new Error("expected record");
+    expect(cardAnswerText(itemCard, itemDone.record, { locale: "zh" })).toBe(
+      "用户在卡片「账单」的条目「冷链账单异常」上点了「发起核对」（动作：dispute）。",
+    );
+    expect(cardAnswerText(itemCard, itemDone.record, { locale: "en" })).toBe(
+      'User clicked "发起核对" (action: dispute) on item "冷链账单异常" on card "账单".',
+    );
+  });
+
+  it("formats full form fields, custom options, multiline fences, and calc results matching history labels", () => {
+    const reply = [
+      '<card title="订餐">',
+      '<input name="customer" label="姓名" required />',
+      '<choice name="spice" label="口味" options="不辣|微辣|重辣" />',
+      '<choice name="toppings" label="配料" options="香菜|蒜泥|花生" multiple />',
+      '<choice name="extra" label="其他" options="无|加饭" allow-custom />',
+      '<toggle name="utensils" label="餐具" />',
+      '<slider name="qty" label="份数" min="1" max="10" unit="份" default="2" />',
+      '<rating name="score" label="评分" />',
+      '<input name="note" label="备注" type="multiline" />',
+      '<input name="coupon" label="优惠码" />',
+      '<calc name="total" value="{qty * 21}" />',
+      '<button primary submit action="order">提交</button>',
+      "</card>",
+    ].join("\n");
+    const seg = firstCard(reply);
+    const open: CardState = { card: seg.card, status: "open", version: 0 };
+    const submitted = applyCardAction(open, seg.card, {
+      action: { tag: "button", action: "order" },
+      form_value: {
+        customer: "张三",
+        spice: "微辣",
+        toppings: ["香菜", "蒜泥"],
+        extra: CUSTOM_OPTION_VALUE,
+        extra__custom: "不要葱",
+        utensils: true,
+        qty: 2,
+        score: 4,
+        note: "第一行\n带 ``` 三反引号\n第三行",
+        coupon: "",
+      },
+    });
+    if (!("record" in submitted)) throw new Error("expected record");
+
+    const zh = cardAnswerText(seg.card, submitted.record, { locale: "zh" });
+    expect(zh).toBe(
+      [
+        "用户在卡片「订餐」上点了「提交」（动作：order），填写的内容：",
+        "- 姓名：张三",
+        "- 口味：微辣",
+        "- 配料：香菜、蒜泥",
+        "- 其他：不要葱",
+        "- 餐具：开",
+        "- 份数：2 份",
+        "- 评分：4/5",
+        "- 备注：",
+        "  ````text",
+        "  第一行",
+        "  带 ``` 三反引号",
+        "  第三行",
+        "  ````",
+        "- 优惠码：（没填）",
+        "- 计算结果：total=42",
+      ].join("\n"),
+    );
+
+    const en = cardAnswerText(seg.card, submitted.record, { locale: "en" });
+    expect(en).toBe(
+      [
+        'User clicked "提交" (action: order) on card "订餐" with values:',
+        "- 姓名: 张三",
+        "- 口味: 微辣",
+        "- 配料: 香菜, 蒜泥",
+        "- 其他: 不要葱",
+        "- 餐具: On",
+        "- 份数: 2 份",
+        "- 评分: 4/5",
+        "- 备注:",
+        "  ````text",
+        "  第一行",
+        "  带 ``` 三反引号",
+        "  第三行",
+        "  ````",
+        "- 优惠码: (empty)",
+        "- Calculated: total=42",
+      ].join("\n"),
+    );
+
+    // Same card title & field labels as replyHistoryText
+    const history = replyHistoryText(reply);
+    expect(history).toContain("卡片「订餐」");
+    expect(history).toContain("姓名");
+    expect(zh).toContain("卡片「订餐」");
+    expect(zh).toContain("- 姓名：");
+  });
+
+  it("formats quick-choice preset and custom selections in zh and en", () => {
+    const seg = firstCard(
+      '<card title="选格式"><choice name="fmt" label="格式" options="简洁摘要|完整表格" allow-custom /></card>',
+    );
+    const preset = applyCardAction(
+      { card: seg.card, status: "open" },
+      seg.card,
+      { action: { tag: "select_static", name: "fmt", option: "简洁摘要" } },
+    );
+    if (!("record" in preset)) throw new Error("expected record");
+    expect(cardAnswerText(seg.card, preset.record, { locale: "zh" })).toBe(
+      "用户在卡片「选格式」的「格式」里选了「简洁摘要」。",
+    );
+    expect(cardAnswerText(seg.card, preset.record, { locale: "en" })).toBe(
+      'User selected "简洁摘要" for "格式" on card "选格式".',
+    );
+
+    const custom = applyCardAction(
+      { card: seg.card, status: "open" },
+      seg.card,
+      { action: { tag: "select_static", name: "fmt", option: CUSTOM_OPTION_VALUE }, form_value: { fmt__custom: "Markdown 表格" } },
+    );
+    if (!("record" in custom)) throw new Error("expected record");
+    expect(cardAnswerText(seg.card, custom.record, { locale: "zh" })).toBe(
+      "用户在卡片「选格式」的「格式」里选了「Markdown 表格」。",
+    );
+    expect(cardAnswerText(seg.card, custom.record, { locale: "en" })).toBe(
+      'User selected "Markdown 表格" for "格式" on card "选格式".',
+    );
+  });
+
+  it("returns empty string for open or ended records", () => {
+    const seg = firstCard('<card title="确认"><button primary>好</button></card>');
+    expect(cardAnswerText(seg.card, { status: "open" })).toBe("");
+    expect(cardAnswerText(seg.card, { status: "done" })).toBe("");
+    expect(cardAnswerText(seg.card, { status: "done", result: { action: { kind: "ended" } } })).toBe("");
   });
 });

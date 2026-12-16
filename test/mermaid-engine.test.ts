@@ -491,6 +491,9 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
             @import url("https://evil.example/a.css");
             body { background: url("https://evil.example/bg.png"); }
             #raw1 .box { fill: #3b76c4; background-image: url(https://evil.example/leak); color: expression(alert(1)); }
+            #raw1 ~ div { display: none; }
+            #raw1+p { fill: red; }
+            ~ section { display: none; }
           </style>
           <script>window.__xss = 2;</script>
           <a href="javascript:alert(1)"><rect class="box" x="10" y="10" width="80" height="40" onclick="window.__xss=3" style="fill: #3b76c4; background: url(https://evil.example/x)"/></a>
@@ -527,6 +530,7 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
           pathFill: path?.getAttribute("fill"),
           cssHasEvil: /evil\.example|@import|expression|\bbody\b/i.test(css),
           cssHasSafeFill: css.includes("#siu-m-hostile-test .box{fill:#3b76c4}"),
+          cssHasSibling: /[~+]/.test(css),
           texts,
         };
       });
@@ -544,6 +548,8 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       expect(hostileCheck.pathFill).toBeNull();
       expect(hostileCheck.cssHasEvil).toBe(false);
       expect(hostileCheck.cssHasSafeFill).toBe(true);
+      // Sibling/adjacent combinators right after the root id would reach host siblings of the SVG.
+      expect(hostileCheck.cssHasSibling).toBe(false);
       expect(hostileCheck.texts).toEqual(["SafeText\u00a0A", "LineTwo"]);
 
       // 4. Loader failure recovery

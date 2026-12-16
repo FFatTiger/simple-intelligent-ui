@@ -542,6 +542,12 @@ function scopeSingleSelector(
   if (!rootPrefixRe.test(sel)) {
     sel = `#${rootId} ${sel}`;
   }
+  // `#root ~ div` / `#root + div` select the host's siblings of the SVG, not its contents.
+  // Compound parts may contain parens or brackets, so skip those as units.
+  const rootSiblingRe = new RegExp(
+    `^#${escapeRegExp(rootId)}(?:\\([^)]*\\)|\\[[^\\]]*\\]|[^\\s>~+()\\[\\]])*\\s*[~+]`,
+  );
+  if (rootSiblingRe.test(sel)) return null;
   return sel;
 }
 

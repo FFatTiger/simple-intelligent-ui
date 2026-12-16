@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
 ### Changed
 
 - **Behavior change**: Built-in card overlay buttons (`Source` and `View diagram`) on rendered Mermaid diagrams are now hidden by default (`controls: false`), since clicking or pressing Enter/Space on the diagram opens the viewer directly. To restore the card-level buttons, pass `mermaid={{ controls: true }}` to `InlineCardMessage`, `CardView`, or `CardThemeProvider`, or `controls={true}` to `MermaidDiagram` / `MermaidMarkdown`. Host-provided `sourceControl` actions and render-failure source fallbacks are unaffected.

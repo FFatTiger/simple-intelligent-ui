@@ -2,7 +2,7 @@
 
 Lightweight inline semantic cards for AI chat streams.
 
-[Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
+[Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [Diagrams](https://ffattiger.github.io/simple-intelligent-ui/diagrams.html) · [Lifecycle](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle) · [Motion](https://ffattiger.github.io/simple-intelligent-ui/motion.html) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-streaming-dark.webp">
@@ -426,24 +426,25 @@ Each family accepts a boolean or an options object. Set `enabled: true` to turn 
 
 ## Running the Demo Locally
 
-This repository ships an interactive Vite playground under `demo/` with live Markdown + `<card>` editing, simulated token streaming, multi-domain presets, light/dark toggle, 390 px mobile preview, and an `onAction` / `onValuesChange` callback inspector:
+This repository ships an interactive Vite demo site under `demo/` with live Markdown + `<card>` + Mermaid editing, simulated token streaming, multi-domain presets, light/dark toggle, bilingual (`en` / `zh`) switching, and an `onAction` / `onValuesChange` callback inspector:
 
 ```bash
 npm install
 npm run demo
 ```
 
-To build a static site (e.g., for GitHub Pages) into `demo/dist/`:
+To build the static site (e.g., for GitHub Pages) into `demo/dist/`:
 
 ```bash
 npm run demo:build
 ```
 
-To build the standalone Mermaid preview page from the repository root after `npm ci`:
+Demo site pages and sections (available both locally and on GitHub Pages):
 
-```bash
-node scripts/diagram-preview.mjs diagrams.html
-```
+- **Main playground & component index** (`/` · [live](https://ffattiger.github.io/simple-intelligent-ui/)): streaming chat carousel (including bare ` ```mermaid ` fences and Mermaid inside `<card>`), plus the component catalog with the **Diagrams** category covering all supported Mermaid diagram families.
+- **Interactive card lifecycle walkthrough** (`/#lifecycle` · [live](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle)): step a live card through streaming, editable, silent drafts (`applyCardValues`), submission (`applyCardAction`), bilingual next-turn text (`cardAnswerText`), freezing (`freezeCard`), and in-place degraded card repair (`repairReply` with `holdCards`), alongside a live `cardPhase` and `CardState` JSON inspector.
+- **Mermaid diagrams studio** (`/diagrams.html` · [live](https://ffattiger.github.io/simple-intelligent-ui/diagrams.html)): categorized catalog of 36+ Mermaid diagram families, streaming playback simulation, and editable Mermaid source rendered through the library’s sandboxed `MermaidDiagram` pipeline.
+- **Motion playground** (`/motion.html` · [live](https://ffattiger.github.io/simple-intelligent-ui/motion.html)): interactive motion presets and timing controls with copyable JSX settings.
 
 ## Component Catalog & Examples
 

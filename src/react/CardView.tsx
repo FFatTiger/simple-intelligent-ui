@@ -61,7 +61,7 @@ function defaultRenderMarkdown({ text, className, inline }: CardMarkdownProps): 
 
 const CardRenderContext = createContext<CardRenderCtx>({
   msg: createMessageLookup(),
-  mermaid: { enabled: true },
+  mermaid: { enabled: true, controls: false },
   streaming: false,
   renderMarkdown: defaultRenderMarkdown,
 });
@@ -95,6 +95,7 @@ function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) 
                 key={`mmd-${idx}`}
                 source={diagramSource}
                 loadMermaid={mermaid.loadMermaid}
+                controls={mermaid.controls}
                 streaming={streaming}
                 lang={diagramLang}
               />

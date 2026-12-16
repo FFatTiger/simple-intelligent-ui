@@ -56,14 +56,17 @@ export type CardMermaidOption =
   | {
       enabled?: boolean;
       loadMermaid?: CardMermaidLoader;
+      controls?: boolean;
     };
 export interface ResolvedCardMermaid {
   enabled: boolean;
   loadMermaid?: CardMermaidLoader;
+  controls: boolean;
 }
 export function resolveMermaidLayers(layers: readonly (CardMermaidOption | undefined)[]): ResolvedCardMermaid {
   let enabled = true;
   let loadMermaid: CardMermaidLoader | undefined;
+  let controls = false;
   for (const layer of layers) {
     if (layer === undefined) continue;
     if (typeof layer === "boolean") {
@@ -71,9 +74,10 @@ export function resolveMermaidLayers(layers: readonly (CardMermaidOption | undef
     } else {
       if (layer.enabled !== undefined) enabled = layer.enabled;
       if (layer.loadMermaid !== undefined) loadMermaid = layer.loadMermaid;
+      if (layer.controls !== undefined) controls = layer.controls;
     }
   }
-  return { enabled, loadMermaid };
+  return { enabled, loadMermaid, controls };
 }
 export type CardTheme = Pick<CardViewProps, "motion" | "mermaid" | "classNames" | "styles" | "renderMarkdown" | "renderIcon" | "messages">;
 const Themes = createContext<readonly CardTheme[]>([]);

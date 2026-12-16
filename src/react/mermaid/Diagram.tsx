@@ -33,6 +33,8 @@ export interface MermaidDiagramProps {
   lang?: MermaidLang;
   motion?: CardMotion;
   title?: string;
+  /** Show built-in source toggle and expand buttons on the card (default: false). */
+  controls?: boolean;
   /** Replace the built-in source toggle with a host editor action. */
   sourceControl?: ReactNode;
   className?: string;
@@ -123,6 +125,7 @@ export function MermaidDiagram({
   lang,
   motion,
   title,
+  controls = false,
   className,
   sourceControl,
   style,
@@ -485,6 +488,9 @@ export function MermaidDiagram({
   const isReady = snap.status === "ready" && snap.svg !== null;
   const interactive = !streaming && isReady && snap.settled &&
     snap.renderedDark === resolvedDark && snap.renderedSource === source.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+  const hasHostSourceControl =
+    sourceControl !== undefined && sourceControl !== null && sourceControl !== false;
+  const showBar = controls || hasHostSourceControl;
 
   return (
     <figure
@@ -498,7 +504,7 @@ export function MermaidDiagram({
       aria-label={title || msg.diagramLabel}
     >
       {title ? <figcaption className="siu-mmd-title">{title}</figcaption> : null}
-      <div className="siu-mmd-canvas">
+      <div className={cx("siu-mmd-canvas", showBar && "siu-mmd-has-bar")}>
         <div
           ref={entryRef}
           className={cx("siu-mmd-entry", interactive && "is-interactive")}
@@ -522,34 +528,40 @@ export function MermaidDiagram({
           ) : null}
           <div ref={stageRef} className="siu-mmd-stage" />
         </div>
-        <div className="siu-mmd-bar">
-          {sourceControl === undefined ? (
-            <button
-              type="button"
-              className="siu-mmd-btn siu-mmd-btn-icon"
-              disabled={streaming}
-              aria-expanded={showSource}
-              aria-label={showSource ? msg.hideSource : msg.viewSource}
-              title={showSource ? msg.hideSource : msg.viewSource}
-              onClick={() => setShowSource((prev) => !prev)}
-            >
-              <DiagramIcon name="code" />
-            </button>
-          ) : sourceControl}
-          <button
-            type="button"
-            className="siu-mmd-btn siu-mmd-btn-icon"
-            disabled={!interactive}
-            aria-label={msg.expandDiagram}
-            aria-haspopup="dialog"
-            title={msg.expandDiagram}
-            onClick={(e) => openViewerFrom(e.currentTarget)}
-          >
-            <DiagramIcon name="expand" />
-          </button>
-        </div>
+        {showBar ? (
+          <div className="siu-mmd-bar">
+            {sourceControl !== undefined ? (
+              sourceControl
+            ) : controls ? (
+              <button
+                type="button"
+                className="siu-mmd-btn siu-mmd-btn-icon"
+                disabled={streaming}
+                aria-expanded={showSource}
+                aria-label={showSource ? msg.hideSource : msg.viewSource}
+                title={showSource ? msg.hideSource : msg.viewSource}
+                onClick={() => setShowSource((prev) => !prev)}
+              >
+                <DiagramIcon name="code" />
+              </button>
+            ) : null}
+            {controls ? (
+              <button
+                type="button"
+                className="siu-mmd-btn siu-mmd-btn-icon"
+                disabled={!interactive}
+                aria-label={msg.expandDiagram}
+                aria-haspopup="dialog"
+                title={msg.expandDiagram}
+                onClick={(e) => openViewerFrom(e.currentTarget)}
+              >
+                <DiagramIcon name="expand" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {sourceControl === undefined && showSource && !streaming ? (
+      {controls && sourceControl === undefined && showSource && !streaming ? (
         <pre className="siu-mmd-src" tabIndex={0}>
           <code>{safeDisplaySource}</code>
         </pre>

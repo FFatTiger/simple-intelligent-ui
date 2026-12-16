@@ -1911,8 +1911,12 @@
 
 .siu-mmd-canvas {
   position: relative;
-  padding: 14px 14px 44px;
+  padding: 14px;
   background: var(--_mmd-bg);
+}
+
+.siu-mmd-canvas.siu-mmd-has-bar {
+  padding-bottom: 44px;
 }
 
 .siu-mmd-entry {
@@ -2093,8 +2097,12 @@
 }
 
 .hc .siu-mmd .siu-mmd-canvas {
-  padding: 6px 0 36px;
+  padding: 6px 0;
   background: transparent;
+}
+
+.hc .siu-mmd .siu-mmd-canvas.siu-mmd-has-bar {
+  padding-bottom: 36px;
 }
 
 .hc > .hc-elements:first-child .siu-mmd .siu-mmd-canvas {
@@ -2280,7 +2288,11 @@
 
 @media (max-width: 520px) {
   .siu-mmd-canvas {
-    padding: 10px 10px 44px;
+    padding: 10px;
+  }
+
+  .siu-mmd-canvas.siu-mmd-has-bar {
+    padding-bottom: 44px;
   }
 
   .siu-mmd-bar {
@@ -2289,7 +2301,11 @@
   }
 
   .hc .siu-mmd .siu-mmd-canvas {
-    padding: 4px 0 38px;
+    padding: 4px 0;
+  }
+
+  .hc .siu-mmd .siu-mmd-canvas.siu-mmd-has-bar {
+    padding-bottom: 38px;
   }
 
   .hc .siu-mmd .siu-mmd-bar {

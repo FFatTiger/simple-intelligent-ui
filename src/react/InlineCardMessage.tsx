@@ -155,6 +155,7 @@ export function InlineCardMessage({
                         <LazyMermaidDiagram
                           source={part.source}
                           loadMermaid={resolvedMermaid.loadMermaid}
+                          controls={resolvedMermaid.controls}
                           streaming={diagramStreaming}
                           lang={messages ? (messages.closePreview === "关闭预览" ? "zh" : "en") : undefined}
                         />

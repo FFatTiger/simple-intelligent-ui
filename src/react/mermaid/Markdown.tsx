@@ -9,6 +9,7 @@ import type { MermaidLang } from "./messages.js";
 export interface MermaidMarkdownProps {
   text: string;
   loadMermaid?: MermaidLoader;
+  controls?: boolean;
   streaming?: boolean;
   dark?: boolean;
   lang?: MermaidLang;
@@ -32,6 +33,7 @@ function defaultMarkdownFallback({ text, className, inline }: CardMarkdownProps)
 export function MermaidMarkdown({
   text,
   loadMermaid,
+  controls,
   streaming = false,
   dark,
   lang,
@@ -76,6 +78,7 @@ export function MermaidMarkdown({
             key={`mermaid-${idx}`}
             source={streaming && segment.closed ? segment.source + "\n" : segment.source}
             loadMermaid={loadMermaid}
+            controls={controls}
             streaming={streaming}
             dark={dark}
             lang={lang}

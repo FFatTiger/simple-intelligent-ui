@@ -51,7 +51,7 @@ describe("mermaid package exports and css", () => {
 });
 
 describe("MermaidDiagram & MermaidMarkdown SSR and integration", () => {
-  it("never calls loadMermaid during SSR and renders accessible bilingual markup", () => {
+  it("never calls loadMermaid during SSR and hides built-in card buttons by default", () => {
     const loader = vi.fn(unusedLoader);
     const zhHtml = renderToStaticMarkup(
       <MermaidDiagram
@@ -66,20 +66,69 @@ describe("MermaidDiagram & MermaidMarkdown SSR and integration", () => {
     expect(zhHtml).toContain("订单流转");
     expect(zhHtml).toContain('data-theme="dark"');
     expect(zhHtml).toContain("正在生成图表");
-    expect(zhHtml).toContain("源码");
+    expect(zhHtml).not.toContain("siu-mmd-bar");
+    expect(zhHtml).not.toContain("siu-mmd-has-bar");
+    expect(zhHtml).not.toContain("源码");
+    expect(zhHtml).not.toContain("查看大图");
 
-    const enHtml = renderToStaticMarkup(
+    const enControlsHtml = renderToStaticMarkup(
       <MermaidDiagram
         source={"flowchart TD\nA-->B"}
         loadMermaid={loader}
         lang="en"
+        controls={true}
         streaming={true}
       />,
     );
     expect(loader).not.toHaveBeenCalled();
-    expect(enHtml).toContain('data-streaming="true"');
-    expect(enHtml).toContain("Rendering diagram");
-    expect(enHtml).toContain('disabled=""');
+    expect(enControlsHtml).toContain('data-streaming="true"');
+    expect(enControlsHtml).toContain("Rendering diagram");
+    expect(enControlsHtml).toContain("siu-mmd-bar");
+    expect(enControlsHtml).toContain("siu-mmd-has-bar");
+    expect(enControlsHtml).toContain('aria-label="Source"');
+    expect(enControlsHtml).toContain('aria-label="View diagram"');
+    expect(enControlsHtml).toContain('disabled=""');
+  });
+
+  it("keeps host sourceControl visible when controls is false, and renders both built-in buttons when controls is true", () => {
+    const loader = vi.fn(unusedLoader);
+    const hostOnly = renderToStaticMarkup(
+      <MermaidDiagram
+        source={"flowchart TD\nA-->B"}
+        loadMermaid={loader}
+        lang="zh"
+        sourceControl={<button type="button" className="host-src-btn">编辑</button>}
+      />,
+    );
+    expect(hostOnly).toContain("siu-mmd-bar");
+    expect(hostOnly).toContain("siu-mmd-has-bar");
+    expect(hostOnly).toContain("host-src-btn");
+    expect(hostOnly).not.toContain("查看大图");
+    expect(hostOnly).not.toContain('aria-label="源码"');
+
+    const withControls = renderToStaticMarkup(
+      <MermaidDiagram
+        source={"flowchart TD\nA-->B"}
+        loadMermaid={loader}
+        lang="zh"
+        controls={true}
+      />,
+    );
+    expect(withControls).toContain("siu-mmd-bar");
+    expect(withControls).toContain('aria-label="源码"');
+    expect(withControls).toContain('aria-label="查看大图"');
+
+    const viaMarkdown = renderToStaticMarkup(
+      <MermaidMarkdown
+        text={"```mermaid\nflowchart TD\nA-->B\n```"}
+        loadMermaid={loader}
+        lang="en"
+        controls={true}
+      />,
+    );
+    expect(viaMarkdown).toContain("siu-mmd-bar");
+    expect(viaMarkdown).toContain('aria-label="Source"');
+    expect(viaMarkdown).toContain('aria-label="View diagram"');
   });
 
   it("renders null for empty non-streaming source without touching loader", () => {
@@ -245,16 +294,28 @@ describe("default-on Mermaid integration and bare-fence cards", () => {
 
   it("merges layered mermaid options across provider, message, and card", () => {
     const custom = async () => "x";
-    expect(resolveMermaidLayers([undefined])).toEqual({ enabled: true, loadMermaid: undefined });
-    expect(resolveMermaidLayers([false])).toEqual({ enabled: false, loadMermaid: undefined });
-    expect(resolveMermaidLayers([false, true])).toEqual({ enabled: true, loadMermaid: undefined });
+    expect(resolveMermaidLayers([undefined])).toEqual({ enabled: true, loadMermaid: undefined, controls: false });
+    expect(resolveMermaidLayers([false])).toEqual({ enabled: false, loadMermaid: undefined, controls: false });
+    expect(resolveMermaidLayers([false, true])).toEqual({ enabled: true, loadMermaid: undefined, controls: false });
     expect(resolveMermaidLayers([{ loadMermaid: custom }, false])).toEqual({
       enabled: false,
       loadMermaid: custom,
+      controls: false,
     });
     expect(resolveMermaidLayers([{ enabled: false, loadMermaid: custom }, { enabled: true }])).toEqual({
       enabled: true,
       loadMermaid: custom,
+      controls: false,
+    });
+    expect(resolveMermaidLayers([{ controls: true }, { enabled: true }])).toEqual({
+      enabled: true,
+      loadMermaid: undefined,
+      controls: true,
+    });
+    expect(resolveMermaidLayers([{ controls: true }, { controls: false }])).toEqual({
+      enabled: true,
+      loadMermaid: undefined,
+      controls: false,
     });
   });
 

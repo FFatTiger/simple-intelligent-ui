@@ -708,3 +708,33 @@ export function cardAnswerText(
   }
   return `${prefix}，填写的内容：${lines.length ? `\n${lines.join("\n")}` : ""}`;
 }
+
+export interface FreezeCardOptions {
+  /** ISO timestamp for `updatedAt`. Defaults to `new Date().toISOString()`. */
+  now?: string;
+}
+
+/**
+ * Freezes an open card record (`status: "done"`, `feedback.unavailable = reason`)
+ * when it can no longer be answered (e.g. the user replied with text instead,
+ * the card timed out, or the host cannot accept answers for it).
+ * Returns already-done records unchanged.
+ */
+export function freezeCard(
+  record: CardState,
+  reason: string,
+  options?: FreezeCardOptions,
+): CardState {
+  if (record.status === "done") return record;
+  const now = options?.now ?? new Date().toISOString();
+  return {
+    ...record,
+    status: "done",
+    version: (record.version ?? 0) + 1,
+    feedback: {
+      ...record.feedback,
+      unavailable: reason,
+    },
+    updatedAt: now,
+  };
+}

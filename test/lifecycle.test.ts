@@ -5,6 +5,7 @@ import {
   cardAnswerText,
   cardPhase,
   CUSTOM_OPTION_VALUE,
+  freezeCard,
   parseReply,
   prepareCardActions,
   replyHistoryText,
@@ -471,5 +472,36 @@ describe("cardAnswerText", () => {
     expect(cardAnswerText(seg.card, { status: "open" })).toBe("");
     expect(cardAnswerText(seg.card, { status: "done" })).toBe("");
     expect(cardAnswerText(seg.card, { status: "done", result: { action: { kind: "ended" } } })).toBe("");
+  });
+});
+
+describe("freezeCard", () => {
+  const seg = firstCard('<card title="Confirm"><input name="note" label="Note" /><button primary submit action="go">Go</button></card>');
+
+  it("freezes an open card, sets unavailable reason, and blocks later actions or draft edits", () => {
+    const open: CardState = { card: seg.card, status: "open", version: 1, values: { note: "draft" } };
+    const frozen = freezeCard(open, "Replied in chat instead", { now: "2026-12-16T10:15:00.000Z" });
+
+    expect(frozen.status).toBe("done");
+    expect(frozen.version).toBe(2);
+    expect(frozen.feedback?.unavailable).toBe("Replied in chat instead");
+    expect(frozen.updatedAt).toBe("2026-12-16T10:15:00.000Z");
+    expect(open.status).toBe("open");
+    expect(open.feedback).toBeUndefined();
+
+    expect(cardPhase(seg, frozen)).toBe("frozen");
+    expect(cardAnswerText(seg.card, frozen, { locale: "en" })).toBe("");
+
+    // Submitting or saving values after freeze returns conflict
+    expect(applyCardAction(frozen, seg.card, { action: { tag: "button", action: "go" } })).toEqual({ conflict: frozen });
+    expect(applyCardValues(frozen, seg.card, { values: { note: "more" } })).toEqual({ conflict: frozen });
+  });
+
+  it("leaves already-done records untouched", () => {
+    const submitted = applyCardAction({ card: seg.card, status: "open", version: 0 }, seg.card, {
+      action: { tag: "button", action: "go" },
+    });
+    if (!("record" in submitted)) throw new Error("expected record");
+    expect(freezeCard(submitted.record, "Timed out")).toBe(submitted.record);
   });
 });

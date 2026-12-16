@@ -161,7 +161,7 @@ export { checkNumericFieldValue, type NumericFieldError } from "./numeric-fields
 
 export type { CardCalc, CardWhen, CardSteps, CardDisplay, CardStepItem, CardTrendFormulaSeries } from "./types.js";
 export {niceTrendTicks} from './sampling.js';
-export { applyCardAction, applyCardValues, cardAnswerText, cardPhase } from "./lifecycle.js";
+export { applyCardAction, applyCardValues, cardAnswerText, cardPhase, freezeCard } from "./lifecycle.js";
 export type {
   ApplyCardActionOptions,
   ApplyCardActionResult,
@@ -172,4 +172,5 @@ export type {
   CardPhase,
   CardPhaseOptions,
   CardPhaseSegment,
+  FreezeCardOptions,
 } from "./lifecycle.js";

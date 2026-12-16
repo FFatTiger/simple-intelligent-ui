@@ -88,7 +88,7 @@
 
 **右侧只能放一样：`badge`、`value`、子 `<button>`、`rating` 四选一。** 两样都写时只显示第一样。
 
-可用 `icon`：速查里的 8 个最常用：`check`、`alert`、`clock`、`user`、`doc`、`file`、`star`、`info`；其余：`folder`、`table`、`code`、`globe`、`mail`、`cal`、`bell`、`lock`、`key`、`server`、`chart`、`tasks`、`image`、`dl`、`retry`、`book`、`term`、`bulb`、`layers`、`archive`、`storage`、`backup`。不在表里的名字会被忽略。
+可用 `icon`：速查里的 8 个最常用：`check`、`alert`、`clock`、`user`、`doc`、`file`、`star`、`info`；其余：`folder`、`table`、`code`、`globe`、`mail`、`cal`、`bell`、`lock`、`key`、`server`、`chart`、`tasks`、`image`、`dl`、`retry`、`book`、`term`、`bulb`、`layers`、`archive`、`storage`、`backup`、`spark`、`search`、`tag`。不在表里的名字会显示为圆点占位。
 
 ### 阶段进度 `<progress>`
 

@@ -79,7 +79,7 @@ A list of peer objects: orders, files, candidates, checklist items. Consecutive 
 
 **Use only one trailing slot per item: `badge`, `value`, `rating`, or a child `<button>`.**
 
-Available `icon` names: common 8 — `check`, `alert`, `clock`, `user`, `doc`, `file`, `star`, `info`; full set also includes `folder`, `table`, `code`, `globe`, `mail`, `cal`, `bell`, `lock`, `key`, `server`, `chart`, `tasks`, `image`, `dl`, `retry`, `book`, `term`, `bulb`, `layers`, `archive`, `storage`, `backup`. Unknown names are ignored.
+Available `icon` names: common 8 — `check`, `alert`, `clock`, `user`, `doc`, `file`, `star`, `info`; full set also includes `folder`, `table`, `code`, `globe`, `mail`, `cal`, `bell`, `lock`, `key`, `server`, `chart`, `tasks`, `image`, `dl`, `retry`, `book`, `term`, `bulb`, `layers`, `archive`, `storage`, `backup`, `spark`, `search`, `tag`. Unknown names render as a neutral dot.
 
 ### Progress `<progress>`
 

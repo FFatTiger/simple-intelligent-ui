@@ -1,4 +1,4 @@
-import{s as Te,j as e,r as d,c as le,a as J,f as ve,b as Q,p as Pe,d as Ue,e as He,I as ce,Z as ee,D as we,g as W,h as $e,i as Ve,u as Ye,k as Ke,l as Ce,T as Ee,P as Je,L as Qe,m as Xe,n as Ze,o as ea,C as aa,R as ta,q as ra}from"./Playground-D8V9fgVY.js";const X=[{id:"flows",name:{en:"Flows & sequences",zh:"流程与先后"}},{id:"structure",name:{en:"Structure & modeling",zh:"结构与建模"}},{id:"schedules",name:{en:"Schedules & multi-axis",zh:"排期、流向与多维对比"}},{id:"analysis",name:{en:"Analysis & grammar",zh:"专题分析与语法"}}];function p(a){return`\`\`\`mermaid
+import{s as Te,j as e,r as d,c as le,a as J,f as ve,b as Q,p as Pe,d as Ue,e as He,I as ce,Z as ee,D as we,g as W,h as $e,i as Ve,u as Ye,k as Ke,l as Ce,T as Ee,P as Je,L as Qe,m as Xe,n as Ze,o as ea,C as aa,R as ta,q as ra}from"./Playground-BlCxFsXs.js";const X=[{id:"flows",name:{en:"Flows & sequences",zh:"流程与先后"}},{id:"structure",name:{en:"Structure & modeling",zh:"结构与建模"}},{id:"schedules",name:{en:"Schedules & multi-axis",zh:"排期、流向与多维对比"}},{id:"analysis",name:{en:"Analysis & grammar",zh:"专题分析与语法"}}];function p(a){return`\`\`\`mermaid
 ${a.trim()}
 \`\`\``}function g(a,t,n=""){const o=n?`
 

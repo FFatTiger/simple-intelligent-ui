@@ -47,7 +47,7 @@ describe("mermaid code fences", () => {
     ]);
   });
 
-  it("supports CommonMark fence rules: 4-backtick fences, nested fences, 0-3 indent, and rejects 4-space indented blocks", () => {
+  it("only unindented mermaid fences are diagrams; indented ones stay ordinary code", () => {
     const md = [
       "````markdown",
       "```mermaid",
@@ -66,20 +66,30 @@ describe("mermaid code fences", () => {
       "  ```",
       "  A --> B",
       "  ````",
+      "",
+      "```mermaid",
+      "flowchart TD",
+      "X --> Y",
+      "```",
     ].join("\n");
 
     const res = splitMermaidMarkdown(md);
     expect(res.hasMermaid).toBe(true);
     const diagrams = res.segments.filter((s) => s.kind === "mermaid");
-    expect(diagrams).toHaveLength(1);
-    expect(diagrams[0]).toEqual({
-      kind: "mermaid",
-      source: "flowchart TD\n```\nA --> B",
-      closed: true,
-    });
-    const texts = res.segments.filter((s) => s.kind === "text");
-    expect(texts[0]!.text).toContain("````markdown");
-    expect(texts[0]!.text).toContain("C --> D");
+    expect(diagrams).toEqual([{ kind: "mermaid", source: "flowchart TD\nX --> Y", closed: true }]);
+    const texts = res.segments.filter((s) => s.kind === "text").map((s) => s.text).join("\n");
+    expect(texts).toContain("````markdown");
+    expect(texts).toContain("    C --> D");
+    expect(texts).toContain("  A --> B");
+  });
+
+  it("keeps an indented mermaid fence inside a list item as one list, not a diagram", () => {
+    const md = "1. Step\n   ```mermaid\n   graph TD\n   A-->B\n   ```\n2. next";
+    for (const streaming of [false, true]) {
+      const res = splitMermaidMarkdown(md, { streaming });
+      expect(res.hasMermaid).toBe(false);
+      expect(res.segments).toEqual([{ kind: "text", text: md }]);
+    }
   });
 
   it("does not extract backtick fences whose info string contains backticks or non-mermaid language names", () => {

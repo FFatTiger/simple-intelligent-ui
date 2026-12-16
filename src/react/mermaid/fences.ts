@@ -12,16 +12,9 @@ const OPEN_FENCE_RE = /^([ ]{0,3})(`{3,}|~{3,})(.*)$/;
 const CLOSE_FENCE_RE = /^([ ]{0,3})(`{3,}|~{3,})[ \t]*$/;
 const PARTIAL_FENCE_CHARS_RE = /^([ ]{0,3})(`+|~+)[ \t]*$/;
 
-function stripIndent(line: string, indent: number): string {
-  if (indent <= 0) return line;
-  let removed = 0;
-  while (removed < indent && removed < line.length && line[removed] === " ") {
-    removed += 1;
-  }
-  return removed > 0 ? line.slice(removed) : line;
-}
-
 function isPotentialMermaidOpener(line: string): boolean {
+  // Only an unindented fence is a diagram. An indented one (e.g. inside a list item) stays code.
+  if (line.startsWith(" ")) return false;
   if (PARTIAL_FENCE_CHARS_RE.test(line)) return true;
   const match = OPEN_FENCE_RE.exec(line);
   if (!match) return false;
@@ -80,7 +73,6 @@ export function splitMermaidMarkdown(
   let mermaidFence: {
     char: "`" | "~";
     len: number;
-    indent: number;
     lines: string[];
     lastLineHadNewline: boolean;
   } | null = null;
@@ -127,7 +119,7 @@ export function splitMermaidMarkdown(
         }
       }
 
-      mermaidFence.lines.push(stripIndent(line, mermaidFence.indent));
+      mermaidFence.lines.push(line);
       mermaidFence.lastLineHadNewline = hasNewline;
       pos = nextPos;
       continue;
@@ -161,13 +153,12 @@ export function splitMermaidMarkdown(
       const validInfo = fenceChar === "~" || !info.includes("`");
       if (validInfo) {
         const langToken = info.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
-        if (langToken === "mermaid" && (hasNewline || !streaming)) {
+        if (langToken === "mermaid" && openMatch[1] === "" && (hasNewline || !streaming)) {
           pushTextSlice(segments, src.slice(textStart, pos), afterMermaid, true);
           hasMermaid = true;
           mermaidFence = {
             char: fenceChar,
             len: fenceLen,
-            indent: openMatch[1]!.length,
             lines: [],
             lastLineHadNewline: hasNewline,
           };

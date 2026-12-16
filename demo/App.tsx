@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
-import { GALLERY } from "./gallery.js";
+import { DIAGRAM_GALLERY_IDS, GALLERY } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
 import { Logo, Preferences, useLang, useTheme } from "./Preferences.js";
 import { Playground } from "./Playground.js";
 import { Reply, useCardRecords } from "./reply.js";
 import { PHOTOS } from "./semantic.js";
-import { T, type Lang, type Strings } from "./strings.js";
+import { T, param, type Lang, type Strings } from "./strings.js";
 
 const REPO = "https://github.com/FFatTiger/simple-intelligent-ui";
 const NPM = "https://www.npmjs.com/package/simple-intelligent-ui";
@@ -127,6 +127,8 @@ const components = [...GALLERY, {
   desc: { zh: "在浏览器里保存答案，填完最后一题即可提交。", en: "Answers stay in this browser. Complete the final question to submit." },
 }];
 
+const categoryKeys = ["all", "data", "layout", "forms", "media", "diagrams"] as const;
+
 const categories = [
   components,
   ...[
@@ -134,6 +136,7 @@ const categories = [
     ["item", "timeline", "callout", "columns", "tabs", "walkthrough", "accordion"],
     ["choice", "fields", "buttons", "quick", "checklist", "slider", "rating", "paged", "programmatic-paged"],
     ["carousel", "collage", "flashcards"],
+    DIAGRAM_GALLERY_IDS,
   ].map(ids => components.filter(item => ids.includes(item.id))),
 ];
 
@@ -164,8 +167,18 @@ function GalleryTile({ item, s, lang, grid }: { item: (typeof components)[number
 }
 
 function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
-  const [filter, setFilter] = useState(0);
-  const [selected, setSelected] = useState(components[0]);
+  const [filter, setFilter] = useState(() => {
+    const q = param("category")?.toLowerCase();
+    const idx = q ? categoryKeys.indexOf(q as (typeof categoryKeys)[number]) : -1;
+    return idx >= 0 ? idx : 0;
+  });
+  const [selected, setSelected] = useState(() => {
+    const qItem = param("item");
+    const qCat = param("category")?.toLowerCase();
+    const catIdx = qCat ? categoryKeys.indexOf(qCat as (typeof categoryKeys)[number]) : -1;
+    const pool = catIdx >= 0 ? categories[catIdx] : components;
+    return (qItem && pool.find(item => item.id === qItem)) || pool[0];
+  });
   const [grid, setGrid] = useState(false);
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLButtonElement>(null);

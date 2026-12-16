@@ -336,6 +336,7 @@ The house is from 1962. Test a chip before sanding.
 ];
 
 import { scenes } from "./semantic.js";
+import { library } from "./diagrams/library.js";
 const en = scenes(false), zh = scenes(true);
 
 function tile(id: string, tag: string, name: Localized, title: Localized, desc: Localized, body: Localized): GalleryItem {
@@ -396,4 +397,24 @@ GALLERY.push(
     { en: "Quick review", zh: "翻卡自测" },
     { en: "Flip, mark and restart locally.", zh: "翻面、标记和重来都在本地。" },
     { en: en.study, zh: zh.study }),
+);
+
+function diagramCard(title: string, source: string): string {
+  const safeTitle = title.replace(/[\r\n<>\\]/g, " ").replace(/"/g, "”").trim();
+  return `<card title="${safeTitle}">\n\`\`\`mermaid\n${source}\n\`\`\`\n</card>`;
+}
+
+export const DIAGRAM_GALLERY_IDS: string[] = library.map((item) => `diagram-${item.id}`);
+
+GALLERY.push(
+  ...library.map((item): GalleryItem => ({
+    id: `diagram-${item.id}`,
+    tag: "```mermaid",
+    name: { en: item.en, zh: item.zh },
+    desc: { en: item.questionEn, zh: item.question },
+    src: {
+      en: diagramCard(item.en, item.sourceEn || item.source),
+      zh: diagramCard(item.zh, item.source),
+    },
+  })),
 );

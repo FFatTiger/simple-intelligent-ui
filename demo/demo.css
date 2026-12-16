@@ -312,6 +312,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 .d-picker { display: none; }
 .d-directory button, .d-gallery-head button, .d-palettes button { min-height: 34px; }
 .d-gallery-head, .d-filters, .d-palettes { display: flex; align-items: center; gap: 26px; }
+.d-filters { flex-wrap: wrap; row-gap: 6px; }
 .d-gallery-head { justify-content: space-between; margin-bottom: 40px; }
 .d-gallery-head h2 { margin-right: auto; }
 .d-mode { margin-left: 24px; }
@@ -446,7 +447,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   .d-queue > div:last-child button { flex-wrap: wrap; gap: 4px; }
   .d-section h2 { font-size: 20px; }
   .d-grid { row-gap: 48px; }
-  .d-filters { gap: 8px; justify-content: space-between; }
+  .d-filters { gap: 4px 12px; justify-content: flex-start; }
   .d-palettes { gap: 18px; }
   .d-foot { gap: 14px; font-size: 12px; }
 }

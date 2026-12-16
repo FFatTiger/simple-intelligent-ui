@@ -19,7 +19,7 @@ export const T = {
     valid: "Valid",
     eventsNote: <>Edit a field for <code>onValuesChange</code>. Submit a choice for <code>onAction</code> and a snapshot of the card.</>,
     eventsEmpty: "No callbacks yet.",
-    galleryTitle: "Component index", categories: ["All", "Data", "Layout", "Forms", "Media"],
+    galleryTitle: "Component index", categories: ["All", "Data", "Layout", "Forms", "Media", "Diagrams"],
     single: "Single", grid: "All", showSource: "View markup", hideSource: "Hide markup",
     hostTitle: "Custom themes", palettes: ["Forest", "Clay", "Formulas off"],
     hostBody: <>
@@ -59,7 +59,7 @@ const system = [prompt, getCardCheatsheet("en")].join("\\n\\n");
     valid: "无错误",
     eventsNote: <>改字段触发 <code>onValuesChange</code>。按下按钮触发 <code>onAction</code>，带上卡片里所有的值。</>,
     eventsEmpty: "还没有收到回调。",
-    galleryTitle: "组件目录", categories: ["全部", "数据", "布局", "表单", "媒体"],
+    galleryTitle: "组件目录", categories: ["全部", "数据", "布局", "表单", "媒体", "图示"],
     single: "单件", grid: "全部", showSource: "查看写法", hideSource: "收起写法",
     hostTitle: "主题定制", palettes: ["深森绿", "陶土棕", "关闭公式"],
     hostBody: <>

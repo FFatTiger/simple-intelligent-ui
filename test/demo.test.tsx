@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { GALLERY } from "../demo/gallery.js";
+import { GALLERY, DIAGRAM_GALLERY_IDS } from "../demo/gallery.js";
 import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH } from "../demo/examples.js";
 import { classifyCard, parseReply, prepareCardActions, validateCard } from "../src/index.js";
 import { InlineCardMessage } from "../src/react/index.js";
 
 it("keeps both galleries and replies aligned", () => {
-  expect(new Set(GALLERY.map(g => g.id)).size).toBe(27);
+  expect(new Set(GALLERY.map(g => g.id)).size).toBe(27 + DIAGRAM_GALLERY_IDS.length);
   expect(DEMO_EXAMPLES.map(e => e.id)).toEqual(DEMO_EXAMPLES_ZH.map(e => e.id));
   expect(DEMO_EXAMPLES).toHaveLength(18);
 });

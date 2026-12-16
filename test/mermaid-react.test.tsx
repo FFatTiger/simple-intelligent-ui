@@ -41,14 +41,26 @@ describe("mermaid package exports and css", () => {
     expect(pkg.dependencies).toBeUndefined();
   });
 
-  it("styles.css carries the Mermaid styles for light/dark, 320px mobile, and reduced-motion", () => {
+  it("styles.css carries the Mermaid styles for light/dark, 320px mobile, loading placeholder, and reduced-motion", () => {
     const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     expect(css).toContain(".siu-mmd");
     expect(css).toContain(".siu-mmd-stage");
     expect(css).toContain(".siu-mmd-viewer");
+    expect(css).toContain(".siu-mmd-placeholder");
+    expect(css).toContain(".siu-mmd-skeleton");
+    expect(css).toContain(".siu-mmd-spinner");
+    expect(css).toContain("@keyframes siu-mmd-shimmer");
+    expect(css).toContain("@keyframes siu-mmd-spin");
     expect(css).toContain('[data-theme="dark"]');
     expect(css).toContain("@media (max-width: 520px)");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    // Reduced-motion stops placeholder shimmer & spinner; placeholder has no left accent stripe.
+    const reducedBlock = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reducedBlock).toContain(".siu-mmd-placeholder::after");
+    expect(reducedBlock).toContain(".siu-mmd-spinner");
+    expect(reducedBlock).toContain("animation: none;");
+    const placeholderRule = css.match(/\.siu-mmd-placeholder\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(placeholderRule).not.toContain("border-left");
   });
 
   it("exports bilingual viewer messages without unused legacy keys", () => {
@@ -78,6 +90,9 @@ describe("MermaidDiagram & MermaidMarkdown SSR and integration", () => {
     expect(loader).not.toHaveBeenCalled();
     expect(zhHtml).toContain("订单流转");
     expect(zhHtml).toContain('data-theme="dark"');
+    expect(zhHtml).toContain('data-loading="true"');
+    expect(zhHtml).toContain("siu-mmd-skeleton");
+    expect(zhHtml).toContain("siu-mmd-spinner");
     expect(zhHtml).toContain("正在生成图表");
     expect(zhHtml).not.toContain("siu-mmd-bar");
     expect(zhHtml).not.toContain("siu-mmd-has-bar");
@@ -354,6 +369,9 @@ describe("default-on Mermaid integration and bare-fence cards", () => {
     expect(html).toContain("Between text");
     // Bare mermaid renders inside a real .hc card without "Untitled" / .hc-head
     expect(html).toContain("siu-mmd");
+    expect(html).toContain('data-loading="true"');
+    expect(html).toContain("siu-mmd-skeleton");
+    expect(html).toContain("siu-mmd-spinner");
     expect(html).not.toContain("Untitled");
     expect(html).not.toContain("无标题");
     // Two .hc cards: one headerless bare mermaid card + one titled Confirm Window card

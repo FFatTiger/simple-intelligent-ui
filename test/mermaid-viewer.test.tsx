@@ -588,4 +588,112 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }
   }, 30_000);
+
+  it("shows an animated loading placeholder while the engine is not ready and stops motion under prefers-reduced-motion", async () => {
+    const mermaidJs = readFileSync(MERMAID_DIST_PATH, "utf8");
+    const stylesCss = readFileSync(resolve(WT_ROOT, "styles.css"), "utf8");
+    const esbuildPath = resolve(WT_ROOT, "node_modules/esbuild/lib/main.js");
+    const esbuild = (await import(pathToFileURL(esbuildPath).href)) as {
+      build(opts: Record<string, unknown>): Promise<{ outputFiles: Array<{ text: string }> }>;
+    };
+
+    const harnessSource = `
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { MermaidDiagram } from "./src/react/mermaid/Diagram.tsx";
+
+      let resolveLoader;
+      window.__resolveMermaidLoader = () => resolveLoader(window.__MERMAID_JS);
+      const deferredLoader = () => new Promise((resolve) => { resolveLoader = resolve; });
+
+      createRoot(document.getElementById("root")).render(
+        <div style={{ padding: 24, maxWidth: 640 }}>
+          <MermaidDiagram source={"flowchart LR\\n  A[Request] --> B[Response]"} loadMermaid={deferredLoader} lang="zh" />
+        </div>,
+      );
+    `;
+
+    const bundled = await esbuild.build({
+      stdin: { contents: harnessSource, resolveDir: WT_ROOT, loader: "tsx" },
+      bundle: true,
+      format: "esm",
+      jsx: "automatic",
+      define: { "process.env.NODE_ENV": '"production"' },
+      write: false,
+    });
+    const appCode = bundled.outputFiles[0]!.text;
+
+    const pw = (await import(pathToFileURL(PLAYWRIGHT_PATH).href)) as {
+      chromium: { launch(opts: Record<string, unknown>): Promise<any> };
+    };
+    const server = createServer((req, res) => {
+      if (req.url === "/app.js") {
+        res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+        res.end(appCode);
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        `<!doctype html><html><head><meta charset="utf-8"><style>${stylesCss}</style></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>`,
+      );
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const browser = await pw.chromium.launch({ executablePath: CHROME_PATH, headless: true });
+
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript((js: string) => {
+        (window as any).__MERMAID_JS = js;
+      }, mermaidJs);
+      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.waitForSelector('.siu-mmd-placeholder[data-loading="true"]');
+
+      const normalState = await page.evaluate(() => {
+        const ph = document.querySelector(".siu-mmd-placeholder")!;
+        const spinner = document.querySelector(".siu-mmd-spinner")!;
+        const afterStyle = getComputedStyle(ph, "::after");
+        const phStyle = getComputedStyle(ph);
+        const spinStyle = getComputedStyle(spinner);
+        return {
+          hasSkeleton: Boolean(document.querySelector(".siu-mmd-skeleton")),
+          skeletonNodes: document.querySelectorAll(".siu-mmd-skel-node").length,
+          borderLeftWidth: phStyle.borderLeftWidth,
+          shimmerAnim: afterStyle.animationName,
+          spinnerAnim: spinStyle.animationName,
+          label: ph.textContent?.trim() ?? "",
+        };
+      });
+
+      expect(normalState.hasSkeleton).toBe(true);
+      expect(normalState.skeletonNodes).toBe(3);
+      expect(normalState.borderLeftWidth).toBe("0px");
+      expect(normalState.shimmerAnim).toBe("siu-mmd-shimmer");
+      expect(normalState.spinnerAnim).toBe("siu-mmd-spin");
+      expect(normalState.label).toContain("正在生成图表");
+
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const reducedState = await page.evaluate(() => {
+        const ph = document.querySelector(".siu-mmd-placeholder")!;
+        const spinner = document.querySelector(".siu-mmd-spinner")!;
+        return {
+          shimmerDisplay: getComputedStyle(ph, "::after").display,
+          shimmerAnim: getComputedStyle(ph, "::after").animationName,
+          spinnerAnim: getComputedStyle(spinner).animationName,
+        };
+      });
+      expect(reducedState.shimmerDisplay).toBe("none");
+      expect(reducedState.shimmerAnim).toBe("none");
+      expect(reducedState.spinnerAnim).toBe("none");
+
+      // Once engine resolves, placeholder is replaced by the rendered SVG.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.evaluate(() => (window as any).__resolveMermaidLoader());
+      await page.waitForSelector(".siu-mmd-stage > svg");
+      expect(await page.locator(".siu-mmd-placeholder").count()).toBe(0);
+    } finally {
+      await browser.close();
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  }, 30_000);
 });

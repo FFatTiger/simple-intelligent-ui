@@ -1955,14 +1955,107 @@
   margin-inline: auto;
 }
 
+@keyframes siu-mmd-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes siu-mmd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .siu-mmd-placeholder {
+  position: relative;
+  overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 64px;
-  padding: 12px;
+  gap: 14px;
+  min-height: 120px;
+  padding: 20px 16px;
+  border-radius: calc(var(--_mmd-radius) - 4px);
+  background: var(--_mmd-panel);
   font-size: var(--_siu-fs-sm, 12px);
   color: var(--_mmd-text2);
+}
+
+.siu-mmd-placeholder::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 24%,
+    color-mix(in srgb, var(--_mmd-text) 3.5%, transparent) 46%,
+    color-mix(in srgb, var(--_mmd-text) 7%, transparent) 52%,
+    transparent 76%
+  );
+  transform: translateX(-100%);
+  animation: siu-mmd-shimmer 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+:is(.dark, [data-theme="dark"]) .siu-mmd:not([data-theme="light"]) .siu-mmd-placeholder::after,
+.siu-mmd[data-theme="dark"] .siu-mmd-placeholder::after {
+  background: linear-gradient(
+    105deg,
+    transparent 24%,
+    color-mix(in srgb, var(--_mmd-text) 5%, transparent) 46%,
+    color-mix(in srgb, var(--_mmd-text) 9%, transparent) 52%,
+    transparent 76%
+  );
+}
+
+.siu-mmd-skeleton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.siu-mmd-skel-node {
+  display: block;
+  width: 44px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--_mmd-field);
+  border: 1px solid var(--_mmd-line);
+}
+
+.siu-mmd-skel-node.is-wide {
+  width: 58px;
+}
+
+.siu-mmd-skel-edge {
+  display: block;
+  width: 18px;
+  height: 1.5px;
+  background: var(--_mmd-line);
+}
+
+.siu-mmd-placeholder-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.4;
+}
+
+.siu-mmd-spinner {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--_mmd-text) 16%, transparent);
+  border-top-color: var(--_mmd-text2);
+  animation: siu-mmd-spin 0.9s linear infinite;
 }
 
 .siu-mmd-bar {
@@ -2613,7 +2706,13 @@
     transition: none;
   }
 
-  .siu-mmd-viewer-card {
+  .siu-mmd-viewer-card,
+  .siu-mmd-placeholder::after,
+  .siu-mmd-spinner {
     animation: none;
+  }
+
+  .siu-mmd-placeholder::after {
+    display: none;
   }
 }

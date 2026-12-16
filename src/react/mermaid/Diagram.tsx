@@ -522,8 +522,18 @@ export function MermaidDiagram({
           onKeyDown={interactive ? handleStageKeyDown : undefined}
         >
           {!isReady ? (
-            <div className="siu-mmd-placeholder" aria-hidden="true">
-              <span>{msg.rendering}</span>
+            <div className="siu-mmd-placeholder" data-loading="true" aria-hidden="true">
+              <div className="siu-mmd-skeleton">
+                <span className="siu-mmd-skel-node" />
+                <span className="siu-mmd-skel-edge" />
+                <span className="siu-mmd-skel-node is-wide" />
+                <span className="siu-mmd-skel-edge" />
+                <span className="siu-mmd-skel-node" />
+              </div>
+              <span className="siu-mmd-placeholder-label">
+                <span className="siu-mmd-spinner" />
+                <span>{msg.rendering}</span>
+              </span>
             </div>
           ) : null}
           <div ref={stageRef} className="siu-mmd-stage" />

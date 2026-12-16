@@ -100,6 +100,7 @@ const COPY = {
     answerTitle: "Next-turn text for model",
     recordTitle: "CardState record",
     noRecord: "// No CardState record yet (card is still streaming)",
+    noRecordDegraded: "// No CardState record yet (card is degraded until repaired)",
     expandCard: "Full JSON",
     compactCard: "Compact JSON",
     repairBtn: "Run repairReply(reply, ask)",
@@ -134,6 +135,7 @@ const COPY = {
     answerTitle: "模型下一轮看到的文字",
     recordTitle: "CardState 记录",
     noRecord: "// 尚未创建 CardState（卡片仍在流式生成中）",
+    noRecordDegraded: "// 尚未创建 CardState（卡片已降级，修复后创建）",
     expandCard: "完整 JSON",
     compactCard: "精简 JSON",
     repairBtn: "调用 repairReply(reply, ask)",
@@ -627,7 +629,9 @@ export function LifecycleDemo({ lang }: { lang: Lang }) {
               <code>
                 {activeRecord
                   ? JSON.stringify(summarizeRecord(activeRecord, expandJson), null, 2)
-                  : c.noRecord}
+                  : phase === "degraded"
+                    ? c.noRecordDegraded
+                    : c.noRecord}
               </code>
             </pre>
           </div>

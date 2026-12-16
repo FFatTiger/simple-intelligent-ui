@@ -396,7 +396,6 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
   margin: 0; padding: 13px 14px; border-radius: 10px; background: var(--d-code-bg); color: var(--d-text);
   font: 12px/1.6 var(--d-mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 290px; overflow: auto;
 }
-.d-lc-answer-text { border-left: 3px solid var(--d-live); }
 .d-lc-prompt-box { font-size: 12.5px; color: var(--d-text-2); }
 .d-lc-prompt-box summary { cursor: pointer; margin-bottom: 8px; font-weight: 500; }
 @media (hover: hover) {

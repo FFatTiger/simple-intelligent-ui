@@ -1,77 +1,71 @@
-# Mermaid Diagram Reference (Load On Demand)
+# Mermaid Diagram Reference
 
-Read this file only when using an unfamiliar Mermaid diagram family, checking an exact opening keyword, or fixing a syntax or sandbox error. Standard flowcharts, sequence, class, state, and ER diagrams can be written directly without reading this guide first.
+Read this guide when drawing your first diagram, picking a diagram family, or checking syntax for a less common type.
 
-## Check Native Card Components First
+## Rendering & Styling
 
-Prefer built-in card components whenever they represent the information cleanly:
+- A fenced ```mermaid block in normal reply text renders automatically as a standalone card.
+- Wrap ```mermaid inside `<card title="…">…</card>` when you want a title, subtitle, badge, summary metrics, callout, or action buttons alongside the diagram.
+- Light/dark themes, fonts, and palette follow the card automatically, so plain Mermaid syntax blends in without theme configuration.
+- Diagrams are read-only visuals—use plain text for labels, and place any interactive controls in the surrounding `<card>`.
 
-| Information shape | Prefer native component | Use Mermaid instead when |
-|---|---|---|
-| Proportions, parts of a whole | `<share>` | Multi-stage flow breakdown (`sankey-beta`) |
-| Trends, side-by-side numbers | `<trend>` / `<bars>` | Multi-axis comparison (`radar-beta`) or 2D positioning (`quadrantChart`) |
-| Chronological events, linear steps | `<timeline>` / `<progress>` / `<steps>` | Parallel schedules (`gantt`) or branching flows (`flowchart`) |
-| KPIs, lists, tables, interactive forms | `<stat>` `<item>` tables & forms | Mermaid is read-only and cannot carry inputs or actions |
+## Choosing a Diagram Type
 
-## Placement & Appearance
+Native card components (`<share>`, `<trend>`, `<bars>`, `<timeline>`, `<progress>`, `<steps>`, tables, and forms) give crisper typography, exact value inspection, and interactivity for numbers, simple timelines, linear steps, and user input. Mermaid works well when the meaning lives in **branching flows, sequences, state transitions, hierarchy, multi-stage flows, parallel schedules, or 2D positioning**.
 
-- A fenced ```mermaid block in normal reply text automatically renders as a standalone card.
-- Wrap ```mermaid inside `<card title="…">…</card>` when you want a card title, subtitle, badge, callout, metrics, or action buttons alongside the diagram.
-- Light/dark themes and typography are handled by the renderer—do not embed custom theme directives.
+Supported families and exact opening keywords:
 
-## Sandbox Rules & Troubleshooting
+- **Flows & sequences**: `flowchart TD` (`graph LR`, `flowchart-elk TD`) for branching flows; `sequenceDiagram` for multi-actor exchanges; `stateDiagram-v2` (`stateDiagram`) for state transitions; `journey` for experience stages; `swimlane-beta` for cross-role lanes; `eventmodeling` for event-driven slices; `agentflow` for decision paths.
+- **Structure & modeling**: `classDiagram` (`classDiagram-v2`) and `erDiagram` for object and entity relationships; `architecture-beta` and `C4Context` / `C4Container` / `C4Component` / `C4Dynamic` / `C4Deployment` for layered context; `block-beta` for zoned layouts; `requirementDiagram` for requirement traceability; `packet-beta` for fixed-width field layouts; `usecase-beta` for actors and use cases.
+- **Schedules, flows & multi-axis views**: `gantt` for parallel timelines; `sankey-beta` for multi-stage flow breakdown; `radar-beta` for multi-axis comparison; `quadrantChart` for 2D priority mapping; `kanban` for column boards; `mindmap` and `treemap-beta` for hierarchy and area breakdown; `gitGraph`, `timeline`, `pie`, and `xychart-beta` are also available.
+- **Analysis & grammar**: `venn-beta` for set overlap; `ishikawa-beta` for cause-and-effect trees; `treeView-beta` for directory outlines; `cynefin-beta` for problem-domain framing; `wardley-beta` for evolution maps; `railroad-beta` (`railroad`, `railroad-ebnf`, `railroad-abnf`, `railroad-peg`) for grammar diagrams.
 
-| Symptom / Rule | Cause | Fix |
-|---|---|---|
-| Blocked (`blocked`) | `%%{init: ...}%%` directive or frontmatter `config:` | Remove directives; frontmatter allows only `title` and `displayMode` |
-| Blocked (`blocked`) | HTML tags, inline event handlers, `click` links, or sequence `links:` | Use plain text and short labels or quoted line breaks |
-| Blocked (`blocked`) | `@{ img: ... }` or external `icon:` URLs | Remove external image/icon references |
-| Limit exceeded (`limit`) | Over 32 KB, 600 lines, 2048 chars/line, or 500 edges | Split into smaller, focused diagrams |
-| Invalid syntax (`invalid`) | Wrong opening keyword (e.g. `requirement` instead of `requirementDiagram`) | Match the exact opening keyword from the list below |
-| `eventmodeling` parse error | Included a `title` line inside the diagram | Omit `title` in source; put the title on an outer `<card title="…">` |
-| Non-ASCII Sankey labels | Upstream lexer is ASCII-only; handled transparently by this library | Write standard 3-column CSV (`Source,Target,Value`) without comments |
+Helpful syntax notes:
 
-## Supported 36 Diagram Families (Exact Opening Keywords)
+- `eventmodeling` omits an inner `title` line; place the title on an outer `<card title="…">`.
+- `sankey-beta` expects a blank line after the header followed by 3-column CSV (`Source,Target,Value`), and supports non-ASCII labels directly.
+- Keep each diagram focused (well within 32 KB, 600 lines, and 500 edges); splitting dense graphs into two smaller ones keeps them clear.
 
-- **Flows & Interactions**: `flowchart TD` (`graph LR`, `flowchart-elk TD`), `sequenceDiagram`, `stateDiagram-v2` (`stateDiagram`), `journey`, `eventmodeling`, `agentflow`, `swimlane`
-- **Architecture & Modeling**: `classDiagram` (`classDiagram-v2`), `erDiagram`, `requirementDiagram`, `block-beta`, `packet-beta`, `architecture-beta`, `C4Context` / `C4Container` / `C4Component` / `C4Dynamic` / `C4Deployment`, `usecase`
-- **Data & Planning**: `gantt`, `pie`, `gitGraph`, `mindmap`, `timeline`, `quadrantChart`, `sankey-beta`, `xychart-beta`, `kanban`, `radar-beta`, `treemap-beta`
-- **Specialized & Grammar**: `venn-beta`, `ishikawa-beta`, `treeView-beta`, `wardley-beta`, `cynefin-beta`, `railroad` / `railroad-ebnf` / `railroad-abnf` / `railroad-peg`
+## Readability in Chat & Mobile
 
-## Minimal Verified Templates for Newer / Tricky Families
+- Prefer vertical `TD` over wide `LR` for flowcharts and state machines so labels stay legible on narrow phone screens.
+- Keep node labels short and concrete; put longer explanations in the surrounding chat bubble or card body.
+- Two focused diagrams are easier to scan than one crowded graph.
+
+## Templates for Less Common Types
 
 ### C4 (`C4Context` / `C4Container` / `C4Component` / `C4Dynamic` / `C4Deployment`)
 
 ```mermaid
 C4Context
-  title System Context
-  Person(user, "User", "Submits requests")
-  System(app, "Core Platform", "Processes workflow")
-  System_Ext(pay, "Payment Gateway", "Settles charges")
-  Rel(user, app, "Uses", "HTTPS")
-  Rel(app, pay, "Charges", "API")
+  title Campus Book Pickup
+  Person(student, "Student", "Searches and reserves books")
+  System(bookshop, "Library Portal", "Tracks catalog and holds")
+  System_Ext(courier, "Campus Locker", "Handles cross-campus pickup")
+  Rel(student, bookshop, "Reserves book", "Web")
+  Rel(bookshop, courier, "Sends pickup slip", "Notice")
 ```
 
-### Architecture (`architecture-beta`)
+### Layered Structure (`architecture-beta`)
 
 ```mermaid
 architecture-beta
-  group edge(cloud)[Edge Layer]
-  service gw(internet)[API Gateway] in edge
-  service auth(server)[Auth Service] in edge
-  service db(database)[User DB]
-  gw:R --> L:auth
-  auth:B --> T:db
+  group hub(cloud)[Delivery Hub]
+  service portal(internet)[Order Portal] in hub
+  service dispatch(server)[Sorting Desk] in hub
+  service ledger(database)[Parcel Ledger]
+  portal:R --> L:dispatch
+  dispatch:B --> T:ledger
 ```
 
 ### Radar (`radar-beta`)
 
 ```mermaid
 radar-beta
-  title Option Comparison
-  axis lat["Latency"], tp["Throughput"], sec["Security"], ops["Operability"], cost["Cost"]
-  curve a["Option A"]{88, 92, 82, 76, 84}
-  curve b["Option B"]{72, 79, 91, 90, 68}
+  title Trail Comparison
+  axis view["Scenery"], access["Access"], budget["Budget"], food["Stops"], pace["Ease"]
+  curve a["Valley Loop"]{90, 72, 85, 70, 78}
+  curve b["Coastal Path"]{82, 92, 74, 88, 90}
   max 100
   min 0
 ```
@@ -81,60 +75,60 @@ radar-beta
 ```mermaid
 sankey-beta
 
-Grid Supply,Industrial,520
-Grid Supply,Residential,280
-Grid Supply,Commercial,140
-Industrial,Manufacturing,340
-Industrial,Materials,180
+Farm Harvest,Community Box,460
+Farm Harvest,Market Stall,310
+Farm Harvest,Bakery,180
+Community Box,Fresh Delivery,320
+Community Box,Jam Jars,140
 ```
 
 ### Kanban (`kanban`) & Quadrant (`quadrantChart`)
 
 ```mermaid
 kanban
-  todo[Todo]
-    t1[Add rate limits]
-  doing[In Progress]
-    t2[Load test checkout]
-  done[Done]
-    t3[Tune alert thresholds]
+  todo[To Prep]
+    t1[Marinate roast chicken]
+  doing[In Kitchen]
+    t2[Proof sourdough loaf]
+  done[Ready]
+    t3[Chill lemon soda]
 ```
 
 ```mermaid
 quadrantChart
-  title Priority Matrix
+  title Home Refresh Priorities
   x-axis Low Effort --> High Effort
   y-axis Low Impact --> High Impact
-  quadrant-1 Strategic Bets
+  quadrant-1 Weekend Projects
   quadrant-2 Quick Wins
-  quadrant-3 Defer
-  quadrant-4 Re-evaluate
-  Unit Coverage: [0.25, 0.82]
-  Pipeline Rewrite: [0.78, 0.86]
+  quadrant-3 Later
+  quadrant-4 Reconsider
+  Desk Lamp Upgrade: [0.22, 0.84]
+  Kitchen Cabinet Rebuild: [0.80, 0.88]
 ```
 
-### Requirement (`requirementDiagram`) & Packet (`packet-beta`)
+### Requirement (`requirementDiagram`) & Field Layout (`packet-beta`)
 
 ```mermaid
 requirementDiagram
-  requirement "Payment Idempotency" {
+  requirement "Fresh Berry Cold Chain" {
     id: "REQ-01"
-    text: "Duplicate requests charge at most once"
+    text: "Keep berries between 2 and 6 C in transit"
     risk: high
     verifymethod: inspection
   }
-  element "Payment Gateway" {
-    type: "Service"
+  element "Insulated Crate" {
+    type: "Packaging"
   }
-  "Payment Gateway" - satisfies -> "Payment Idempotency"
+  "Insulated Crate" - satisfies -> "Fresh Berry Cold Chain"
 ```
 
 ```mermaid
 packet-beta
-  0-7: "Version"
-  8-15: "Type"
-  16-31: "Length"
-  32-63: "Sequence"
+  0-7: "Zone"
+  8-15: "Route"
+  16-31: "Weight (g)"
+  32-63: "Parcel Serial"
 ```
 
 ### Block (`block-beta`), Treemap (`treemap-beta`), and Tree View (`treeView-beta`)
@@ -142,93 +136,94 @@ packet-beta
 ```mermaid
 block-beta
   columns 3
-  gw["Gateway"] rule["Rules"] store["Store"]
-  audit["Audit Archive"]:3
+  mix["Mixing"] proof["Proofing"] oven["Oven"]
+  rack["Cooling Rack"]:3
 ```
 
 ```mermaid
 treemap-beta
-"Compute": 8000
-  "Inference": 4800
-  "Training": 3200
-"Storage": 2400
-  "Object Store": 1500
-  "Bandwidth": 900
+"Produce": 620
+  "Fruit": 360
+  "Vegetables": 260
+"Bakery": 280
+  "Bread": 170
+  "Pastry": 110
 ```
 
 ```mermaid
 treeView-beta
-  "src"
-    "api"
-      "routes.ts"
-      "auth.ts"
-    "domain"
-      "billing.ts"
+  "Autumn Trip"
+    "Packing List"
+      "Clothes"
+      "Tickets and ID"
+    "Itinerary"
+      "Day 1 Walk"
 ```
 
 ### Venn (`venn-beta`), Ishikawa (`ishikawa-beta`), Cynefin (`cynefin-beta`), and Wardley (`wardley-beta`)
 
 ```mermaid
 venn-beta
-  title Team Overlap
-  set A["Backend"]: 10
-  set B["Ops"]: 10
-  union A,B["Platform"]: 4
+  title School Club Overlap
+  set A["Choir"]: 12
+  set B["Drama"]: 10
+  union A,B["Musical"]: 4
 ```
 
 ```mermaid
 ishikawa-beta
-  API Timeout
-    Network
-      Packet loss
-      DNS latency
-    Compute
-      Unindexed query
+  Dense Sourdough Loaf
+    Fermentation
+      Under-proofed dough
+      Cold mixing water
+    Baking
+      Oven too cool
+      Missing steam
 ```
 
 ```mermaid
 cynefin-beta
-  title Incident Domains
+  title Cafe Rush Handling
   clear
-    "Expired cert"
+    "Restock napkins"
   complicated
-    "Slow SQL"
+    "Stagger oven batches"
   complex
-    "Cascading retries"
+    "Holiday crowd wave"
   chaotic
-    "Region outage"
+    "Sudden patio storm"
 ```
 
 ```mermaid
 wardley-beta
-  title Evolution Map
-  evolution Genesis -> Custom -> Product -> Commodity
-  anchor UserNeed [0.95, 0.55]
-  component CoreApp [0.72, 0.42] label [-25, -10] (build)
-  component CloudCompute [0.22, 0.86] label [-30, -10] (market)
-  UserNeed -> CoreApp
-  CoreApp -> CloudCompute
+  title Coffee Shop Operations
+  evolution Novel -> Custom -> Product -> Commodity
+  anchor GuestCup [0.95, 0.55]
+  component SeasonalRoast [0.72, 0.42] label [-25, -10] (build)
+  component FilteredWater [0.22, 0.86] label [-30, -10] (market)
+  GuestCup -> SeasonalRoast
+  SeasonalRoast -> FilteredWater
 ```
 
-### Event Modeling (`eventmodeling`), Swimlane (`swimlane`), Use Case (`usecase`), and Agentflow (`agentflow`)
+### Event Modeling (`eventmodeling`), Swimlane (`swimlane`), Use Case (`usecase`), and Flow (`agentflow`)
 
 ```mermaid
 eventmodeling
-  entity Customer
-  entity TicketService
-  tf 01 ui Customer.SubmitForm "Submit Form"
-  tf 02 cmd TicketService.CreateTicket ->> 01 "Create Ticket"
-  tf 03 evt TicketService.TicketCreated ->> 02 "Ticket Created"
-  tf 04 rmo TicketService.TicketBoard ->> 03 "Ticket Board"
+  entity Guest
+  entity FrontDesk
+  tf 01 ui Guest.BookRoom "Book Room"
+  tf 02 cmd FrontDesk.ConfirmStay ->> 01 "Confirm Stay"
+  tf 03 evt FrontDesk.RoomReserved ->> 02 "Room Reserved"
+  tf 04 rmo FrontDesk.ArrivalBoard ->> 03 "Arrival Board"
 ```
 
 ```mermaid
 swimlane-beta LR
-  subgraph Biz[Business]
-    a[Draft Request] --> d[Archive]
+  subgraph Buyer[Customer]
+    a[Pack Return] --> d[Receive Refund]
   end
-  subgraph Legal[Legal]
-    a --> b[Review Terms]
+  subgraph Depot[Warehouse]
+    a --> b[Inspect Parcel]
     b --> d
   end
 ```
@@ -236,32 +231,27 @@ swimlane-beta LR
 ```mermaid
 usecase-beta
   direction LR
-  actor Reader(Reader)
-  systemBoundary Library(Library System)
+  actor Student(Student)
+  systemBoundary Library(Campus Library)
     UC1(Search Catalog)
     UC2(Borrow Book)
   end
-  Reader --> UC1
-  Reader --> UC2
+  Student --> UC1
+  Student --> UC2
 ```
 
 ```mermaid
 agentflow
-  a[User Query] --> b[Search KB]
-  b --> c{High Confidence?}
-  c -->|Yes| d[Cited Reply]
-  c -->|No| e[Escalate]
+  a[Pick Dinner Recipe] --> b[Check Pantry]
+  b --> c{Have Everything?}
+  c -->|Yes| d[Start Cooking]
+  c -->|No| e[Build Shopping List]
 ```
 
 ### Railroad Grammar (`railroad` / `railroad-ebnf` / `railroad-abnf` / `railroad-peg`)
 
 ```mermaid
 railroad-beta
-  title Filter Expression
-  Query = sequence(nonterminal("Field"), choice(terminal("="), terminal("~")), nonterminal("Value"));
+  title Ingredient Entry
+  Item = sequence(nonterminal("Amount"), choice(terminal("g"), terminal("ml")), nonterminal("Ingredient"));
 ```
-
-## Readability Tips for Chat & Mobile
-
-- Prefer vertical `TD` over wide `LR` for flowcharts and state machines so labels remain readable on narrow screens.
-- Keep node labels short and diagrams focused; two small diagrams are easier to scan than one huge graph.

@@ -2231,7 +2231,7 @@
   padding: 0 var(--_siu-sp-5, 10px);
   border: 3px solid transparent;
   border-radius: var(--_siu-r-md, var(--siu-r-md, 10px));
-  background: transparent;
+  background-color: transparent;
   background-clip: padding-box;
   color: var(--_mmd-text2);
   font: inherit;
@@ -2248,13 +2248,14 @@
 }
 
 .siu-mmd-seg-btn[aria-selected="true"] {
-  background: var(--_mmd-bg);
+  background-color: var(--_mmd-bg);
   color: var(--_mmd-text);
+  font-weight: 600;
 }
 
 :is(.dark, [data-theme="dark"]) .siu-mmd-viewer:not([data-theme="light"]) .siu-mmd-seg-btn[aria-selected="true"],
 .siu-mmd-viewer[data-theme="dark"] .siu-mmd-seg-btn[aria-selected="true"] {
-  background: color-mix(in srgb, var(--_mmd-field) 82%, var(--_mmd-text));
+  background-color: color-mix(in srgb, var(--_mmd-field) 82%, var(--_mmd-text));
 }
 
 .siu-mmd-seg-btn:focus-visible {

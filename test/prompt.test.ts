@@ -5,9 +5,11 @@ import {
   CARD_CHEATSHEET_ZH,
   CARD_GUIDE_EN,
   CARD_GUIDE_ZH,
-  getCardCheatsheet,
   MERMAID_GUIDE_EN,
   MERMAID_GUIDE_ZH,
+  MERMAID_SUMMARY_EN,
+  MERMAID_SUMMARY_ZH,
+  getCardCheatsheet,
   getCardGuide,
   getMermaidGuide,
 } from "../src/prompt/index.ts";
@@ -65,21 +67,46 @@ describe("simple-intelligent-ui/prompt", () => {
   }
 });
 import {readdirSync,readFileSync} from 'node:fs'
-it('ships one bilingual skill with byte-exact guide bodies and neutral prompts',()=>{
+it('ships one bilingual skill with byte-exact guide bodies, concise outer Mermaid summary, and neutral prompts',()=>{
  const dir='skills/simple-intelligent-ui'
  const files=readdirSync('.',{recursive:true,encoding:'utf8'}).filter(x=>!x.startsWith('node_modules/') && /(^|\/)SKILL.md$/.test(x))
  expect(files).toEqual([`${dir}/SKILL.md`])
- expect(readFileSync(files[0],'utf8').replace(/^---\nname: simple-intelligent-ui\ndescription: [^\n]+\n---\n\n/, '')).toBe(CARD_GUIDE_EN)
+ const skillRaw=readFileSync(files[0],'utf8')
+ const frontmatter=skillRaw.match(/^---\n[\s\S]*?\n---\n\n/)?.[0] ?? ''
+ expect(frontmatter).not.toMatch(/mermaid/i)
+ expect(skillRaw.slice(frontmatter.length)).toBe(CARD_GUIDE_EN)
  expect(readFileSync(`${dir}/references/zh.md`,'utf8')).toBe(CARD_GUIDE_ZH)
  expect(readFileSync(`${dir}/references/mermaid.md`,'utf8')).toBe(MERMAID_GUIDE_EN)
  expect(readFileSync(`${dir}/references/mermaid-zh.md`,'utf8')).toBe(MERMAID_GUIDE_ZH)
  expect(getMermaidGuide('en')).toBe(MERMAID_GUIDE_EN)
  expect(getMermaidGuide('zh')).toBe(MERMAID_GUIDE_ZH)
- expect(getCardCheatsheet('zh', { mermaid: false })).not.toMatch(/mermaid/i)
- expect(getCardCheatsheet('en', { mermaid: false })).not.toMatch(/mermaid/i)
- expect(getCardGuide('zh', { mermaid: false })).not.toContain('## Mermaid')
- expect(getCardGuide('en', { mermaid: false })).not.toContain('## Mermaid')
+
+ // Single constant interpolated in both guides and cheatsheets
+ expect(CARD_GUIDE_EN).toContain(MERMAID_SUMMARY_EN)
+ expect(CARD_CHEATSHEET_EN).toContain(MERMAID_SUMMARY_EN)
+ expect(CARD_GUIDE_ZH).toContain(MERMAID_SUMMARY_ZH)
+ expect(CARD_CHEATSHEET_ZH).toContain(MERMAID_SUMMARY_ZH)
  expect(CARD_GUIDE_EN).toContain('references/mermaid.md')
  expect(CARD_GUIDE_ZH).toContain('references/mermaid-zh.md')
- for(const text of [CARD_GUIDE_EN,CARD_GUIDE_ZH,CARD_CHEATSHEET_EN,CARD_CHEATSHEET_ZH,MERMAID_GUIDE_EN,MERMAID_GUIDE_ZH])expect(text).not.toMatch(/hob|ask_user|send_card|web\/src/i)
+
+ // Outer layer stays concise: no diagram-type list or sandbox restrictions
+ const forbiddenOuter = /\b(flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|sankey-beta|radar-beta|quadrantChart|C4Context|architecture-beta|kanban|mindmap)\b|%%\{init/i
+ for (const outer of [CARD_GUIDE_EN, CARD_GUIDE_ZH, CARD_CHEATSHEET_EN, CARD_CHEATSHEET_ZH, frontmatter]) {
+   expect(outer).not.toMatch(forbiddenOuter)
+ }
+
+ // mermaid: false removes Mermaid from outer prompts and reference helper
+ expect(getCardCheatsheet('zh', { mermaid: false })).not.toMatch(/mermaid/i)
+ expect(getCardCheatsheet('en', { mermaid: false })).not.toMatch(/mermaid/i)
+ expect(getCardGuide('zh', { mermaid: false })).not.toMatch(/mermaid|## 图示/i)
+ expect(getCardGuide('en', { mermaid: false })).not.toMatch(/mermaid|## Diagrams/i)
+ expect(getMermaidGuide('zh', { mermaid: false })).toBe('')
+ expect(getMermaidGuide('en', { mermaid: false })).toBe('')
+
+ // Bilingual outer guide section structure matches
+ const h2 = (s: string) => s.match(/^## .+$/gm) ?? []
+ expect(h2(CARD_GUIDE_ZH).length).toBe(h2(CARD_GUIDE_EN).length)
+ expect(h2(getCardGuide('zh', { mermaid: false })).length).toBe(h2(getCardGuide('en', { mermaid: false })).length)
+
+ for(const text of [CARD_GUIDE_EN,CARD_GUIDE_ZH,CARD_CHEATSHEET_EN,CARD_CHEATSHEET_ZH,MERMAID_GUIDE_EN,MERMAID_GUIDE_ZH,MERMAID_SUMMARY_EN,MERMAID_SUMMARY_ZH])expect(text).not.toMatch(/hob|ask_user|send_card|web\/src/i)
 })

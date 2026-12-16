@@ -1,3 +1,5 @@
+import { MERMAID_SUMMARY_EN, MERMAID_SUMMARY_ZH } from "./mermaid.js";
+
 /**
  * 卡片速查（中文原稿）：放进系统提示词，够模型一轮直接写出常见卡片。
  */
@@ -43,5 +45,5 @@ export const CARD_CHEATSHEET_EN_BASE = [
   "- Edits update fields. A reply button sends the whole card. Links only navigate. A lone single choice without a reply button answers immediately. Put long material in files or pages.",
 ].join("\n");
 
-export const CARD_CHEATSHEET_ZH = `${CARD_CHEATSHEET_ZH_BASE}\n${'- 图示：```mermaid 自动成卡（需标题/按钮可套 `<card>`）。优先原生组件（占比 share、趋势 trend/bars、时间线 timeline、步骤 progress/steps），仅结构关系图用 Mermaid；禁 `%%{init}%%`、HTML、`click` 和外链。'}`;
-export const CARD_CHEATSHEET_EN = `${CARD_CHEATSHEET_EN_BASE}\n${'- Diagrams: ```mermaid renders as a card (wrap in `<card>` for title/actions). Prefer share/trend/bars/timeline/progress/steps first; use Mermaid for flows/relations. No `%%{init}%%`, HTML, `click`, or external URLs.'}`;
+export const CARD_CHEATSHEET_ZH = `${CARD_CHEATSHEET_ZH_BASE}\n- ${MERMAID_SUMMARY_ZH}`;
+export const CARD_CHEATSHEET_EN = `${CARD_CHEATSHEET_EN_BASE}\n- ${MERMAID_SUMMARY_EN}`;

@@ -1,4 +1,18 @@
 /**
+ * Single-sentence outer-layer Mermaid summary (Chinese), interpolated into
+ * CARD_GUIDE_ZH and CARD_CHEATSHEET_ZH so the outer prompt stays single-source.
+ */
+export const MERMAID_SUMMARY_ZH =
+  "要表达流程、先后、状态、结构这类关系，卡片组件表达不出来时，可以写 `mermaid` 代码块，它会渲染成一张图；首次画图或画不常见的类型时先读 `references/mermaid-zh.md`。";
+
+/**
+ * Single-sentence outer-layer Mermaid summary (English), interpolated into
+ * CARD_GUIDE_EN and CARD_CHEATSHEET_EN so the outer prompt stays single-source.
+ */
+export const MERMAID_SUMMARY_EN =
+  "To show flows, order, states, or structure that card components cannot express, write a `mermaid` code block to render a diagram; read `references/mermaid.md` before your first diagram or for less common types.";
+
+/**
  * On-demand Mermaid diagram reference (Chinese).
  * Referenced by the main card skill and loaded only when a model needs
  * exact syntax for an unfamiliar diagram type or needs to fix a render error.

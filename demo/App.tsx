@@ -3,6 +3,7 @@ import type { Card, CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
 import { DIAGRAM_GALLERY_IDS, GALLERY } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
+import { LifecycleDemo } from "./LifecycleDemo.js";
 import { Logo, Preferences, useLang, useTheme } from "./Preferences.js";
 import { Playground } from "./Playground.js";
 import { Reply, useCardRecords } from "./reply.js";
@@ -37,7 +38,7 @@ function CopyButton({ text, s }: { text: string; s: Strings }) {
   );
 }
 
-const sections = ["top", "gallery", "host", "start"] as const;
+const sections = ["top", "gallery", "lifecycle", "host", "start"] as const;
 
 function Navigation({ lang, setLang, dark, toggleTheme }: {
   lang: Lang; setLang: (lang: Lang) => void; dark: boolean; toggleTheme: () => void;
@@ -291,6 +292,7 @@ export function App() {
         </header>
         <Playground lang={lang} />
         <Gallery s={s} lang={lang} theme={theme} />
+        <LifecycleDemo lang={lang} />
         <HostExamples s={s} lang={lang} dark={theme === "dark"} />
         <section className="d-section d-split" id="start">
           <div className="d-notes">

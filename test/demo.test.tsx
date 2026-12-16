@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GALLERY, DIAGRAM_GALLERY_IDS } from "../demo/gallery.js";
 import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH } from "../demo/examples.js";
+import { LifecycleDemo } from "../demo/LifecycleDemo.js";
 import { classifyCard, parseReply, prepareCardActions, validateCard } from "../src/index.js";
 import { InlineCardMessage } from "../src/react/index.js";
 
@@ -37,3 +38,12 @@ for (const lang of ["en", "zh"] as const) {
     if (id === "questions") expect(html).toContain("1/3");
   });
 }
+
+it("renders the interactive lifecycle demo in both languages", () => {
+  for (const lang of ["en", "zh"] as const) {
+    const html = renderToStaticMarkup(<LifecycleDemo lang={lang} />);
+    expect(html).toContain("hc-elements");
+    expect(html).toContain("editable");
+    expect(html).toContain("d-lc-json");
+  }
+});

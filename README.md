@@ -52,7 +52,7 @@ const systemPrompt = [
 ].join("\n\n");
 ```
 
-For longer reference docs (e.g., on-demand tool/skill instructions), use `getCardGuide("en")` or `getCardGuide("zh")`.
+For longer reference docs (e.g., on-demand tool/skill instructions), use `getCardGuide("en")` or `getCardGuide("zh")`. Hosts that disable Mermaid rendering should likewise pass `{ mermaid: false }` to `getCardCheatsheet("en", { mermaid: false })` / `getCardGuide("en", { mermaid: false })` (and `getMermaidGuide`).
 
 ### 2. Parse & render in React
 
@@ -161,7 +161,7 @@ When supplying a custom `loadMermaid`, keep its URL and contents strictly under 
 
 ## Built-in authoring skill
 
-Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese; `references/mermaid.md` and `references/mermaid-zh.md` are loaded only on demand when an agent needs unfamiliar Mermaid syntax or troubleshooting (`getMermaidGuide()`). Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts`.
+Copy `node_modules/simple-intelligent-ui/skills/simple-intelligent-ui/` as a directory into your agent’s skills folder. Load `SKILL.md` for the English authoring guide or `references/zh.md` for Chinese; `references/mermaid.md` and `references/mermaid-zh.md` are loaded on demand before an agent draws its first diagram or uses a less common type (`getMermaidGuide()`). Maintainers can run `npm run skill` with Node 22.19+ after editing `src/prompt/guide.ts` or `src/prompt/mermaid.ts`.
 
 ### Local calculations and host policies
 

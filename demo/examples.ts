@@ -314,6 +314,105 @@ ${accordion}
     { id: "questions", label: t("Questions", "问卷"), prompt: t("Plan a week of practice.", "帮我安排一周练习计划。"), reply: `<card title="${t("Study plan", "学习计划")}" paged>\n${questions}\n</card>` },
     { id: "study", label: t("Study", "自测"), prompt: t("Quiz me on HTTP status codes.", "帮我复习 HTTP 状态码。"),
       reply: card(t("Quick review", "翻卡自测"), `${study}\n<button action="more">${t("Give me another set", "再出一组题")}</button>`) },
+    { id: "mermaid-flow", label: t("Approval flow", "审批流程"),
+      prompt: t("How does a travel expense claim get approved?", "差旅报销单提交后是怎么分流审批的？"),
+      reply: zh
+        ? `报销单会先做发票验真，再按金额分流给主管或财务复核，通过后生成打款单。
+
+\`\`\`mermaid
+flowchart TD
+    Submit[提交报销单] --> Check{发票验真通过?}
+    Check -->|否| Reject[退回补充票据]
+    Check -->|是| Limit{金额超过 3000 元?}
+    Limit -->|否| Lead[直属主管审批]
+    Limit -->|是| Finance[财务总监复核]
+    Lead --> Payout[生成打款单]
+    Finance --> Payout
+\`\`\`
+
+3000 元以内只需直属主管一步审批。`
+        : `Expense claims go through invoice verification first, then branch by amount before payout.
+
+\`\`\`mermaid
+flowchart TD
+    Submit[Submit Claim] --> Check{Invoice Valid?}
+    Check -->|No| Reject[Return for Receipt]
+    Check -->|Yes| Limit{Amount Over $300?}
+    Limit -->|No| Lead[Manager Approval]
+    Limit -->|Yes| Finance[Finance Review]
+    Lead --> Payout[Schedule Payout]
+    Finance --> Payout
+\`\`\`
+
+Anything under $300 only needs one sign-off.` },
+    { id: "mermaid-sequence", label: t("Pickup sequence", "取餐时序"),
+      prompt: t("Who notifies me when my coffee order is ready?", "咖啡做好后，系统是怎么通知我取餐的？"),
+      reply: zh
+        ? `订单服务会先派单给门店，制作完成后由订单服务推送取餐提醒。
+
+\`\`\`mermaid
+sequenceDiagram
+    participant C as 顾客
+    participant O as 订单服务
+    participant S as 门店
+    C->>O: 提交订单
+    O->>S: 发送制作单
+    S-->>O: 确认接单
+    O-->>C: 返回取餐号
+    S->>O: 制作完成
+    O-->>C: 发送取餐通知
+\`\`\`
+
+收到取餐号后就可以按进度准备取餐。`
+        : `The order service coordinates with the bar and pushes the pickup alert as soon as the drink is ready.
+
+\`\`\`mermaid
+sequenceDiagram
+    participant C as Customer
+    participant O as Order Service
+    participant S as Coffee Bar
+    C->>O: Place order
+    O->>S: Send brew ticket
+    S-->>O: Accept ticket
+    O-->>C: Issue pickup number
+    S->>O: Mark drink ready
+    O-->>C: Send pickup alert
+\`\`\`
+
+You can track the pickup number right in the chat.` },
+    { id: "mermaid-card", label: t("Diagram card", "图示卡片"),
+      prompt: t("Draft the release pipeline and let me approve deployment.", "画出今晚的发布链路，顺便给我确认发布的按钮。"),
+      reply: zh
+        ? `这是今晚的灰度发布链路，确认无误后可以直接启动金丝雀阶段。
+
+<card title="灰度发布链路" subtitle="v0.4.0 · 生产环境" badge="就绪" tone="info">
+\`\`\`mermaid
+flowchart LR
+    Build[构建与测试] --> Canary[灰度 10%]
+    Canary --> Check{错误率 ≤ 0.2%?}
+    Check -->|是| Full[全量发布 100%]
+    Check -->|否| Rollback[自动回滚]
+\`\`\`
+
+<button primary submit action="deploy_canary">启动灰度</button>
+<button action="dry_run">先跑预检</button>
+<button ghost action="hold">暂缓发布</button>
+</card>`
+        : `Here is tonight's rollout plan. Confirm below to start the canary stage.
+
+<card title="Canary Release Pipeline" subtitle="v0.4.0 · Production rollout" badge="Ready" tone="info">
+\`\`\`mermaid
+flowchart LR
+    Build[Build & Test] --> Canary[Canary 10%]
+    Canary --> Check{Error Rate ≤ 0.2%?}
+    Check -->|Yes| Full[Roll Out 100%]
+    Check -->|No| Rollback[Auto Rollback]
+\`\`\`
+
+<button primary submit action="deploy_canary">Start canary</button>
+<button action="dry_run">Run dry check</button>
+<button ghost action="hold">Hold release</button>
+</card>` },
   ];
 }
 DEMO_EXAMPLES.push(...semanticExamples(false));
@@ -328,6 +427,9 @@ export const SCENE_GROUPS = [
   ] },
   { zh: "媒体与引导", en: "Media & guides", scenes: [
     ["compare", "layers"], ["photos", "image"], ["walkthrough", "globe"], ["study", "book"], ["items", "archive"], ["malformed", "alert"],
+  ] },
+  { zh: "Mermaid 图示", en: "Mermaid diagrams", scenes: [
+    ["mermaid-flow", "share"], ["mermaid-sequence", "clock"], ["mermaid-card", "layers"],
   ] },
 ] as const;
 

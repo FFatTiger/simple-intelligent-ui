@@ -6,7 +6,7 @@ import { Reply, useCardRecords, type EventEntry } from "./reply.js";
 import { StreamFxLayer } from "./StreamFx.js";
 import { T, param, type Lang, type Strings } from "./strings.js";
 
-const queue = ["live-calc", "stats", "computed-trend", "walkthrough", "logs", "study", "compare", "care"];
+const queue = ["live-calc", "stats", "mermaid-flow", "computed-trend", "mermaid-card", "walkthrough", "logs", "mermaid-sequence", "study", "compare", "care"];
 const extras = SCENE_GROUPS.flatMap(group => group.scenes.map(([id]) => id)).filter(id => !queue.includes(id));
 const holdMs = 2000;
 const streamShare = 0.62;

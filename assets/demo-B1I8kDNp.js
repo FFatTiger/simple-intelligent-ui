@@ -1,4 +1,4 @@
-import{s as E,j as e,u as L,a as q,r as c,T as M,P as $,L as O,b as I,c as F,I as S,Z as w,d as G,C as W,R as H,e as D}from"./Playground-X88iMbuG.js";const R=[{id:"stat",tag:"<stat>",name:{en:"Key numbers",zh:"关键数字"},desc:{en:"Headline values with a note, tone and optional sparkline.",zh:"醒目的数字，带说明、好坏色，可加走势小线。"},src:{en:`<card title="Coffee cart · today">
+import{s as E,j as e,u as L,a as q,r as c,T as M,P as $,L as O,b as I,c as F,I as S,Z as w,d as G,C as W,R as H,e as D}from"./Playground-DK4Esb2J.js";const R=[{id:"stat",tag:"<stat>",name:{en:"Key numbers",zh:"关键数字"},desc:{en:"Headline values with a note, tone and optional sparkline.",zh:"醒目的数字，带说明、好坏色，可加走势小线。"},src:{en:`<card title="Coffee cart · today">
 <stat label="Cups sold" value="214" note="+12% vs Monday" tone="good" trend="160,171,188,190,214" />
 <stat label="Avg. wait" value="3.4" unit="min" note="Peak 7 min" />
 <stat label="Oat milk left" value="2" unit="cartons" note="Restock" tone="bad" />

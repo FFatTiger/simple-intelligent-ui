@@ -28,13 +28,7 @@ export default defineConfig({
   base: "./",
   plugins: [react(), mermaidBundledPlugin()],
   build: {
-    rollupOptions: {
-      input: {
-        demo: `${demoDir}index.html`,
-        motion: `${demoDir}motion.html`,
-        diagrams: `${demoDir}diagrams.html`,
-      },
-    },
+    rollupOptions: { input: { demo: `${demoDir}index.html`, motion: `${demoDir}motion.html` } },
     outDir: "dist",
     emptyOutDir: true,
     target: "es2022",

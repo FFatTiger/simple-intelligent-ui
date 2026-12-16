@@ -93,7 +93,6 @@ function Navigation({ lang, setLang, dark, toggleTheme }: {
         <div id="sections" className="d-nav-links" data-open={open}>
           {sections.map(id => <a href={`#${id}`} aria-current={active === id ? "location" : undefined}
             onClick={() => setOpen(false)} key={id}>{id === "top" ? s.play : s[id]}</a>)}
-          <a href={`./diagrams.html?lang=${lang}&theme=${dark ? "dark" : "light"}`} onClick={() => setOpen(false)}>{s.diagramsPage}</a>
         </div>
         <div className="d-settings">
           <Preferences lang={lang} setLang={setLang} dark={dark} toggleTheme={toggleTheme} />
@@ -168,7 +167,7 @@ function GalleryTile({ item, s, lang, grid }: { item: (typeof components)[number
   );
 }
 
-function Gallery({ s, lang, theme }: { s: Strings; lang: Lang; theme: "light" | "dark" }) {
+function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
   const [filter, setFilter] = useState(() => {
     const q = param("category")?.toLowerCase();
     const idx = q ? categoryKeys.indexOf(q as (typeof categoryKeys)[number]) : -1;
@@ -185,7 +184,6 @@ function Gallery({ s, lang, theme }: { s: Strings; lang: Lang; theme: "light" | 
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLButtonElement>(null);
   const items = categories[filter];
-  const isDiagrams = categoryKeys[filter] === "diagrams";
   function filterBy(index: number) {
     setOpen(false);
     setFilter(index);
@@ -208,11 +206,6 @@ function Gallery({ s, lang, theme }: { s: Strings; lang: Lang; theme: "light" | 
           <button aria-pressed={grid} onClick={() => { setOpen(false); setGrid(true); }}>{s.grid}</button>
         </div>
       </header>
-      {isDiagrams && (
-        <p className="d-gallery-note">
-          <a className="d-more" href={`./diagrams.html?lang=${lang}&theme=${theme}`}>{s.openDiagramsStudio}</a>
-        </p>
-      )}
       <div className={grid ? "d-grid" : "d-split"}>
         {!grid && <nav className="d-catalog" aria-label={s.galleryTitle} onKeyDown={e => {
           if (open && e.key === "Escape") { setOpen(false); picker.current?.focus(); }
@@ -291,7 +284,7 @@ export function App() {
           <p className="d-lede">{s.lede}</p>
         </header>
         <Playground lang={lang} />
-        <Gallery s={s} lang={lang} theme={theme} />
+        <Gallery s={s} lang={lang} />
         <LifecycleDemo lang={lang} />
         <HostExamples s={s} lang={lang} dark={theme === "dark"} />
         <section className="d-section d-split" id="start">
@@ -309,8 +302,6 @@ export function App() {
       </main>
       <footer className="d-wrap"><div className="d-foot">
         <span>simple-intelligent-ui · MIT</span>
-        <a href={`./diagrams.html?lang=${lang}&theme=${theme}`}>{s.diagramsPage}</a>
-        <a href={`./motion.html?lang=${lang}&theme=${theme}`}>{s.motion}</a>
         <a href={REPO}>GitHub</a>
         <a href={NPM}>npm</a>
       </div></footer>

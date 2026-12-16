@@ -1,15 +1,19 @@
-import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../styles.css';
 import '../demo.css';
 import './preview.css';
 import { DEFAULT_CARD_MESSAGES, InlineCardMessage, ZH_CARD_MESSAGES } from '../../src/react/index.js';
 import { MermaidDiagram } from '../../src/react/mermaid/index.js';
-import { Logo, useLang, useTheme } from '../Preferences.js';
+import { Logo, useTheme } from '../Preferences.js';
 import { samples } from './examples.js';
+import { getDiagram } from './engine.js';
+import { animate } from './motion.js';
 import { complex, isComplex, type Sample } from './catalog.js';
+import { LargeDiagram } from './Viewer.js';
 import { escCardAttr, SAFE_CARD_SLOT, StreamPreview, type ActiveDiagram } from './StreamPreview.js';
 import { library, type DiagramExample } from './library.js';
+import { loadMermaid } from './mermaid-loader.js';
 import { DiagramCatalog } from './DiagramCatalog.js';
 import { SourceEditor } from './SourceEditor.js';
 import {
@@ -20,10 +24,17 @@ import {
   type DiagramLang,
 } from './i18n.js';
 
+const LANG_KEY = 'siu-diagram-lang';
+
 const paths = {
   sun: 'M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   moon: 'M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z',
+  replay: 'M3 4v6h6M3.4 10A9 9 0 1 1 5 18',
   code: 'm7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18',
+  expand: 'M9 4H4v5m0-5 6 6m5 10h5v-5m0 5-6-6',
+  close: 'M5 5l14 14M19 5 5 19',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14',
 };
 
 function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
@@ -42,6 +53,42 @@ function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) 
       <path d={paths[name]} />
     </svg>
   );
+}
+
+function useDiagramLang() {
+  const [lang, setLangState] = useState<DiagramLang>(() => {
+    const q = new URLSearchParams(location.search).get('lang');
+    if (q === 'zh' || q === 'en') return q;
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch {}
+    return 'zh';
+  });
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = UI_TEXT[lang].pageTitle;
+  }, [lang]);
+
+  const toggleLang = useCallback(() => {
+    setLangState((prev) => {
+      const next: DiagramLang = prev === 'zh' ? 'en' : 'zh';
+      try {
+        localStorage.setItem(LANG_KEY, next);
+      } catch {}
+      try {
+        const url = new URL(location.href);
+        if (url.searchParams.has('lang')) {
+          url.searchParams.delete('lang');
+          history.replaceState(history.state, '', url);
+        }
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  return [lang, toggleLang] as const;
 }
 
 type HashResolution =
@@ -93,7 +140,196 @@ function updateUrlHash(hash: string) {
   } catch {}
 }
 
-function StaticDiagramCard({
+function Chart({
+  sample,
+  lang,
+  onApplyCustom,
+}: {
+  sample: Sample;
+  lang: DiagramLang;
+  onApplyCustom: (source: string) => void;
+}) {
+  const t = UI_TEXT[lang];
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [open, setOpen] = useState(false);
+  const [art, setArt] = useState('');
+  const [error, setError] = useState(false);
+  const [run, setRun] = useState(0);
+  const view = useRef<HTMLDivElement>(null);
+  const modal = useRef<HTMLDialogElement>(null);
+  const skipReplay = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    getDiagram(sample)
+      .then((svg) => {
+        if (live) setArt(svg);
+      })
+      .catch((e) => {
+        console.error(e);
+        if (live) setError(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [sample]);
+
+  useLayoutEffect(() => {
+    if (!view.current || !art) return;
+    view.current.innerHTML = art;
+    if (open || skipReplay.current) {
+      skipReplay.current = open;
+      return;
+    }
+    return animate(view.current);
+  }, [run, art, open]);
+
+  useLayoutEffect(() => {
+    if (open && !modal.current?.open) modal.current?.showModal();
+  }, [open]);
+
+  const artwork = (
+    <div className="dg-stage" style={open ? { width: `${zoom * 100}%` } : undefined} ref={view} />
+  );
+
+  if (error) {
+    return (
+      <SourceEditor
+        source={sample.source}
+        isCustom={false}
+        hasOrigin={false}
+        lang={lang}
+        onApply={onApplyCustom}
+      />
+    );
+  }
+
+  return (
+    <div className="dg-chart" data-sample={sample.id}>
+      <div className="dg-art" aria-busy={!art}>
+        {!open && artwork}
+      </div>
+      <div className="dg-controls">
+        <button aria-expanded={sourceOpen} onClick={() => setSourceOpen(!sourceOpen)}>
+          <Icon name="code" />
+          {sourceOpen ? t.hideSource : t.showSource}
+        </button>
+        <button
+          title={t.replay}
+          aria-label={t.replay}
+          disabled={!art}
+          onClick={() => setRun((r) => r + 1)}
+        >
+          <Icon name="replay" />
+        </button>
+        <button
+          title={t.expand}
+          aria-label={t.expand}
+          disabled={!art}
+          onClick={() => {
+            setZoom(1);
+            setOpen(true);
+          }}
+        >
+          <Icon name="expand" />
+        </button>
+      </div>
+      {sourceOpen && (
+        <SourceEditor
+          source={sample.source}
+          isCustom={false}
+          hasOrigin={false}
+          lang={lang}
+          onApply={onApplyCustom}
+        />
+      )}
+      <dialog
+        className="dg-viewer"
+        ref={modal}
+        aria-label={sample.title}
+        onClose={() => setOpen(false)}
+      >
+        <header>
+          <strong>{sample.title}</strong>
+          <button aria-label={t.zoomOut} disabled={zoom <= 1} onClick={() => setZoom(zoom - 0.5)}>
+            <Icon name="minus" />
+          </button>
+          <button aria-label={t.zoomReset} onClick={() => setZoom(1)}>
+            {zoom * 100}%
+          </button>
+          <button aria-label={t.zoomIn} disabled={zoom >= 3} onClick={() => setZoom(zoom + 0.5)}>
+            <Icon name="plus" />
+          </button>
+          <button aria-label={t.close} onClick={() => modal.current?.close()}>
+            <Icon name="close" />
+          </button>
+        </header>
+        <div className="dg-scroll">{open && artwork}</div>
+      </dialog>
+    </div>
+  );
+}
+
+function Example({
+  sample,
+  lang,
+  onApplyCustom,
+  onEditAsCustom,
+}: {
+  sample: Sample;
+  lang: DiagramLang;
+  onApplyCustom: (source: string) => void;
+  onEditAsCustom: (sample: Sample) => void;
+}) {
+  const t = UI_TEXT[lang];
+  const [complexSourceOpen, setComplexSourceOpen] = useState(false);
+  const fence = '```mermaid\n' + sample.source + '\n```';
+  const message = `<card title="${sample.title}" badge="${sample.label}">\n${fence}\n</card>`;
+
+  return (
+    <article
+      className="dg-example"
+      onClickCapture={(e) => {
+        if (!isComplex(sample)) return;
+        const btn = (e.target as HTMLElement | null)?.closest('.dg-controls button[aria-expanded]');
+        if (btn) {
+          setComplexSourceOpen(btn.getAttribute('aria-expanded') !== 'true');
+        }
+      }}
+    >
+      <div className="d-user">{sample.prompt}</div>
+      <div className="d-reply">
+        <InlineCardMessage
+          text={message}
+          messages={ZH_CARD_MESSAGES}
+          renderMarkdown={({ text }) =>
+            text.trim() !== fence ? (
+              <span>{text}</span>
+            ) : isComplex(sample) ? (
+              <LargeDiagram sample={sample} />
+            ) : (
+              <Chart sample={sample} lang={lang} onApplyCustom={onApplyCustom} />
+            )
+          }
+        />
+      </div>
+      {isComplex(sample) && complexSourceOpen && (
+        <div className="dg-complex-edit-bar">
+          <button
+            type="button"
+            className="dg-btn-ghost"
+            onClick={() => onEditAsCustom(sample)}
+          >
+            {t.editAsCustom}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function GenericStaticCard({
   diagram,
   lang,
   dark,
@@ -101,7 +337,7 @@ function StaticDiagramCard({
   onApplyCustom,
   onResetCustom,
 }: {
-  diagram: ActiveDiagram;
+  diagram: Extract<ActiveDiagram, { kind: 'library' | 'custom' }>;
   lang: DiagramLang;
   dark: boolean;
   initialShowCode: boolean;
@@ -115,43 +351,28 @@ function StaticDiagramCard({
   }, [initialShowCode]);
 
   const source =
-    diagram.kind === 'legacy'
-      ? diagram.sample.source
-      : diagram.kind === 'library'
-        ? lang === 'en'
-          ? diagram.example.sourceEn || diagram.example.source
-          : diagram.example.source
-        : diagram.source;
+    diagram.kind === 'library'
+      ? lang === 'en'
+        ? diagram.example.sourceEn || diagram.example.source
+        : diagram.example.source
+      : diagram.source;
 
   const title =
-    diagram.kind === 'legacy'
-      ? diagram.sample.title
-      : diagram.kind === 'library'
-        ? lang === 'en'
-          ? diagram.example.en || diagram.example.zh
-          : diagram.example.zh
-        : t.customTitle;
-
-  const badge = diagram.kind === 'legacy' ? diagram.sample.label : undefined;
+    diagram.kind === 'library'
+      ? lang === 'en'
+        ? diagram.example.en || diagram.example.zh
+        : diagram.example.zh
+      : t.customTitle;
 
   const prompt =
-    diagram.kind === 'legacy'
-      ? diagram.sample.prompt
-      : diagram.kind === 'library'
-        ? lang === 'en'
-          ? diagram.example.questionEn || diagram.example.question
-          : diagram.example.question
-        : t.customQuestion;
+    diagram.kind === 'library'
+      ? lang === 'en'
+        ? diagram.example.questionEn || diagram.example.question
+        : diagram.example.question
+      : t.customQuestion;
 
-  const sampleId =
-    diagram.kind === 'legacy'
-      ? diagram.sample.id
-      : diagram.kind === 'library'
-        ? diagram.example.id
-        : 'custom';
-
-  const badgeAttr = badge ? ` badge="${escCardAttr(badge)}"` : '';
-  const cardShell = `<card title="${escCardAttr(title)}"${badgeAttr}>\n${SAFE_CARD_SLOT}\n</card>`;
+  const sampleId = diagram.kind === 'library' ? diagram.example.id : 'custom';
+  const cardShell = `<card title="${escCardAttr(title)}">\n${SAFE_CARD_SLOT}\n</card>`;
 
   return (
     <article className="dg-example dg-generic-example" data-diagram-kind={diagram.kind}>
@@ -168,6 +389,7 @@ function StaticDiagramCard({
               <div className="dg-chart dg-generic-chart" data-sample={sampleId}>
                 <MermaidDiagram
                   source={source}
+                  loadMermaid={loadMermaid}
                   dark={dark}
                   lang={lang}
                   className="dg-mermaid-host"
@@ -178,7 +400,7 @@ function StaticDiagramCard({
                       aria-expanded={sourceOpen}
                       aria-label={sourceOpen ? t.hideSource : t.showSource}
                       title={sourceOpen ? t.hideSource : t.showSource}
-                      onClick={() => setSourceOpen((prev) => !prev)}
+                      onClick={() => setSourceOpen(prev => !prev)}
                     >
                       <Icon name="code" size={14} />
                     </button>
@@ -206,15 +428,9 @@ function StaticDiagramCard({
 
 function App() {
   const [theme, toggleTheme] = useTheme();
-  const [lang, setLang] = useLang();
+  const [lang, toggleLang] = useDiagramLang();
   const t = UI_TEXT[lang];
   const dark = theme === 'dark';
-  const home = `./?lang=${lang}&theme=${theme}`;
-  const back = lang === 'zh' ? '返回演示页' : 'Back to demo';
-
-  useEffect(() => {
-    document.title = t.pageTitle;
-  }, [t.pageTitle]);
 
   const [advanced, setAdvanced] = useState(
     () => new URLSearchParams(location.search).get('level') !== 'basic',
@@ -342,6 +558,16 @@ function App() {
     }));
   }
 
+  function openCustomEditorForComplex(originSample: Sample) {
+    setSelectionMode('custom');
+    setCustomState((prev) => ({
+      source: originSample.source,
+      origin: { kind: 'legacy', sample: originSample },
+      revision: (prev?.revision ?? 0) + 1,
+      openEditor: true,
+    }));
+  }
+
   function applyCustomFromActive(nextSource: string) {
     if (activeDiagram.kind === 'legacy') {
       applyCustomFromSample(nextSource, activeDiagram.sample);
@@ -393,10 +619,10 @@ function App() {
   return (
     <div className="dg-page">
       <header className="dg-top">
-        <a className="d-brand" href={home} aria-label={back}>
+        <div className="d-brand">
           <Logo />
           simple-intelligent-ui
-        </a>
+        </div>
         <div className="st-switch dg-mode-switch" role="group" aria-label={t.modeLabel}>
           <button type="button" aria-pressed={stream} onClick={() => setStream(true)}>
             {t.streamMode}
@@ -411,7 +637,7 @@ function App() {
             className="dg-lang-btn"
             aria-label={t.switchLang}
             title={t.switchLang}
-            onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
+            onClick={toggleLang}
           >
             {t.langButton}
           </button>
@@ -423,9 +649,6 @@ function App() {
           >
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
-          <a className="dg-back" href={home}>
-            {back} ↗
-          </a>
         </div>
       </header>
 
@@ -464,21 +687,19 @@ function App() {
           <main className={advanced ? 'dg-expanded' : activeLegacyIndex < 0 ? 'dg-all' : 'dg-single'}>
             {legacyList.map((s, i) =>
               activeLegacyIndex < 0 || activeLegacyIndex === i ? (
-                <StaticDiagramCard
-                  diagram={{ kind: 'legacy', sample: s }}
+                <Example
+                  sample={s}
                   lang={lang}
-                  dark={dark}
-                  initialShowCode={false}
                   key={(advanced ? 'large-' : 'small-') + s.id}
                   onApplyCustom={(src) => applyCustomFromSample(src, s)}
-                  onResetCustom={resetCustom}
+                  onEditAsCustom={openCustomEditorForComplex}
                 />
               ) : null,
             )}
           </main>
         ) : (
           <main className="dg-single dg-generic-main">
-            <StaticDiagramCard
+            <GenericStaticCard
               diagram={activeDiagram}
               lang={lang}
               dark={dark}
@@ -493,8 +714,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+createRoot(document.getElementById('root')!).render(<App />);

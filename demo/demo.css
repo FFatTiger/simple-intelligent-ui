@@ -315,8 +315,6 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 .d-filters { flex-wrap: wrap; row-gap: 6px; }
 .d-gallery-head { justify-content: space-between; margin-bottom: 40px; }
 .d-gallery-head h2 { margin-right: auto; }
-.d-gallery-note { margin: -22px 0 24px; font-size: 13.5px; color: var(--d-text-2); }
-
 /* Interactive card lifecycle walkthrough */
 .d-lc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
 .d-lc-lede { margin-top: 8px; max-width: 58ch; font-size: 14px; color: var(--d-text-2); text-wrap: pretty; }

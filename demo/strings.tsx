@@ -4,8 +4,7 @@ export type Lang = "en" | "zh";
 
 export const T = {
   en: {
-    play: "Demo", gallery: "Components", lifecycle: "Lifecycle", host: "Themes", start: "Setup", diagramsPage: "Diagrams",
-    openDiagramsStudio: "Open Diagrams studio (streaming & editor)",
+    play: "Demo", gallery: "Components", lifecycle: "Lifecycle", host: "Themes", start: "Setup",
     headline: "Cards that grow in chat", lede: "Stream interactive cards directly inside Markdown replies.",
     menu: "Navigation", light: "Light mode", dark: "Dark mode",
     copy: "Copy", copied: "Copied", copyFailed: "Copy failed", close: "Close",
@@ -45,8 +44,7 @@ const system = [prompt, getCardCheatsheet("en")].join("\\n\\n");
     examples: DEMO_EXAMPLES,
   },
   zh: {
-    play: "演练", gallery: "组件", lifecycle: "生命周期", host: "主题", start: "接入", diagramsPage: "图示页",
-    openDiagramsStudio: "打开完整图示页（流式模拟与源码编辑）",
+    play: "演练", gallery: "组件", lifecycle: "生命周期", host: "主题", start: "接入",
     headline: "让卡片在对话中生长", lede: "在 Markdown 回复里实时生成可交互卡片。",
     menu: "导航", light: "浅色模式", dark: "深色模式",
     copy: "复制", copied: "已复制", copyFailed: "复制失败", close: "关闭",

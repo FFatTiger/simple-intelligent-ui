@@ -315,6 +315,7 @@ body, :where(h1, h2, h3, p, pre) { margin: 0; }
 .d-filters { flex-wrap: wrap; row-gap: 6px; }
 .d-gallery-head { justify-content: space-between; margin-bottom: 40px; }
 .d-gallery-head h2 { margin-right: auto; }
+.d-gallery-note { margin: -22px 0 24px; font-size: 13.5px; color: var(--d-text-2); }
 .d-mode { margin-left: 24px; }
 .d-directory { max-height: 374px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--d-line-2) transparent; }
 .d-directory > div { display: flex; flex-direction: column; align-items: start; }

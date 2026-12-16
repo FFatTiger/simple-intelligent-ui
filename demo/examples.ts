@@ -314,104 +314,108 @@ ${accordion}
     { id: "questions", label: t("Questions", "问卷"), prompt: t("Plan a week of practice.", "帮我安排一周练习计划。"), reply: `<card title="${t("Study plan", "学习计划")}" paged>\n${questions}\n</card>` },
     { id: "study", label: t("Study", "自测"), prompt: t("Quiz me on HTTP status codes.", "帮我复习 HTTP 状态码。"),
       reply: card(t("Quick review", "翻卡自测"), `${study}\n<button action="more">${t("Give me another set", "再出一组题")}</button>`) },
-    { id: "mermaid-flow", label: t("Approval flow", "审批流程"),
-      prompt: t("How does a travel expense claim get approved?", "差旅报销单提交后是怎么分流审批的？"),
+    { id: "mermaid-flow", label: t("Repair triage", "故障排查"),
+      prompt: t("My washing machine won't drain. How should I troubleshoot it?", "洗衣机不排水了，应该按什么步骤排查？"),
       reply: zh
-        ? `报销单会先做发票验真，再按金额分流给主管或财务复核，通过后生成打款单。
+        ? `先查排水管和底部滤网，这两处解决不了再约上门检修。
 
 \`\`\`mermaid
 flowchart TD
-    Submit[提交报销单] --> Check{发票验真通过?}
-    Check -->|否| Reject[退回补充票据]
-    Check -->|是| Limit{金额超过 3000 元?}
-    Limit -->|否| Lead[直属主管审批]
-    Limit -->|是| Finance[财务总监复核]
-    Lead --> Payout[生成打款单]
-    Finance --> Payout
+    Start[洗衣机不排水] --> Hose{排水管打折?}
+    Hose -->|是| FixHose[理顺排水管]
+    Hose -->|否| Filter{滤网有异物?}
+    Filter -->|是| Clean[清理硬币与毛絮]
+    Filter -->|否| Tech[预约师傅检修排水泵]
+    FixHose --> Test[单脱水试机]
+    Clean --> Test
 \`\`\`
 
-3000 元以内只需直属主管一步审批。`
-        : `Expense claims go through invoice verification first, then branch by amount before payout.
+清理滤网前记得先拔电源，并在下方垫一块毛巾接水。`
+        : `Check the drain hose and front lint trap first before calling a technician.
 
 \`\`\`mermaid
 flowchart TD
-    Submit[Submit Claim] --> Check{Invoice Valid?}
-    Check -->|No| Reject[Return for Receipt]
-    Check -->|Yes| Limit{Amount Over $300?}
-    Limit -->|No| Lead[Manager Approval]
-    Limit -->|Yes| Finance[Finance Review]
-    Lead --> Payout[Schedule Payout]
-    Finance --> Payout
+    Start[Washer won't drain] --> Hose{Hose kinked?}
+    Hose -->|Yes| FixHose[Straighten hose]
+    Hose -->|No| Filter{Lint trap clogged?}
+    Filter -->|Yes| Clean[Clear coins & lint]
+    Filter -->|No| Tech[Book pump repair]
+    FixHose --> Test[Run spin test]
+    Clean --> Test
 \`\`\`
 
-Anything under $300 only needs one sign-off.` },
-    { id: "mermaid-sequence", label: t("Pickup sequence", "取餐时序"),
-      prompt: t("Who notifies me when my coffee order is ready?", "咖啡做好后，系统是怎么通知我取餐的？"),
+Unplug the machine and put a shallow pan under the filter before opening it.` },
+    { id: "mermaid-sequence", label: t("Book transfer", "跨馆借书"),
+      prompt: t("How does an interlibrary book request get from another branch to my desk?", "跨馆借书申请提交后，书是怎么调拨到我手上的？"),
       reply: zh
-        ? `订单服务会先派单给门店，制作完成后由订单服务推送取餐提醒。
+        ? `本馆先核对馆藏并发出调书单，分馆打包寄出后由本馆上架并通知取书。
 
 \`\`\`mermaid
 sequenceDiagram
-    participant C as 顾客
-    participant O as 订单服务
-    participant S as 门店
-    C->>O: 提交订单
-    O->>S: 发送制作单
-    S-->>O: 确认接单
-    O-->>C: 返回取餐号
-    S->>O: 制作完成
-    O-->>C: 发送取餐通知
+    participant R as 读者
+    participant H as 本馆
+    participant P as 分馆
+    R->>H: 提交跨馆借书
+    H->>P: 发起调拨请求
+    P-->>H: 确认有书并装袋
+    P->>H: 馆际班车送达
+    H-->>R: 短信通知来取书
 \`\`\`
 
-收到取餐号后就可以按进度准备取餐。`
-        : `The order service coordinates with the bar and pushes the pickup alert as soon as the drink is ready.
+书到馆后会为你保留 5 天。`
+        : `Your home branch requests the copy from the partner library and alerts you as soon as the shuttle drops it off.
 
 \`\`\`mermaid
 sequenceDiagram
-    participant C as Customer
-    participant O as Order Service
-    participant S as Coffee Bar
-    C->>O: Place order
-    O->>S: Send brew ticket
-    S-->>O: Accept ticket
-    O-->>C: Issue pickup number
-    S->>O: Mark drink ready
-    O-->>C: Send pickup alert
+    participant R as Reader
+    participant H as Home Desk
+    participant P as Partner Branch
+    R->>H: Request out-of-branch book
+    H->>P: Send transfer slip
+    P-->>H: Confirm copy & bag it
+    P->>H: Deliver via branch van
+    H-->>R: Send hold-shelf alert
 \`\`\`
 
-You can track the pickup number right in the chat.` },
-    { id: "mermaid-card", label: t("Diagram card", "图示卡片"),
-      prompt: t("Draft the release pipeline and let me approve deployment.", "画出今晚的发布链路，顺便给我确认发布的按钮。"),
+Books stay on the hold shelf for five days once checked in.` },
+    { id: "mermaid-card", label: t("Rain plan", "雨天预案"),
+      prompt: t("Map out our rain backup plan for Saturday's market and let me trigger it.", "帮我画出周六社区市集的雨天预案，顺便配上执行按钮。"),
       reply: zh
-        ? `这是今晚的灰度发布链路，确认无误后可以直接启动金丝雀阶段。
+        ? `这是周六社区市集的雨天切换路径，看天气情况可以直接触发对应方案。
 
-<card title="灰度发布链路" subtitle="v0.4.0 · 生产环境" badge="就绪" tone="info">
+<card title="周六市集雨天预案" subtitle="河畔草坪 · 09:00 布展" badge="待命" tone="info">
 \`\`\`mermaid
-flowchart LR
-    Build[构建与测试] --> Canary[灰度 10%]
-    Canary --> Check{错误率 ≤ 0.2%?}
-    Check -->|是| Full[全量发布 100%]
-    Check -->|否| Rollback[自动回滚]
+flowchart TD
+    Radar[07:00 查降水雷达] --> Heavy{降水 ≥ 3 mm/h?}
+    Heavy -->|是| Indoor[转入体育馆副厅]
+    Heavy -->|否| Canopy[草坪加装防雨棚]
+    Indoor --> Notice[群发新摊位编号]
+    Open[08:30 准点开市]
+    Notice --> Open
+    Canopy --> Open
 \`\`\`
 
-<button primary submit action="deploy_canary">启动灰度</button>
-<button action="dry_run">先跑预检</button>
-<button ghost action="hold">暂缓发布</button>
+<button primary submit action="move_indoor">启用室内备选</button>
+<button action="keep_watch">继续观望天气</button>
+<button ghost action="alert_vendors">先发预警通知</button>
 </card>`
-        : `Here is tonight's rollout plan. Confirm below to start the canary stage.
+        : `Here is Saturday's market fallback flow. Trigger a decision below once the morning radar comes in.
 
-<card title="Canary Release Pipeline" subtitle="v0.4.0 · Production rollout" badge="Ready" tone="info">
+<card title="Saturday Market Rain Plan" subtitle="Riverside Lawn · 09:00 setup" badge="On standby" tone="info">
 \`\`\`mermaid
-flowchart LR
-    Build[Build & Test] --> Canary[Canary 10%]
-    Canary --> Check{Error Rate ≤ 0.2%?}
-    Check -->|Yes| Full[Roll Out 100%]
-    Check -->|No| Rollback[Auto Rollback]
+flowchart TD
+    Radar[07:00 Radar check] --> Heavy{Rain ≥ 3 mm/h?}
+    Heavy -->|Yes| Indoor[Move to gym hall]
+    Heavy -->|No| Canopy[Add tent sidewalls]
+    Indoor --> Notice[Text new stall map]
+    Open[08:30 Doors open]
+    Notice --> Open
+    Canopy --> Open
 \`\`\`
 
-<button primary submit action="deploy_canary">Start canary</button>
-<button action="dry_run">Run dry check</button>
-<button ghost action="hold">Hold release</button>
+<button primary submit action="move_indoor">Switch indoors</button>
+<button action="keep_watch">Keep watching</button>
+<button ghost action="alert_vendors">Alert vendors</button>
 </card>` },
   ];
 }

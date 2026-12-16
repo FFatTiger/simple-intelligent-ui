@@ -173,6 +173,24 @@ describe("demo Diagrams gallery coverage and Mermaid validity", () => {
       }
     },
   );
+
+  const sceneCases = (["en", "zh"] as const).flatMap((lang) =>
+    (lang === "en" ? DEMO_EXAMPLES : DEMO_EXAMPLES_ZH)
+      .filter((e) => e.id.startsWith("mermaid-"))
+      .map((e) => [e.id, lang, e.reply] as const),
+  );
+
+  it.each(sceneCases)(
+    "homepage scene %s (%s) passes validateDiagramSource and mermaid.parse",
+    async (_id, _lang, reply) => {
+      const blocks = extractMermaidBlocks(reply);
+      expect(blocks).toHaveLength(1);
+      const source = blocks[0]!;
+      expect(validateDiagramSource(source)).toBe(source);
+      const parsed = await mermaidApi.parse(source);
+      expect(parsed).toBeTruthy();
+    },
+  );
 });
 
 it("renders the interactive lifecycle demo in both languages", () => {

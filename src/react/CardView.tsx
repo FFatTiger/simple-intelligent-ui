@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, Fragment, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { CardSlider, CardRating, CardChecklist, CardTabs, CardFlashcards, CardCollapsiblePanel, Card, CardActionRequest, CardElement, CardState } from "../types.js";
 import { cardButtonAction, cardIsQuickChoice, CUSTOM_OPTION_VALUE, formatShareNumber, prepareBarItems, prepareShareItems, prepareTrendSeries, tidyTrendDomain, trendDomain, trendLabelIndices, trendXPositions } from "../inline-cards.js";
+import { cardPhase } from "../lifecycle.js";
 import { CardDisclosure } from "./Disclosure.js";
 import { useMenu } from "./use-menu.js";
 import { CardIcon, isCardIconName, type CardIconName } from "./icons.js";
@@ -2182,9 +2183,10 @@ function CardInstance({
 
   const title = cardText(record.card.header?.title) || msg("untitled");
   const subtitle = cardText(record.card.header?.subtitle);
+  const phase = cardPhase(undefined, record, { streaming: skeleton });
   const isDone = record.status === "done";
-  const disabled = skeleton || readOnly || busy || isDone || Boolean(record.processing);
-  const canNavigate = !skeleton && !streamingReply && !plan.invalid;
+  const disabled = phase === "streaming" || readOnly || busy || isDone || Boolean(record.processing);
+  const canNavigate = phase !== "streaming" && !streamingReply && !plan.invalid;
   const snapshot=useMemo(()=>plan.enabled?evaluateCard(plan,isDone ? (record.result?.action?.kind==='ended'?{}:record.result?.values??record.result?.fields??{}) : values):staticCard(plan),[plan,isDone,record.result,values]);
   const doneState = isDone ? resolveCardDoneState(snapshot.card, record.result) : undefined;
   const displayValues = doneState ? doneState.values : values;
@@ -2285,12 +2287,12 @@ function CardInstance({
   const bodyForm = isAssistantMode && !isQuickChoice ? elements : undefined;
   const keepSubmitOnDone = keepSubmitProp ?? isAssistantMode;
   const unavailable = record.feedback?.unavailable;
-  const showTopUnavailable = !isDone && Boolean(unavailable);
-  const showEndedReason = Boolean(doneState?.ended && unavailable && unavailable !== msg("ended"));
+  const showTopUnavailable = !isDone && phase === "frozen";
+  const showEndedReason = Boolean(isDone && phase === "frozen" && unavailable && unavailable !== msg("ended"));
   const hiddenKeys = hiddenExtraFieldKeys?.length ? new Set(hiddenExtraFieldKeys) : undefined;
   const visibleExtraFields = (doneState?.extraFields ?? []).filter(([key]) => !hiddenKeys?.has(key) && !hiddenKeys?.has(key.replace(/__custom$/,"")));
   const errorCount = Object.keys(errors).length;
-  const showSubmittedBadge = !readOnly && isDone && !doneState?.ended;
+  const showSubmittedBadge = !readOnly && phase === "submitted";
 
   const rootPart = part("root",`hc${disabled ? " hc-disabled" : ""}${skeleton ? " hc-skeleton" : ""}${className ? ` ${className}` : ""}`);
   return (

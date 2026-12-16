@@ -5,6 +5,7 @@ import { splitMermaidMarkdown } from "./mermaid/fences.js";
 import { LazyMermaidDiagram } from "./mermaid/LazyDiagram.js";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { parseReply } from "../inline-cards.js";
+import { cardPhase } from "../lifecycle.js";
 import type { Card, CardActionRequest, CardState } from "../types.js";
 import { CardRenderer, type CardActionOutcome, type CardMarkdownProps, type CardValuesOutcome, type CardViewProps } from "./CardView.js";
 import type { CardMessages, CardTranslator } from "./messages.js";
@@ -172,7 +173,8 @@ export function InlineCardMessage({
         const mismatch =
           candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
         const record = mismatch ? undefined : candidate;
-        const readOnly = Boolean(held || mismatch || streaming || segment.streaming || !segment.closed || segment.interactionBroken);
+        const phase = cardPhase(segment, record, { streaming, holdCards, cardIndex: idx });
+        const readOnly = Boolean(phase === "streaming" || phase === "degraded" || mismatch || !segment.closed);
         return (
           <CardThemeProvider key={`card-${idx}`} value={{ motion, mermaid }}>
             <CardRenderer
@@ -185,7 +187,7 @@ export function InlineCardMessage({
               disabledReason={disabledReason}
               imagePolicy={imagePolicy}
               onOpenImage={onOpenImage}
-              formulas={streaming || held || !segment.closed ? false : formulas}
+              formulas={phase === "streaming" || !segment.closed ? false : formulas}
               hiddenExtraFieldKeys={hiddenExtraFieldKeys}
               skeleton={segment.streaming || held}
               className={cardClassName}

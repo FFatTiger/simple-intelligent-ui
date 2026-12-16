@@ -27,6 +27,7 @@ export interface MermaidRenderResult {
 
 export interface MermaidEngine {
   render(source: string, options: MermaidRenderOptions): Promise<MermaidRenderResult>;
+  preload(): Promise<void>;
   dispose(): void;
 }
 
@@ -222,6 +223,25 @@ export function createMermaidEngine(load: MermaidLoader): MermaidEngine {
     return outerPromise;
   }
 
+  async function preload(): Promise<void> {
+    if (disposed) {
+      throw new MermaidEngineError("unavailable", "Mermaid engine has been disposed");
+    }
+    clearIdleTimer();
+    activeCount++;
+    try {
+      const code = await loadMermaidCode();
+      if (disposed) return;
+      if (isBrowserDomAvailable()) {
+        const currentSandbox = getSandbox();
+        await currentSandbox.boot(code);
+      }
+    } finally {
+      activeCount = Math.max(0, activeCount - 1);
+      scheduleIdleRelease();
+    }
+  }
+
   function dispose(): void {
     if (disposed) return;
     disposed = true;
@@ -239,5 +259,5 @@ export function createMermaidEngine(load: MermaidLoader): MermaidEngine {
     }
   }
 
-  return { render, dispose };
+  return { render, preload, dispose };
 }

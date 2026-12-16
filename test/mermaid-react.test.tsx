@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/react/mermaid/engine.js", () => ({
   createMermaidEngine: vi.fn(() => ({
     render: vi.fn(),
+    preload: vi.fn(),
     dispose: vi.fn(),
   })),
 }));

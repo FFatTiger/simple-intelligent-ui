@@ -161,6 +161,10 @@ export class SandboxedMermaidIframe {
     return !this.disposed && this.iframe !== null && this.iframe.isConnected;
   }
 
+  boot(mermaidCode: string): Promise<void> {
+    return this.ensureBooted(mermaidCode);
+  }
+
   private ensureBooted(mermaidCode: string): Promise<void> {
     if (this.disposed) {
       return Promise.reject(new MermaidEngineError("unavailable", "Mermaid engine has been disposed"));

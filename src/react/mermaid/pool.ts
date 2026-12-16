@@ -1,3 +1,4 @@
+import { defaultLoadMermaid } from "./default-loader.js";
 import { createMermaidEngine, type MermaidLoader } from "./engine.js";
 
 export type MermaidEngineInstance = ReturnType<typeof createMermaidEngine>;
@@ -5,6 +6,8 @@ export type MermaidEngineInstance = ReturnType<typeof createMermaidEngine>;
 interface PoolEntry {
   engine: MermaidEngineInstance;
   refCount: number;
+  preloaded: boolean;
+  preloadPromise: Promise<void> | null;
   disposeTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -25,6 +28,8 @@ export function acquireMermaidEngine(load: MermaidLoader): {
     entry = {
       engine: createMermaidEngine(load),
       refCount: 1,
+      preloaded: false,
+      preloadPromise: null,
       disposeTimer: null,
     };
     enginePool.set(load, entry);
@@ -39,10 +44,10 @@ export function acquireMermaidEngine(load: MermaidLoader): {
       const current = enginePool.get(load);
       if (!current || current !== entry) return;
       current.refCount = Math.max(0, current.refCount - 1);
-      if (current.refCount === 0 && current.disposeTimer === null) {
+      if (current.refCount === 0 && !current.preloaded && current.disposeTimer === null) {
         const timer = setTimeout(() => {
           const latest = enginePool.get(load);
-          if (latest === current && latest.refCount === 0) {
+          if (latest === current && latest.refCount === 0 && !latest.preloaded) {
             enginePool.delete(load);
             try {
               latest.engine.dispose();
@@ -58,6 +63,61 @@ export function acquireMermaidEngine(load: MermaidLoader): {
       }
     },
   };
+}
+
+/**
+ * Preload the Mermaid runtime source and warm up its sandboxed rendering iframe
+ * ahead of the first diagram. Repeated calls deduplicate work; failures never
+ * reject to the caller so a later preload or render retries cleanly.
+ */
+export function preloadMermaid(loader: MermaidLoader = defaultLoadMermaid): Promise<void> {
+  if (typeof loader !== "function") {
+    return Promise.resolve();
+  }
+  let entry = enginePool.get(loader);
+  if (!entry) {
+    entry = {
+      engine: createMermaidEngine(loader),
+      refCount: 0,
+      preloaded: true,
+      preloadPromise: null,
+      disposeTimer: null,
+    };
+    enginePool.set(loader, entry);
+  } else {
+    entry.preloaded = true;
+    if (entry.disposeTimer !== null) {
+      clearTimeout(entry.disposeTimer);
+      entry.disposeTimer = null;
+    }
+  }
+
+  if (entry.preloadPromise) {
+    return entry.preloadPromise;
+  }
+
+  const current = entry;
+  const pending = current.engine
+    .preload()
+    .catch(() => {
+      if (enginePool.get(loader) === current && current.refCount === 0) {
+        current.preloaded = false;
+        enginePool.delete(loader);
+        try {
+          current.engine.dispose();
+        } catch {
+          // ignore dispose errors
+        }
+      }
+    })
+    .finally(() => {
+      if (current.preloadPromise === pending) {
+        current.preloadPromise = null;
+      }
+    });
+
+  current.preloadPromise = pending;
+  return pending;
 }
 
 interface HandoffEntry {

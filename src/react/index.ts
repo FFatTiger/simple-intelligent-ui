@@ -35,3 +35,4 @@ export { CardThemeProvider, resolveMermaidLayers, useMermaid } from './theme.js'
 export type { CardTheme, CardSlot, CardStyle, CardClassNames, CardStyles, CardMermaidLoader, CardMermaidOption, ResolvedCardMermaid } from './theme.js';
 export { resolveCardMotion } from "./motion.js";
 export type { CardMotion, CardMotionPreset, ResolvedCardMotion } from "./motion.js";
+export { preloadMermaid } from "./mermaid/pool.js";

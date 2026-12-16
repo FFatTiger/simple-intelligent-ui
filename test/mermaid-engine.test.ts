@@ -10,6 +10,10 @@ import {
   createMermaidEngine,
   type MermaidLoader,
 } from "../src/react/mermaid/engine.js";
+import { preloadMermaid as preloadFromCore } from "../src/index.js";
+import { preloadMermaid as preloadFromReact } from "../src/react/index.js";
+import { preloadMermaid as preloadFromMermaid } from "../src/react/mermaid/index.js";
+import { acquireMermaidEngine, preloadMermaid } from "../src/react/mermaid/pool.js";
 import { validateDiagramSource, validateHostId } from "../src/react/mermaid/engine-limits.js";
 import { buildMermaidConfig } from "../src/react/mermaid/engine-theme.js";
 
@@ -182,6 +186,60 @@ flowchart TD
     expect((light.themeVariables as Record<string, unknown>).darkMode).toBe(false);
     expect((dark.themeVariables as Record<string, unknown>).darkMode).toBe(true);
   });
+
+  it("exports preloadMermaid from core, react, and mermaid entries and deduplicates/retries cleanly", async () => {
+    expect(preloadFromCore).toBe(preloadMermaid);
+    expect(preloadFromReact).toBe(preloadMermaid);
+    expect(preloadFromMermaid).toBe(preloadMermaid);
+
+    let calls = 0;
+    let releaseLoader!: (code: string) => void;
+    const loader: MermaidLoader = () => {
+      calls++;
+      return new Promise<string>((resolve) => {
+        releaseLoader = resolve;
+      });
+    };
+
+    const p1 = preloadMermaid(loader);
+    const p2 = preloadMermaid(loader);
+    expect(p1).toBe(p2);
+    await Promise.resolve();
+    expect(calls).toBe(1);
+
+    releaseLoader("/* fake mermaid */");
+    await Promise.all([p1, p2]);
+
+    // Subsequent calls reuse the loaded source without downloading again.
+    await preloadMermaid(loader);
+    expect(calls).toBe(1);
+
+    // Failure never rejects to the caller and allows a subsequent retry to succeed.
+    let flakyCalls = 0;
+    const flakyLoader: MermaidLoader = async () => {
+      flakyCalls++;
+      if (flakyCalls === 1) throw new Error("network down");
+      return "/* recovered mermaid */";
+    };
+
+    await expect(preloadMermaid(flakyLoader)).resolves.toBeUndefined();
+    expect(flakyCalls).toBe(1);
+
+    await expect(preloadMermaid(flakyLoader)).resolves.toBeUndefined();
+    expect(flakyCalls).toBe(2);
+
+    // Once succeeded, further preloads do not re-download.
+    await preloadMermaid(flakyLoader);
+    expect(flakyCalls).toBe(2);
+
+    // Clean up pooled engine for these test loaders.
+    const handle = acquireMermaidEngine(loader);
+    handle.engine.dispose();
+    handle.release();
+    const flakyHandle = acquireMermaidEngine(flakyLoader);
+    flakyHandle.engine.dispose();
+    flakyHandle.release();
+  });
 });
 
 describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering", () => {
@@ -206,6 +264,14 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       write: false,
     });
     const sanitizeCode = sanitizeBundled.outputFiles[0]!.text;
+
+    const poolBundled = await esbuild.build({
+      entryPoints: [resolve(WT_ROOT, "src/react/mermaid/pool.ts")],
+      bundle: true,
+      format: "esm",
+      write: false,
+    });
+    const poolCode = poolBundled.outputFiles[0]!.text;
 
     const { library } = (await import(pathToFileURL(LIBRARY_PATH).href)) as {
       library: ReadonlyArray<{
@@ -252,6 +318,10 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       await page.addScriptTag({
         type: "module",
         content: `${sanitizeCode}\nwindow.__sanitizeSvgToElement = sanitizeSvgToElement;`,
+      });
+      await page.addScriptTag({
+        type: "module",
+        content: `${poolCode}\nwindow.__preloadMermaid = preloadMermaid;\nwindow.__acquireMermaidEngine = acquireMermaidEngine;`,
       });
 
       // 1. Verify all 43 library items (both zh light and en dark) + iframe reuse + loader called once
@@ -751,6 +821,92 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       }, mermaidJs);
 
       expect(loaderRecovery).toEqual({ firstCode: "unavailable", secondFamily: "flowchart-v2" });
+
+      // 6. preloadMermaid warms up source + sandboxed iframe once, reuses it on render, and recovers from failure
+      const preloadCheck = await page.evaluate(async (mermaidJs: string) => {
+        const w = window as any;
+        let unhandled = 0;
+        const onUnhandled = () => {
+          unhandled++;
+        };
+        window.addEventListener("unhandledrejection", onUnhandled);
+        try {
+          let loadCalls = 0;
+          const loader = async () => {
+            loadCalls++;
+            return mermaidJs;
+          };
+          const p1 = w.__preloadMermaid(loader);
+          const p2 = w.__preloadMermaid(loader);
+          await Promise.all([p1, p2]);
+          const iframesAfterPreload = document.querySelectorAll("iframe").length;
+          const firstIframe = document.querySelector("iframe");
+
+          // Second sequential preload does not re-download or recreate iframe.
+          await w.__preloadMermaid(loader);
+          const sameIframeAfterRepeat = document.querySelector("iframe") === firstIframe;
+
+          // Subsequent pooled render reuses the preloaded source & sandbox iframe.
+          const handle = w.__acquireMermaidEngine(loader);
+          const res = await handle.engine.render("flowchart TD\nA[Start] --> B[End]", {
+            dark: false,
+            id: "preloaded-render",
+          });
+          const sameIframeOnRender = document.querySelector("iframe") === firstIframe;
+          handle.release();
+
+          // Release does not immediately tear down a preloaded engine after 16ms.
+          await new Promise((r) => setTimeout(r, 40));
+          const iframesAfterRelease = document.querySelectorAll("iframe").length;
+          handle.engine.dispose();
+
+          // Failure is swallowed without unhandledrejection and retries cleanly on later render.
+          let flakyCalls = 0;
+          const flakyLoader = async () => {
+            flakyCalls++;
+            if (flakyCalls === 1) throw new Error("transient load failure");
+            return mermaidJs;
+          };
+          await w.__preloadMermaid(flakyLoader);
+          const iframesAfterFail = document.querySelectorAll("iframe").length;
+
+          const retryHandle = w.__acquireMermaidEngine(flakyLoader);
+          const retryRes = await retryHandle.engine.render("flowchart TD\nX --> Y", {
+            dark: false,
+            id: "preloaded-retry",
+          });
+          retryHandle.engine.dispose();
+          retryHandle.release();
+
+          return {
+            loadCalls,
+            iframesAfterPreload,
+            sameIframeAfterRepeat,
+            sameIframeOnRender,
+            iframesAfterRelease,
+            renderedFamily: res.family,
+            flakyCalls,
+            iframesAfterFail,
+            retryFamily: retryRes.family,
+            unhandled,
+          };
+        } finally {
+          window.removeEventListener("unhandledrejection", onUnhandled);
+        }
+      }, mermaidJs);
+
+      expect(preloadCheck).toEqual({
+        loadCalls: 1,
+        iframesAfterPreload: 1,
+        sameIframeAfterRepeat: true,
+        sameIframeOnRender: true,
+        iframesAfterRelease: 1,
+        renderedFamily: "flowchart-v2",
+        flakyCalls: 2,
+        iframesAfterFail: 0,
+        retryFamily: "flowchart-v2",
+        unhandled: 0,
+      });
       expect(consoleErrors).toEqual([]);
       expect(externalRequests).toEqual([]);
     } finally {

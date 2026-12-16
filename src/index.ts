@@ -177,3 +177,5 @@ export type {
   RepairReplyOptions,
   RepairReplyResult,
 } from "./lifecycle.js";
+export { preloadMermaid } from "./react/mermaid/pool.js";
+export type { MermaidLoader } from "./react/mermaid/engine.js";

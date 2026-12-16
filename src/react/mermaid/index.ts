@@ -24,3 +24,4 @@ export type { MermaidLang } from "./messages.js";
 export type { MermaidLoader } from "./engine.js";
 
 export { defaultLoadMermaid } from "./default-loader.js";
+export { preloadMermaid } from "./pool.js";

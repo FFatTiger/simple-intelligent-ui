@@ -184,4 +184,30 @@ describe("card JSON validation", () => {
       error: { error: expect.stringContaining("之和必须大于 0") },
     });
   });
+
+  it("allows unknown valid icon names on both stat and item without failing the card", () => {
+    expect(validateCard({
+      body: {
+        elements: [
+          { tag: "stat", icon: "siren", label: "Alerts", value: "2" },
+          { tag: "stat", icon: "spark", label: "Highlights", value: "14" },
+          {
+            tag: "stats",
+            elements: [
+              { tag: "stat", icon: "my-custom", label: "Custom", value: "3" },
+              { tag: "stat", icon: "search", label: "Matches", value: "9" },
+            ],
+          },
+          { tag: "item", icon: "my-custom_icon", title: "Row" },
+        ],
+      },
+    })).toMatchObject({ ok: true });
+
+    expect(validateCard({
+      body: { elements: [{ tag: "stat", icon: "../bad", label: "Alerts", value: "2" }] },
+    })).toMatchObject({
+      ok: false,
+      error: { path: "body.elements[0].icon" },
+    });
+  });
 });

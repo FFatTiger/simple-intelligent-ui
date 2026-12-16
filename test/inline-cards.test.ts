@@ -322,6 +322,53 @@ describe("正文里的卡片：宽松规则", () => {
     expect(validateCard(seg.card).ok).toBe(true);
   });
 
+  it("新增图标、别名和前缀规则正确解析；不认识的保留原名且 stat 未知 icon 不失败", () => {
+    const mappedCases: Array<[string, string]> = [
+      ["spark", "spark"],
+      ["search", "search"],
+      ["tag", "tag"],
+      ["apps", "layers"],
+      ["github", "code"],
+      ["plugin", "code"],
+      ["rule", "tasks"],
+      ["sparkle", "spark"],
+      ["sparkles", "spark"],
+      ["magnifier", "search"],
+      ["label", "tag"],
+      ["fa-info-circle", "info"],
+      ["FA-INFO-CIRCLE", "info"],
+      ["mdi-check-circle", "check"],
+      ["lucide-alert-triangle", "alert"],
+      ["lucide-sparkles", "spark"],
+      ["fas-user", "user"],
+      ["fab-github", "code"],
+      ["fa-calendar-alt", "cal"],
+      ["_file", "file"],
+      ["-tag-", "tag"],
+    ];
+    const body = mappedCases.map(([raw, i]) => `<item icon="${raw}" title="${raw}-${i}" />`).join("\n");
+    const mapped = parseReply(`<card title="icons">${body}</card>`);
+    expect(mapped.issues).toEqual([]);
+    const mappedSeg = cards(mapped.segments)[0]!;
+    expect(mappedSeg.interactionBroken).toBe(false);
+    expect(validateCard(mappedSeg.card).ok).toBe(true);
+    expect(mappedSeg.card.body.elements.map((el) => (el as { icon?: string }).icon)).toEqual(mappedCases.map(([, expected]) => expected));
+
+    // 不做模糊搜索：未带分隔符的前缀词不误匹配，保持原名供圆点兜底；stat 未知 icon 不导致卡片失败
+    const fallback = parseReply(
+      '<card title="fallback"><stats><stat icon="siren" label="Alerts" value="2" /><stat icon="spark" label="Highlights" value="14" /></stats><item icon="icon" title="A" /><item icon="docker" title="B" /><item icon="start" title="C" /><item icon="target" title="D" /><item icon="fa-madeup-thing" title="E" /></card>',
+    );
+    const fbSeg = cards(fallback.segments)[0]!;
+    expect(fbSeg.interactionBroken).toBe(false);
+    expect(validateCard(fbSeg.card).ok).toBe(true);
+    expect(fallback.issues.filter((x) => x.code === "unknown_icon")).toHaveLength(6);
+    const statsEl = fbSeg.card.body.elements[0] as { elements: Array<{ icon?: string }> };
+    expect(statsEl.elements.map((s) => s.icon)).toEqual(["siren", "spark"]);
+    expect(fbSeg.card.body.elements.slice(1).map((el) => (el as { icon?: string }).icon)).toEqual([
+      "icon", "docker", "start", "target", "fa-madeup-thing",
+    ]);
+  });
+
   it("密码框去掉并记 error；name 重复改名；缺提交按钮补一个；多个主按钮留第一个", () => {
     const reply = `
 <card title="账号配置">

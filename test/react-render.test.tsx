@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { freezeCard, parseReply, replyPlainText, validateCard, type CardState } from "../src/index.ts";
-import { CardView, DEFAULT_CARD_MESSAGES, InlineCardMessage, SHARE_COLORS, ZH_CARD_MESSAGES } from "../src/react/index.ts";
+import { CARD_ICONS, freezeCard, parseReply, replyPlainText, validateCard, type CardState } from "../src/index.ts";
+import { CARD_ICON_PATHS, CardView, DEFAULT_CARD_MESSAGES, InlineCardMessage, isCardIconName, SHARE_COLORS, ZH_CARD_MESSAGES } from "../src/react/index.ts";
 
 describe("simple-intelligent-ui/react CardView", () => {
   it("uses English defaults when no messages or translator are passed", () => {
@@ -237,5 +237,65 @@ Hidden text
     expect(css).toContain('[data-theme="dark"]');
     expect(css).toContain(".hc > .qs + .hc-elements { margin-top: var(--_siu-sp-8); }");
     expect(css).toContain(".hc .hc-columns { flex-direction: column; gap: var(--_siu-sp-7); }");
+  });
+
+  it("renders new icons, maps invented names, falls back to neutral dots with no empty slots, and calls host renderIcon first", () => {
+    // Every icon in CARD_ICONS has a bundled SVG path
+    for (const name of CARD_ICONS) {
+      expect(isCardIconName(name), name).toBe(true);
+      expect(CARD_ICON_PATHS[name], name).toBeTruthy();
+    }
+
+    // Mix of known, new (spark/search/tag), aliased (apps/github/plugin/rule), prefixed (fa-info-circle/_file), and unknown (icon/siren)
+    const reply = `<card title="Icons">
+<stats>
+  <stat icon="spark" label="Highlights" value="14" />
+  <stat icon="siren" label="Alerts" value="2" />
+</stats>
+<item icon="doc" title="Known" />
+<item icon="spark" title="Spark" />
+<item icon="search" title="Search" />
+<item icon="tag" title="Tag" />
+<item icon="apps" title="Apps" />
+<item icon="github" title="GitHub" />
+<item icon="plugin" title="Plugin" />
+<item icon="rule" title="Rule" />
+<item icon="fa-info-circle" title="Info" />
+<item icon="_file" title="File" />
+<item icon="icon" title="IconPlaceholder" />
+<item icon="siren" title="Siren" />
+</card>`;
+    const parsed = parseReply(reply);
+    const seg = parsed.segments.find((s) => s.type === "card");
+    if (!seg || seg.type !== "card") throw new Error("expected card");
+    expect(validateCard(seg.card).ok).toBe(true);
+
+    const html = renderToStaticMarkup(<InlineCardMessage text={reply} />);
+    // Every item (12 items) gets an icon container — zero blank slots
+    expect(html.match(/class="hc-item-ic"/g)).toHaveLength(12);
+    // 3 truly unknown icons (stat siren + item icon + item siren) render as neutral fallback dots
+    expect(html.match(/hc-icon-fallback/g)).toHaveLength(3);
+    // New icons render their bundled SVG paths
+    expect(html).toContain(CARD_ICON_PATHS.spark);
+    expect(html).toContain(CARD_ICON_PATHS.search);
+    expect(html).toContain(CARD_ICON_PATHS.tag);
+
+    // Host renderIcon receives unknown names first; null/undefined falls back to neutral dot
+    const seen: string[] = [];
+    const customHtml = renderToStaticMarkup(
+      <InlineCardMessage
+        text={reply}
+        renderIcon={(name) => {
+          seen.push(name);
+          if (name === "siren") return <span className="host-siren">!</span>;
+          return null;
+        }}
+      />,
+    );
+    expect(seen).toContain("siren");
+    expect(seen).toContain("icon");
+    // Two "siren" icons (stat + item) handled by host; remaining unknown "icon" falls back to neutral dot
+    expect(customHtml.match(/class="host-siren"/g)).toHaveLength(2);
+    expect(customHtml.match(/hc-icon-fallback/g)).toHaveLength(1);
   });
 });

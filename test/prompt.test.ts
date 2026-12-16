@@ -44,9 +44,29 @@ describe("simple-intelligent-ui/prompt", () => {
   it("documents only component tags and icon names recognized by the parser", () => {
     expect(Buffer.byteLength(CARD_CHEATSHEET_ZH)).toBeLessThanOrEqual(3300);
     expect(Buffer.byteLength(CARD_CHEATSHEET_EN)).toBeLessThanOrEqual(3300);
+    for (const doc of [CARD_GUIDE_EN, CARD_GUIDE_ZH, CARD_CHEATSHEET_EN, CARD_CHEATSHEET_ZH]) {
+      for (const [, icon] of doc.matchAll(/icon="([a-z0-9_-]+)"/g)) expect(CARD_ICONS, icon).toContain(icon);
+    }
     for (const guide of [CARD_GUIDE_EN, CARD_GUIDE_ZH]) {
       for (const [, tag] of guide.matchAll(/<([a-z]+)[\s>]/g)) expect(tags.has(tag) || Object.hasOwn(parents, tag), tag).toBe(true);
-      for (const [, icon] of guide.matchAll(/icon="([a-z]+)"/g)) expect(CARD_ICONS).toContain(icon);
+    }
+    // Cheatsheets list the common 8 icons and avoid the misleading icon="icon" placeholder
+    expect(CARD_CHEATSHEET_EN).not.toContain('icon="icon"');
+    const common8 = ["check", "alert", "clock", "user", "doc", "file", "star", "info"];
+    for (const sheet of [CARD_CHEATSHEET_EN, CARD_CHEATSHEET_ZH]) {
+      const itemLine = sheet.split("\n").find((line) => line.includes("<item "))!;
+      const listed = Array.from(itemLine.matchAll(/`([a-z]+)`/g), (m) => m[1]!).filter((name) => !["badge", "value", "rating"].includes(name));
+      expect(listed).toEqual(common8);
+      for (const name of listed) expect(CARD_ICONS).toContain(name);
+    }
+    // Guides list the exact CARD_ICONS set (including spark, search, tag)
+    for (const [pattern, guide] of [
+      [/^可用 `icon`：.+$/m, CARD_GUIDE_ZH],
+      [/^Available `icon` names:.+$/m, CARD_GUIDE_EN],
+    ] as const) {
+      const line = guide.match(pattern)?.[0] ?? "";
+      const names = Array.from(line.matchAll(/`([a-z]+)`/g), (m) => m[1]!).filter((n) => n !== "icon");
+      expect(names).toEqual([...CARD_ICONS]);
     }
     expect(parseReply("<card><madeup/></card>").issues[0].code).toBe("unknown_tag");
   });

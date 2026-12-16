@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Three linear card icons in `CARD_ICONS` and `CARD_ICON_PATHS`: `spark`, `search`, and `tag`.
+- Icon alias mappings (`apps` → `layers`, `github`/`plugin` → `code`, `rule` → `tasks`, `sparkle`/`sparkles` → `spark`, `magnifier` → `search`, `label` → `tag`) and deterministic normalization that trims outer `_`/`-`, strips icon-pack prefixes (`fa-`, `mdi-`, `lucide-`, etc.), and matches compound leading segments (e.g. `fa-info-circle` → `info`).
+
+### Changed
+
+- Unknown `icon` names on `<item>` and `<stat>` are now preserved instead of dropped, still record an `unknown_icon` issue, pass card validation on `<stat>` consistently with `<item>`, consult host `renderIcon` first, and fall back to a neutral secondary-text dot occupying the same icon slot so grouped rows stay aligned.
+- Both Chinese and English cheatsheets now list the 8 common icon names on the `<item>` line and replace the `icon="icon"` placeholder with `icon="doc"`; both full guides and skill files include `spark`, `search`, and `tag`.
+
 ## [0.4.2] - 2026-12-16
 
 ### Added

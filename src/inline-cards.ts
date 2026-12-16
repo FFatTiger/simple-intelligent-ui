@@ -84,7 +84,10 @@ const CARD_ICON_SET = new Set<string>(CARD_ICONS);
 const ICON_ALIASES: Record<string, string> = {
   link: "out", calendar: "cal", warning: "alert", download: "dl", document: "doc", terminal: "term", settings: "gear",
   refresh: "retry", list: "tasks", photo: "image", done: "check", error: "alert", time: "clock",
+  apps: "layers", github: "code", plugin: "code", rule: "tasks",
+  sparkle: "spark", sparkles: "spark", magnifier: "search", label: "tag",
 };
+const ICON_PACK_PREFIX = /^(?:fa[srb]?|mdi|lucide)[-_:]|^icon[-_]/;
 
 const HTTP_URL = /^https?:\/\//i;
 const IMAGE_URL = /^(?:https:\/\/|data:image\/)/i;
@@ -720,15 +723,33 @@ function calloutTone(ctx: Ctx, raw: string | undefined): CardCalloutTone {
   return mapped;
 }
 
+/**
+ * 图标名归一规则（不做模糊搜索）：
+ * 1. 去首尾空白并转小写；
+ * 2. 去首尾的 `_`/`-`，再去常见图标库前缀（fa-/fas-/far-/fab-/fa:/mdi-/mdi:/lucide-/lucide:/icon-），再清首尾 `_`/`-`；
+ * 3. 精确查 ICON_ALIASES / CARD_ICONS；
+ * 4. 含 `-` 或 `_` 时取第一段再查 ICON_ALIASES / CARD_ICONS（如 fa-info-circle -> info-circle -> info）；
+ * 5. 仍不认识则记 unknown_icon 并保留原名供宿主 renderIcon 或圆点兜底。
+ */
 function icon(ctx: Ctx, raw: string | undefined, tag: "item" | "stat" = "item"): string | undefined {
-  const name = trim(raw)?.toLowerCase();
-  if (!name) return undefined;
-  const resolved = ICON_ALIASES[name] ?? name;
-  if (!CARD_ICON_SET.has(resolved)) {
-    issue(ctx, "unknown_icon", `<${tag}> 的 icon="${name}" 不在图标集里，已用圆点占位。常用的有：${CARD_ICONS.slice(0, 8).join("、")}`);
-    return validIconName(name) ? name : "unknown";
+  const rawName = trim(raw)?.toLowerCase();
+  if (!rawName) return undefined;
+  const cleaned = rawName
+    .replace(/^[_-]+|[_-]+$/g, "")
+    .replace(ICON_PACK_PREFIX, "")
+    .replace(/^[_-]+|[_-]+$/g, "");
+  if (cleaned) {
+    const exact = ICON_ALIASES[cleaned] ?? cleaned;
+    if (CARD_ICON_SET.has(exact)) return exact;
+    const sep = cleaned.search(/[-_]/);
+    if (sep > 0) {
+      const head = cleaned.slice(0, sep);
+      const byPrefix = ICON_ALIASES[head] ?? head;
+      if (CARD_ICON_SET.has(byPrefix)) return byPrefix;
+    }
   }
-  return resolved;
+  issue(ctx, "unknown_icon", `<${tag}> 的 icon="${rawName}" 不在图标集里，已用圆点占位。常用的有：${CARD_ICONS.slice(0, 8).join("、")}`);
+  return validIconName(rawName) ? rawName : validIconName(cleaned) ? cleaned : "unknown";
 }
 
 function stripInline(s: string): string {

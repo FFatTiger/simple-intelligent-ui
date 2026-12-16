@@ -35,6 +35,9 @@ export const CARD_ICON_PATHS = {
   archive: '<rect x="4" y="7" width="16" height="13" rx="2"/><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M10 12h4"/>',
   storage: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M14 7.5h3M14 16.5h3"/>',
   backup: '<ellipse cx="12" cy="6.5" rx="7.5" ry="2.8"/><path d="M4.5 6.5v5.5c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V6.5"/><path d="M4.5 12v5.5c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V12"/>',
+  spark: '<path d="M12 3.5c.8 5.1 3.4 7.7 8.5 8.5-5.1.8-7.7 3.4-8.5 8.5-.8-5.1-3.4-7.7-8.5-8.5 5.1-.8 7.7-3.4 8.5-8.5Z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  tag: '<path d="M12 3.5H5.5a2 2 0 0 0-2 2V12a2 2 0 0 0 .59 1.41l6.5 6.5a2 2 0 0 0 2.82 0l6.5-6.5a2 2 0 0 0 0-2.82l-6.5-6.5A2 2 0 0 0 12 3.5Z"/><path d="M8 8h.01"/>',
 
   // UI chrome icons used internally by CardView
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

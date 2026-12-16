@@ -5,6 +5,7 @@ import { decimal, sliderScale, checkNumericFieldValue } from "./numeric-fields.j
 export const CARD_ICONS = [
   "check", "alert", "clock", "user", "doc", "file", "star", "info",
   "folder", "table", "code", "globe", "mail", "cal", "bell", "lock", "key", "server", "chart", "tasks", "image", "dl", "retry", "book", "term", "bulb", "layers", "archive", "storage", "backup",
+  "spark", "search", "tag",
 ] as const;
 export const MAX_CARD_BYTES = 100 * 1024;
 export const MAX_CARD_ELEMENTS = 200;

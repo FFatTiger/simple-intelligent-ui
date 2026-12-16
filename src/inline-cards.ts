@@ -3003,12 +3003,26 @@ export function cardRecordPlainText(record: Pick<CardState, "card" | "status" | 
  * 不传 `records` 时只用原始卡片定义（历史搜索、收藏等不混入后来的答案）；
  * 传入 `records`（复制当前消息时）对有记录的卡片显式按当前值或定格快照输出。
  */
-export function replyPlainText(source: string, records?: ReadonlyArray<Pick<CardState, "card" | "status" | "values" | "result"> | undefined>,policy:Policy={}): string {
+export function replyPlainText(
+  source: string,
+  records?:
+    | ReadonlyArray<Pick<CardState, "card" | "status" | "values" | "result"> | undefined>
+    | Readonly<Record<string, Pick<CardState, "card" | "status" | "values" | "result"> | undefined>>,
+  policy: Policy = {},
+): string {
+  type PlainRecord = Pick<CardState, "card" | "status" | "values" | "result"> | undefined;
+  const recordArray = Array.isArray(records) ? (records as ReadonlyArray<PlainRecord>) : undefined;
+  const recordMap = records && !recordArray ? (records as Readonly<Record<string, PlainRecord>>) : undefined;
   let cardIdx = 0;
   return parseReply(source).segments.map((s) => {
     if (s.type === "text") return s.text;
-    const record = records?.[cardIdx++];
-    return record ? cardRecordPlainText(record,policy) : cardPlainText(s.card,policy);
+    const idx = cardIdx++;
+    const record = recordArray
+      ? recordArray[idx]
+      : recordMap && Object.prototype.hasOwnProperty.call(recordMap, s.digest)
+        ? recordMap[s.digest]
+        : undefined;
+    return record ? cardRecordPlainText(record, policy) : cardPlainText(s.card, policy);
   }).join("\n\n");
 }
 

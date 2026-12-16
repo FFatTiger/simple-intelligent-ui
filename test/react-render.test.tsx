@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { parseReply, validateCard, type CardState } from "../src/index.ts";
+import { freezeCard, parseReply, replyPlainText, validateCard, type CardState } from "../src/index.ts";
 import { CardView, DEFAULT_CARD_MESSAGES, InlineCardMessage, SHARE_COLORS, ZH_CARD_MESSAGES } from "../src/react/index.ts";
 
 describe("simple-intelligent-ui/react CardView", () => {
@@ -185,6 +185,47 @@ Hidden text
     expect(streamingHtml).toContain("hc-skeleton");
     expect(streamingHtml).toContain("hc-skeleton-title");
     expect(streamingHtml).toContain("hc-disabled");
+  });
+
+  it("aligns records by card digest even after inserting a new card ahead of an existing one", () => {
+    const originalCard = '<card title="Follow-up"><input name="note" label="Note" /><button primary submit action="save">Save</button></card>';
+    const originalSeg = parseReply(originalCard).segments.find((s) => s.type === "card");
+    if (!originalSeg || originalSeg.type !== "card") throw new Error("expected card");
+
+    const submittedRecord: CardState = {
+      card: originalSeg.card,
+      source: { itemId: "msg-1", cardIndex: 0, digest: originalSeg.digest },
+      status: "done",
+      result: { action: { tag: "button", action: "save" }, buttonText: "Save", values: { note: "Kept across shift" } },
+    };
+
+    const recordsByDigest: Record<string, CardState> = {
+      [originalSeg.digest]: submittedRecord,
+    };
+
+    const shiftedReply = `<card title="Inserted Banner"><stat label="New" value="1" /></card>\n\n${originalCard}`;
+    const html = renderToStaticMarkup(<InlineCardMessage text={shiftedReply} records={recordsByDigest} />);
+
+    // Inserted card renders cleanly without inheriting the submitted badge
+    expect(html).toContain("Inserted Banner");
+    // Original card (now at index 1) still matches its digest record and renders as submitted
+    expect(html).toContain("Follow-up");
+    expect(html).toContain(DEFAULT_CARD_MESSAGES.submitted);
+    expect(html).toContain("Kept across shift");
+    expect(html.match(new RegExp(DEFAULT_CARD_MESSAGES.submitted, "g"))).toHaveLength(1);
+
+    // replyPlainText aligns digest records the same way
+    const plain = replyPlainText(shiftedReply, recordsByDigest);
+    expect(plain).toContain("Inserted Banner");
+    expect(plain).toContain("Kept across shift");
+
+    // Frozen record aligned by digest displays its unavailable reason
+    const frozenRecord = freezeCard({ card: originalSeg.card, status: "open" }, "Superseded by user reply");
+    const frozenHtml = renderToStaticMarkup(
+      <InlineCardMessage text={shiftedReply} records={{ [originalSeg.digest]: frozenRecord }} />,
+    );
+    expect(frozenHtml).toContain("hc-ended-tag");
+    expect(frozenHtml).toContain("Superseded by user reply");
   });
 
   it("ships scoped styles.css with --siu-* light and dark defaults", () => {

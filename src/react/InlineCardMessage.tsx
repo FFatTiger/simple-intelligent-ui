@@ -21,8 +21,11 @@ export interface InlineCardMessageProps {
    * They stay read-only and ignore `records` until the host drops them from this list.
    */
   holdCards?: readonly number[];
-  /** Optional stateful records aligned with card segments (index 0, 1, ...). */
-  records?: ReadonlyArray<CardState | undefined>;
+  /**
+   * Optional stateful records aligned either by zero-based card index (array)
+   * or by card source digest (`Record<digest, CardState>`).
+   */
+  records?: ReadonlyArray<CardState | undefined> | Readonly<Record<string, CardState | undefined>>;
   /** Called when the user triggers an action button or quick-choice option on a card. */
   onAction?: (
     request: CardActionRequest,
@@ -169,9 +172,19 @@ export function InlineCardMessage({
         }
         const idx = cardIndex++;
         const held = holdCards?.includes(idx) ?? false;
-        const candidate = held ? undefined : records?.[idx];
-        const mismatch =
-          candidate?.source && (candidate.source.digest !== segment.digest || candidate.source.cardIndex !== idx);
+        const recordArray = Array.isArray(records) ? (records as ReadonlyArray<CardState | undefined>) : undefined;
+        const recordMap = records && !recordArray ? (records as Readonly<Record<string, CardState | undefined>>) : undefined;
+        const candidate = held
+          ? undefined
+          : recordArray
+            ? recordArray[idx]
+            : recordMap && Object.prototype.hasOwnProperty.call(recordMap, segment.digest)
+              ? recordMap[segment.digest]
+              : undefined;
+        const mismatch = Boolean(
+          candidate?.source &&
+          (candidate.source.digest !== segment.digest || (!recordMap && candidate.source.cardIndex !== idx)),
+        );
         const record = mismatch ? undefined : candidate;
         const phase = cardPhase(segment, record, { streaming, holdCards, cardIndex: idx });
         const readOnly = Boolean(phase === "streaming" || phase === "degraded" || mismatch || !segment.closed);

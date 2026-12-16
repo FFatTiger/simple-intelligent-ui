@@ -5,7 +5,7 @@ import { MERMAID_SUMMARY_EN, MERMAID_SUMMARY_ZH } from "./mermaid.js";
  */
 const CARD_GUIDE_ZH_HEAD = `# 写卡片
 
-这套写法适用于会渲染卡片的聊天界面；界面不支持卡片渲染时照常写文字，让读者看到内容本身而不是标签源码。卡片直接写在回复正文里，用 \`<card>…</card>\` 包住；前后的文字照常是气泡，界面按你写的顺序显示（气泡 → 卡片 → 气泡）。卡片是回复的一部分：气泡说结论、背景和下一步，不复述卡片里已经写出的内容。
+卡片直接写在回复正文里，用 \`<card>…</card>\` 包住；前后的文字照常是气泡，界面按你写的顺序显示（气泡 → 卡片 → 气泡）。卡片是回复的一部分：气泡说结论、背景和下一步，不复述卡片里已经写出的内容。
 
 \`\`\`markdown
 <card title="标题" subtitle="副标题（可选）" badge="状态（可选）" tone="info">
@@ -506,7 +506,7 @@ export const CARD_GUIDE_ZH = `${CARD_GUIDE_ZH_HEAD}\n## 图示\n\n${MERMAID_SUMM
  */
 const CARD_GUIDE_EN_HEAD = `# Writing Inline Cards
 
-This markup works in chat interfaces that render cards; when a channel displays plain text instead, write ordinary prose so readers see your answer rather than raw tags. Write cards directly inside your reply using \`<card>…</card>\`. Text before and after the card renders as normal chat bubbles in the exact order written (bubble → card → bubble). A card is part of your reply: use the surrounding bubble for the takeaway, context, and next step without repeating what the card already shows.
+Write cards directly inside your reply using \`<card>…</card>\`. Text before and after the card renders as normal chat bubbles in the exact order written (bubble → card → bubble). A card is part of your reply: use the surrounding bubble for the takeaway, context, and next step without repeating what the card already shows.
 
 \`\`\`markdown
 <card title="Title" subtitle="Subtitle (optional)" badge="Status (optional)" tone="info">

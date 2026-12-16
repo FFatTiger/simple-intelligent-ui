@@ -4,7 +4,7 @@ import { MERMAID_SUMMARY_EN, MERMAID_SUMMARY_ZH } from "./mermaid.js";
  * 卡片速查（中文原稿）：放进系统提示词，够模型一轮直接写出常见卡片。
  */
 export const CARD_CHEATSHEET_ZH_BASE = [
-  "聊天界面会渲染卡片时，正文里直接写 `<card title=\"…\" subtitle=\"…\" badge=\"…\" tone=\"…\">…</card>`，和前后文字按顺序显示；界面不渲染卡片时照常写文字，免得读者看到源码。卡片内支持 Markdown 与这些组件：",
+  "回复正文里直接写 `<card title=\"…\" subtitle=\"…\" badge=\"…\" tone=\"…\">…</card>` 出卡片，和前后的文字按写的顺序一起显示。卡片里照常写 Markdown（段落、列表、表格、`---`、图片），再加上这些组件：",
   "- 关键数字：`<stat label=\"名\" value=\"数\" note=\"说明\" tone=\"good|bad\" trend=\"…\" />`（要一眼看到的几个数，连写横排；有近几期的数，写进 trend 画成小走势线）",
   "- 徽标：`<badge tone=\"success|info|warning|danger|neutral\">词</badge>`（短状态词，可放在标题、条目、表格单元格里）",
   "- 条目：`<item icon=\"图标\" title=\"题\" sub=\"小字\" badge=\"状态\" tone=\"…\" />`（一组同类的东西，连写自动加细线）；右侧四选一：`badge`、`value=\"值\"`、`rating`、或一个子 `<button>`，只写一样。",
@@ -27,14 +27,14 @@ export const CARD_CHEATSHEET_ZH_BASE = [
  * core card syntax and components so models can author cards in a single turn.
  */
 export const CARD_CHEATSHEET_EN_BASE = [
-  "When the chat UI renders cards, write `<card title=\"…\" subtitle=\"…\" badge=\"…\" tone=\"…\">…</card>` between bubbles; otherwise write plain text so readers do not see raw tags. Cards accept Markdown and these components:",
+  "Write `<card title=\"…\" subtitle=\"…\" badge=\"…\" tone=\"…\">…</card>` inline between chat bubbles. Cards accept Markdown, tables, `---`, images and these components:",
   "- Key metrics: `<stat label=\"Name\" value=\"Value\" note=\"Note\" tone=\"good|bad\" trend=\"…\" />` (2–4 numbers to scan at a glance, auto-arranged horizontally; pass comma-separated recent numbers in `trend` for a sparkline)",
-  "- Badge: `<badge tone=\"success|info|warning|danger|neutral\">Label</badge>` (short status word for headers, items, lists, or table cells)",
+  "- Badge: `<badge tone=\"success|info|warning|danger|neutral\">Label</badge>` (short status word for card headers, items, lists, or table cells)",
   "- Item row: `<item icon=\"icon\" title=\"Title\" sub=\"Subtitle\" badge=\"Status\" tone=\"…\" />` (consecutive items group into a divided list); pick at most one right-side slot: `badge`, `value=\"…\"`, `rating`, or a child `<button>`.",
-  "- Progress: `<progress steps=\"Step 1|Step 2|Step 3\" current=\"2\" />` (step progress) or `<progress value=\"8\" total=\"12\" />` (count progress); skip unsupported percentages",
-  "- Share: `<share unit=\"unit\" style=\"ring|bar\"><part label=\"Name\" value=\"Num\" sub=\"Note\" /></share>` (parts of a whole; write raw numbers so the card computes percentages)",
-  "- Trend: `<trend labels=\"Jan|Feb|Mar\" values=\"12|15|11\" unit=\"unit\" style=\"line|bar\" />` (one metric over time; write raw values so the card computes scales)",
-  "- Bars: `<bars unit=\"unit\" sort=\"desc\"><part label=\"Name\" value=\"Num\" sub=\"Note\" /></bars>` (compare independent numbers side by side without implying a whole)",
+  "- Progress: `<progress steps=\"Step 1|Step 2|Step 3\" current=\"2\" />` (step progress) or `<progress value=\"8\" total=\"12\" />` (count progress); do not invent percentages without data",
+  "- Share: `<share unit=\"unit\" style=\"ring|bar\"><part label=\"Name\" value=\"Num\" sub=\"Note\" /></share>` (parts of a whole; write raw numbers and let the card compute percentages; do not draw unsupported ratios)",
+  "- Trend: `<trend labels=\"Jan|Feb|Mar\" values=\"12|15|11\" unit=\"unit\" style=\"line|bar\" />` (one metric changing over time; write raw values and let the card compute scales)",
+  "- Bars: `<bars unit=\"unit\" sort=\"desc\"><part label=\"Name\" value=\"Num\" sub=\"Note\" /></bars>` (compare independent numbers side by side without implying a whole; write raw values)",
   "- Timeline: `<timeline><event time=\"Time\" title=\"What happened\" sub=\"Brief detail\" tone=\"success|warning|danger\" /></timeline>` (chronological sequence of events; use `<progress>` for fixed steps)",
   "- Callout: `<callout tone=\"info|success|warning|danger\" title=\"Title\">Content</callout>` (important notice or risk)",
   "- `<details><summary>Title</summary>…</details>` folds secondary details.",

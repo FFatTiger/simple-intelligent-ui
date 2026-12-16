@@ -1,8 +1,11 @@
+import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { GALLERY, DIAGRAM_EXAMPLES, DIAGRAM_GALLERY_IDS, DIAGRAM_GROUPS } from "../demo/gallery.js";
+import { GALLERY, DIAGRAM_EXAMPLES, DIAGRAM_GALLERY_IDS, DIAGRAM_GROUPS, isDiagramsHash } from "../demo/gallery.js";
 import { DEMO_EXAMPLES, DEMO_EXAMPLES_ZH } from "../demo/examples.js";
 import { LifecycleDemo } from "../demo/LifecycleDemo.js";
 import { classifyCard, parseReply, prepareCardActions, validateCard } from "../src/index.js";
@@ -200,4 +203,154 @@ it("renders the interactive lifecycle demo in both languages", () => {
     expect(html).toContain("editable");
     expect(html).toContain("d-lc-json");
   }
+});
+
+it("recognizes #diagrams hash while leaving other anchors untouched", () => {
+  expect(isDiagramsHash("#diagrams")).toBe(true);
+  expect(isDiagramsHash("#DIAGRAMS")).toBe(true);
+  expect(isDiagramsHash("diagrams")).toBe(true);
+  expect(isDiagramsHash("#gallery")).toBe(false);
+  expect(isDiagramsHash("#lifecycle")).toBe(false);
+  expect(isDiagramsHash("#top")).toBe(false);
+  expect(isDiagramsHash("")).toBe(false);
+});
+
+const WT_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const PLAYWRIGHT_PATH =
+  process.env.PLAYWRIGHT_CORE_PATH ||
+  resolve(WT_ROOT, "node_modules/playwright-core/index.mjs");
+const CHROME_PATH =
+  process.env.CHROME_PATH ||
+  [
+    "/usr/bin/google-chrome",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ].find(existsSync) ||
+  "/usr/bin/google-chrome";
+const MERMAID_DIST_PATH =
+  process.env.MERMAID_DIST ||
+  resolve(WT_ROOT, "node_modules/mermaid/dist/mermaid.min.js");
+const HAS_E2E_ENV =
+  existsSync(PLAYWRIGHT_PATH) &&
+  existsSync(CHROME_PATH) &&
+  existsSync(MERMAID_DIST_PATH);
+
+describe.skipIf(!HAS_E2E_ENV)("demo #diagrams direct navigation in Chrome", () => {
+  it("scrolls to the gallery, selects the Diagrams category, and preserves existing anchors", async () => {
+    const mermaidJs = readFileSync(MERMAID_DIST_PATH, "utf8");
+    const stylesCss = `${readFileSync(resolve(WT_ROOT, "styles.css"), "utf8")}\n${readFileSync(resolve(WT_ROOT, "demo/demo.css"), "utf8")}`;
+    const bundledTarget = resolve(WT_ROOT, "src/react/mermaid/bundled.ts");
+    const esbuildPath = resolve(WT_ROOT, "node_modules/esbuild/lib/main.js");
+    const esbuild = (await import(pathToFileURL(esbuildPath).href)) as {
+      build(opts: Record<string, unknown>): Promise<{ outputFiles: Array<{ text: string }> }>;
+    };
+
+    const bundled = await esbuild.build({
+      stdin: {
+        contents: `
+          import React from "react";
+          import { createRoot } from "react-dom/client";
+          import { App } from "./demo/App.tsx";
+          createRoot(document.getElementById("root")).render(<App />);
+        `,
+        resolveDir: WT_ROOT,
+        loader: "tsx",
+      },
+      bundle: true,
+      format: "esm",
+      jsx: "automatic",
+      define: { "process.env.NODE_ENV": '"production"' },
+      plugins: [
+        {
+          name: "inject-mermaid",
+          setup(build: { onLoad: (opts: { filter: RegExp }, cb: (args: { path: string }) => unknown) => void }) {
+            build.onLoad({ filter: /bundled\.ts$/ }, (args) => {
+              if (resolve(args.path) !== bundledTarget) return null;
+              return { contents: "export default window.__MERMAID_JS || '';", loader: "js" };
+            });
+          },
+        },
+      ],
+      write: false,
+    });
+    const appCode = bundled.outputFiles[0]!.text;
+
+    const pw = (await import(pathToFileURL(PLAYWRIGHT_PATH).href)) as {
+      chromium: { launch(opts: Record<string, unknown>): Promise<any> };
+    };
+    const server = createServer((req, res) => {
+      if (req.url === "/app.js") {
+        res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+        res.end(appCode);
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        `<!doctype html><html><head><meta charset="utf-8"><style>${stylesCss}</style></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>`,
+      );
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as AddressInfo;
+    const browser = await pw.chromium.launch({ executablePath: CHROME_PATH, headless: true });
+
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.addInitScript((js: string) => {
+        (window as any).__MERMAID_JS = js;
+      }, mermaidJs);
+
+      // 1. Cold load at /#diagrams scrolls to #gallery, selects Diagrams, and renders the first diagram tile.
+      await page.goto(`http://127.0.0.1:${port}/#diagrams`);
+      await page.waitForSelector("#gallery .d-subfilters");
+      await page.waitForSelector('#gallery .siu-mmd-stage > svg');
+
+      const directState = await page.evaluate(() => {
+        const gallery = document.getElementById("gallery")!;
+        const pressedFilter = gallery.querySelector('.d-filters button[aria-pressed="true"]')?.textContent?.trim();
+        const tileId = gallery.querySelector(".d-tile")?.getAttribute("data-gallery-id");
+        const top = gallery.getBoundingClientRect().top;
+        return { pressedFilter, tileId, scrolledToGallery: top >= -40 && top <= 120 };
+      });
+      expect(directState.pressedFilter).toMatch(/Diagrams|图示/);
+      expect(directState.tileId).toMatch(/^diagram-/);
+      expect(directState.scrolledToGallery).toBe(true);
+
+      // 2. Existing #lifecycle anchor still scrolls to #lifecycle and keeps Gallery on All (fresh load).
+      await page.goto("about:blank");
+      await page.goto(`http://127.0.0.1:${port}/#lifecycle`);
+      await page.waitForSelector("#lifecycle");
+      const lifecycleState = await page.evaluate(() => {
+        const lifecycle = document.getElementById("lifecycle")!;
+        const gallery = document.getElementById("gallery")!;
+        const pressedFilter = gallery.querySelector('.d-filters button[aria-pressed="true"]')?.textContent?.trim();
+        const top = lifecycle.getBoundingClientRect().top;
+        return {
+          pressedFilter,
+          hasSubfilters: Boolean(gallery.querySelector(".d-subfilters")),
+          scrolledToLifecycle: top >= -40 && top <= 120,
+        };
+      });
+      expect(lifecycleState.pressedFilter).toMatch(/^All|^全部/);
+      expect(lifecycleState.hasSubfilters).toBe(false);
+      expect(lifecycleState.scrolledToLifecycle).toBe(true);
+
+      // 3. Navigating to #diagrams via hashchange selects Diagrams and scrolls to #gallery.
+      await page.evaluate(() => {
+        location.hash = "#diagrams";
+      });
+      await page.waitForSelector("#gallery .d-subfilters");
+      const afterHashChange = await page.evaluate(() => {
+        const gallery = document.getElementById("gallery")!;
+        const pressedFilter = gallery.querySelector('.d-filters button[aria-pressed="true"]')?.textContent?.trim();
+        const tileId = gallery.querySelector(".d-tile")?.getAttribute("data-gallery-id");
+        const top = gallery.getBoundingClientRect().top;
+        return { pressedFilter, tileId, scrolledToGallery: top >= -40 && top <= 120 };
+      });
+      expect(afterHashChange.pressedFilter).toMatch(/Diagrams|图示/);
+      expect(afterHashChange.tileId).toMatch(/^diagram-/);
+      expect(afterHashChange.scrolledToGallery).toBe(true);
+    } finally {
+      await browser.close();
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  }, 45_000);
 });

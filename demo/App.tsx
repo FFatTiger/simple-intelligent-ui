@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardState } from "../src/index.js";
-import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
-import { DIAGRAM_GALLERY_IDS, DIAGRAM_GROUPS, GALLERY, type DiagramGroupId } from "./gallery.js";
+import { CardView, InlineCardMessage, preloadMermaid, ZH_CARD_MESSAGES } from "../src/react/index.js";
+import { DIAGRAM_GALLERY_IDS, DIAGRAM_GROUPS, GALLERY, isDiagramsHash, type DiagramGroupId } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
 import { LifecycleDemo } from "./LifecycleDemo.js";
 import { Logo, Preferences, useLang, useTheme } from "./Preferences.js";
@@ -129,6 +129,7 @@ const components = [...GALLERY, {
 }];
 
 const categoryKeys = ["all", "data", "layout", "forms", "media", "diagrams"] as const;
+const DIAGRAMS_CATEGORY_INDEX = categoryKeys.indexOf("diagrams");
 
 const categories = [
   components,
@@ -171,7 +172,11 @@ function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
   const [filter, setFilter] = useState(() => {
     const q = param("category")?.toLowerCase();
     const idx = q ? categoryKeys.indexOf(q as (typeof categoryKeys)[number]) : -1;
-    return idx >= 0 ? idx : 0;
+    if (idx >= 0) return idx;
+    if (typeof window !== "undefined" && isDiagramsHash(window.location.hash)) {
+      return DIAGRAMS_CATEGORY_INDEX;
+    }
+    return 0;
   });
   const [diagramGroup, setDiagramGroup] = useState<"all" | DiagramGroupId>(() => {
     const q = param("group")?.toLowerCase();
@@ -187,7 +192,11 @@ function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
     const qItem = param("item");
     const qCat = param("category")?.toLowerCase();
     const qGroup = param("group")?.toLowerCase();
-    const catIdx = qCat ? categoryKeys.indexOf(qCat as (typeof categoryKeys)[number]) : -1;
+    const catIdx = qCat
+      ? categoryKeys.indexOf(qCat as (typeof categoryKeys)[number])
+      : typeof window !== "undefined" && isDiagramsHash(window.location.hash)
+        ? DIAGRAMS_CATEGORY_INDEX
+        : -1;
     let pool = catIdx >= 0 ? categories[catIdx] : components;
     if (catIdx >= 0 && categoryKeys[catIdx] === "diagrams" && DIAGRAM_GROUPS.some(g => g.id === qGroup)) {
       pool = pool.filter(item => "diagramGroup" in item && item.diagramGroup === qGroup);
@@ -197,6 +206,22 @@ function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
   const [grid, setGrid] = useState(() => param("view") === "grid");
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const onHashChange = () => {
+      if (!isDiagramsHash(window.location.hash)) return;
+      setOpen(false);
+      setFilter(DIAGRAMS_CATEGORY_INDEX);
+      setDiagramGroup("all");
+      setSelected((prev) =>
+        categories[DIAGRAMS_CATEGORY_INDEX].includes(prev)
+          ? prev
+          : categories[DIAGRAMS_CATEGORY_INDEX][0],
+      );
+      document.getElementById("gallery")?.scrollIntoView({ behavior: "instant" });
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
   function filterBy(index: number) {
     setOpen(false);
     setFilter(index);
@@ -336,10 +361,29 @@ export function App() {
   const [theme, toggleTheme] = useTheme();
   const [lang, setLang] = useLang();
   const s = T[lang];
+  // Preload the Mermaid engine and sandboxed iframe during browser idle time.
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const id = win.requestIdleCallback(() => {
+        void preloadMermaid();
+      }, { timeout: 2000 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      void preloadMermaid();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, []);
   // On a cold load, native fragment navigation can run before React creates the sections.
   useEffect(() => {
     const id = location.hash.slice(1);
-    if (id) document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
+    if (!id) return;
+    const targetId = isDiagramsHash(id) ? "gallery" : id;
+    document.getElementById(targetId)?.scrollIntoView({ behavior: "instant" });
   }, []);
   return (
     <div className="d-page" id="top">

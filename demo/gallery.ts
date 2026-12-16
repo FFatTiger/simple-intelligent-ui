@@ -403,6 +403,10 @@ GALLERY.push(
 
 export const DIAGRAM_GALLERY_IDS: string[] = DIAGRAM_EXAMPLES.map((item) => item.id);
 
+export function isDiagramsHash(hash: string): boolean {
+  return hash.replace(/^#/, "").toLowerCase() === "diagrams";
+}
+
 GALLERY.push(
   ...DIAGRAM_EXAMPLES.map((item): GalleryItem => ({
     id: item.id,

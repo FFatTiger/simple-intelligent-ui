@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { resolveCardMotion, type CardMotion } from "../src/react/index.js";
+import { preloadMermaid, resolveCardMotion, type CardMotion } from "../src/react/index.js";
+import { hasMermaidFence } from "../src/react/mermaid/fences.js";
 import { parseReply } from "../src/index.js";
 import { playbackOffsets, SCENE_GROUPS, type DemoExample } from "./examples.js";
 import { Reply, useCardRecords, type EventEntry } from "./reply.js";
@@ -9,7 +10,20 @@ import { T, param, type Lang, type Strings } from "./strings.js";
 const queue = ["live-calc", "stats", "mermaid-flow", "computed-trend", "mermaid-card", "walkthrough", "logs", "mermaid-sequence", "study", "compare", "care"];
 const extras = SCENE_GROUPS.flatMap(group => group.scenes.map(([id]) => id)).filter(id => !queue.includes(id));
 const holdMs = 2000;
+const MERMAID_WAIT_MS = 10_000;
 const streamShare = 0.62;
+
+function waitForMermaidReady(maxWaitMs = MERMAID_WAIT_MS): Promise<void> {
+  let timer: number | undefined;
+  return Promise.race([
+    preloadMermaid(),
+    new Promise<void>((resolve) => {
+      timer = window.setTimeout(resolve, maxWaitMs);
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) window.clearTimeout(timer);
+  });
+}
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const initial = queue.concat(extras).find(id => id === param("example"));
 const streamOnLoad = !motion.matches && param("still") !== "1" && (!location.hash || location.hash === "#top");
@@ -209,9 +223,24 @@ export function Playground({ lang, editor }: { lang: Lang; editor?: MotionEditor
 
   useEffect(() => {
     if (!holding) return;
-    const timer = window.setTimeout(() => choose(queue[next]), holdMs);
-    return () => clearTimeout(timer);
-  }, [holding, next, choose, cards.generation]);
+    let cancelled = false;
+    const nextId = queue[next];
+    const nextExample = T[lang].examples.find(e => e.id === nextId);
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (nextExample && animated && !motion.matches && hasMermaidFence(nextExample.reply)) {
+        void waitForMermaidReady().then(() => {
+          if (!cancelled) choose(nextId);
+        });
+      } else {
+        choose(nextId);
+      }
+    }, holdMs);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [holding, next, choose, lang, animated, cards.generation]);
 
   useEffect(() => {
     const stop = () => { setAuto(false); finish(); };

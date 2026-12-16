@@ -2,7 +2,7 @@
 
 Lightweight inline semantic cards for AI chat streams.
 
-[Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [Diagrams](https://ffattiger.github.io/simple-intelligent-ui/#diagrams) · [Lifecycle](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle) · [Motion](https://ffattiger.github.io/simple-intelligent-ui/motion.html) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
+[Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [Lifecycle](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle) · [Motion](https://ffattiger.github.io/simple-intelligent-ui/motion.html) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-streaming-dark.webp">
@@ -138,7 +138,10 @@ You should see a card between two text blocks. Change a field and press the acti
 
 ### Mermaid diagrams in chat
 
-Browse all supported diagram families in the [live Mermaid diagrams gallery](https://ffattiger.github.io/simple-intelligent-ui/#diagrams).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/mermaid-dark.webp">
+  <img src="docs/media/mermaid-light.webp" alt="A Mermaid flowchart grows progressively inside a streaming chat reply, then opens in the interactive viewer to switch between Code and Diagram tabs before closing.">
+</picture>
 
 Mermaid diagrams are enabled by default in `<InlineCardMessage />` and `<CardView />`—existing integrations get support by upgrading `simple-intelligent-ui` with no extra setup or CSS import. The bundled Mermaid 12.4.1 runtime is code-split and lazy-loaded inside a sandboxed iframe only when a reply actually contains a fenced `mermaid` block; ordinary chat messages never download or parse it.
 

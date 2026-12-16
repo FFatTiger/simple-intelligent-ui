@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - **Behavior change**: Built-in card overlay buttons (`Source` and `View diagram`) on rendered Mermaid diagrams are now hidden by default (`controls: false`), since clicking or pressing Enter/Space on the diagram opens the viewer directly. To restore the card-level buttons, pass `mermaid={{ controls: true }}` to `InlineCardMessage`, `CardView`, or `CardThemeProvider`, or `controls={true}` to `MermaidDiagram` / `MermaidMarkdown`. Host-provided `sourceControl` actions and render-failure source fallbacks are unaffected.
 - Redesigned `MermaidViewer`:
-  - Single-row header with title (or `"Diagram"` / `"图示"` when untitled), segmented **Diagram / Code** switcher, and close button at uniform height (`36px` desktop, `44px` mobile) without vertical separators.
+  - Single-row header showing the diagram title when present (left blank when untitled, while keeping `"Diagram"` / `"图示"` as the dialog's `aria-label`), segmented **Diagram / Code** switcher, and close button at uniform height (`36px` desktop, `44px` mobile) without vertical separators.
   - Floating bottom zoom pill (`−` / `%` / `+`) with equal-width buttons where clicking the percentage toggles between Fit and `100%`.
   - Scrollable monospace **Code** tab showing the diagram source with a top-right **Copy** / **Copied** button.
   - Edge-to-edge `100dvh` full-screen layout with safe-area insets on viewports narrower than `640px`, and a centered `<=960px` × `80vh` dialog on desktop.

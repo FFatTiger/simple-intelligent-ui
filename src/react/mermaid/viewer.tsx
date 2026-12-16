@@ -523,7 +523,8 @@ export function MermaidViewer({
 
   if (typeof document === "undefined") return null;
 
-  const heading = title || msg.diagram;
+  const visibleTitle = title?.trim() || "";
+  const dialogLabel = visibleTitle || msg.diagram;
   const isFit = zoom === null;
   const displayPercent = `${Math.round(currentScale * 100)}%`;
   const stageWidth =
@@ -537,7 +538,7 @@ export function MermaidViewer({
       className="siu-mmd-viewer"
       role="dialog"
       aria-modal="true"
-      aria-label={heading}
+      aria-label={dialogLabel}
       data-theme={dark ? "dark" : "light"}
       onKeyDown={handleKeyDown}
       onClick={(e) => {
@@ -546,13 +547,13 @@ export function MermaidViewer({
     >
       <div className="siu-mmd-viewer-card">
         <header className="siu-mmd-viewer-head">
-          <div className="siu-mmd-viewer-title">{heading}</div>
+          {visibleTitle ? <div className="siu-mmd-viewer-title">{visibleTitle}</div> : null}
           <div className="siu-mmd-viewer-actions">
             {hasSource ? (
               <div
                 className="siu-mmd-seg"
                 role="tablist"
-                aria-label={heading}
+                aria-label={dialogLabel}
                 onKeyDown={handleTabKeyDown}
               >
                 <button

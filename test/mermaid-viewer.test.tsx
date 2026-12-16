@@ -39,6 +39,7 @@ describe("MermaidViewer stylesheet structure", () => {
     expect(css).toContain("grid-template-columns: repeat(3, 56px);");
     expect(css).toContain(".siu-mmd-viewer-code");
     expect(css).toContain(".siu-mmd-copy-btn");
+    expect(css).toMatch(/\.siu-mmd-viewer-actions\s*\{[^}]*margin-left:\s*auto;/);
     expect(css).not.toContain(".siu-mmd-vsep");
     expect(css).toContain("animation: none;");
   });
@@ -225,10 +226,15 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
       });
 
       const zhViewerState = await page.evaluate(() => {
+        const dialog = document.querySelector('.siu-mmd-viewer[role="dialog"]')!;
         const card = document.querySelector(".siu-mmd-viewer-card")!;
-        const title = document.querySelector(".siu-mmd-viewer-title")!.textContent;
+        const head = document.querySelector(".siu-mmd-viewer-head")!;
+        const titleEl = document.querySelector(".siu-mmd-viewer-title");
+        const actions = document.querySelector(".siu-mmd-viewer-actions")!;
         const seg = document.querySelector(".siu-mmd-seg")!;
         const closeBtn = document.querySelector(".siu-mmd-vbtn-close")!;
+        const headRect = head.getBoundingClientRect();
+        const actionsRect = actions.getBoundingClientRect();
         const tabs = Array.from(document.querySelectorAll('.siu-mmd-seg [role="tab"]')).map((el) => ({
           text: el.textContent,
           selected: el.getAttribute("aria-selected"),
@@ -239,7 +245,11 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
           width: Math.round(el.getBoundingClientRect().width),
         }));
         return {
-          title,
+          titleText: titleEl?.textContent ?? null,
+          dialogAriaLabel: dialog.getAttribute("aria-label"),
+          actionsRightAligned:
+            actionsRect.left > headRect.left + headRect.width / 2 &&
+            Math.abs(headRect.right - actionsRect.right) <= 20,
           cardWidth: Math.round(card.getBoundingClientRect().width),
           cardHeight: Math.round(card.getBoundingClientRect().height),
           segHeight: Math.round(seg.getBoundingClientRect().height),
@@ -252,7 +262,9 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
         };
       });
 
-      expect(zhViewerState.title).toBe("图示");
+      expect(zhViewerState.titleText).toBeNull();
+      expect(zhViewerState.dialogAriaLabel).toBe("图示");
+      expect(zhViewerState.actionsRightAligned).toBe(true);
       expect(zhViewerState.cardWidth).toBeLessThanOrEqual(960);
       expect(zhViewerState.cardHeight).toBeLessThanOrEqual(720);
       expect(zhViewerState.segHeight).toBe(36);
@@ -349,8 +361,11 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
       await page.focus("#case-en-default .siu-mmd-entry");
       await page.keyboard.press("Space");
       await page.waitForSelector('.siu-mmd-viewer[role="dialog"]');
-      const enDefaultTitle = await page.textContent(".siu-mmd-viewer-title");
-      expect(enDefaultTitle).toBe("Diagram");
+      const enDefaultState = await page.evaluate(() => ({
+        title: document.querySelector(".siu-mmd-viewer-title")?.textContent ?? null,
+        ariaLabel: document.querySelector('.siu-mmd-viewer[role="dialog"]')?.getAttribute("aria-label"),
+      }));
+      expect(enDefaultState).toEqual({ title: null, ariaLabel: "Diagram" });
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.querySelector(".siu-mmd-viewer"));
 
@@ -359,9 +374,14 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
       await page.waitForSelector('.siu-mmd-viewer[role="dialog"]');
       const enTitleAndTabs = await page.evaluate(() => ({
         title: document.querySelector(".siu-mmd-viewer-title")?.textContent,
+        ariaLabel: document.querySelector('.siu-mmd-viewer[role="dialog"]')?.getAttribute("aria-label"),
         tabs: Array.from(document.querySelectorAll('.siu-mmd-seg [role="tab"]')).map((el) => el.textContent),
       }));
-      expect(enTitleAndTabs).toEqual({ title: "Order Flow", tabs: ["Diagram", "Code"] });
+      expect(enTitleAndTabs).toEqual({
+        title: "Order Flow",
+        ariaLabel: "Order Flow",
+        tabs: ["Diagram", "Code"],
+      });
 
       // 9. Mobile viewport (< 640px): full screen 100dvh, >= 44px header touch targets, single row
       await page.setViewportSize({ width: 390, height: 844 });
@@ -412,4 +432,160 @@ describe.skipIf(!HAS_E2E_ENV)("MermaidDiagram controls and redesigned MermaidVie
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }
   }, 45_000);
+
+  it("omits header title text when untitled while preserving dialog aria-label", async () => {
+    const stylesCss = readFileSync(resolve(WT_ROOT, "styles.css"), "utf8");
+    const esbuildPath = resolve(WT_ROOT, "node_modules/esbuild/lib/main.js");
+    const esbuild = (await import(pathToFileURL(esbuildPath).href)) as {
+      build(opts: Record<string, unknown>): Promise<{ outputFiles: Array<{ text: string }> }>;
+    };
+
+    const harnessSource = `
+      import React, { useState } from "react";
+      import { createRoot } from "react-dom/client";
+      import { MermaidViewer } from "./src/react/mermaid/viewer.tsx";
+
+      const sampleSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      sampleSvg.setAttribute("id", "sample-mmd");
+      sampleSvg.setAttribute("viewBox", "0 0 320 180");
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("width", "320");
+      rect.setAttribute("height", "180");
+      sampleSvg.appendChild(rect);
+
+      function Harness() {
+        const [cfg, setCfg] = useState({ lang: "zh", title: undefined });
+        window.__setViewerConfig = setCfg;
+        return (
+          <MermaidViewer
+            svg={sampleSvg}
+            source={"flowchart LR\\n  A --> B"}
+            title={cfg.title}
+            dark={false}
+            lang={cfg.lang}
+            trigger={null}
+            onClose={() => {}}
+          />
+        );
+      }
+
+      createRoot(document.getElementById("root")).render(<Harness />);
+    `;
+
+    const bundled = await esbuild.build({
+      stdin: { contents: harnessSource, resolveDir: WT_ROOT, loader: "tsx" },
+      bundle: true,
+      format: "esm",
+      jsx: "automatic",
+      define: { "process.env.NODE_ENV": '"production"' },
+      write: false,
+    });
+    const appCode = bundled.outputFiles[0]!.text;
+
+    const pw = (await import(pathToFileURL(PLAYWRIGHT_PATH).href)) as {
+      chromium: { launch(opts: Record<string, unknown>): Promise<any> };
+    };
+
+    const server = createServer((req, res) => {
+      if (req.url === "/app.js") {
+        res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+        res.end(appCode);
+        return;
+      }
+      if (req.url === "/styles.css") {
+        res.writeHead(200, { "content-type": "text/css; charset=utf-8" });
+        res.end(stylesCss);
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div></body></html>',
+      );
+    });
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+    const { port } = server.address() as AddressInfo;
+
+    const browser = await pw.chromium.launch({ executablePath: CHROME_PATH, headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.addScriptTag({ type: "module", url: `http://127.0.0.1:${port}/app.js` });
+      await page.waitForSelector('.siu-mmd-viewer[role="dialog"]');
+
+      const readHeaderState = () =>
+        page.evaluate(() => {
+          const dialog = document.querySelector('.siu-mmd-viewer[role="dialog"]')!;
+          const head = document.querySelector(".siu-mmd-viewer-head")!;
+          const titleEl = document.querySelector(".siu-mmd-viewer-title");
+          const actions = document.querySelector(".siu-mmd-viewer-actions")!;
+          const headRect = head.getBoundingClientRect();
+          const actionsRect = actions.getBoundingClientRect();
+          return {
+            hasTitleEl: Boolean(titleEl),
+            titleText: titleEl?.textContent ?? "",
+            headText: head.textContent?.trim() ?? "",
+            dialogAriaLabel: dialog.getAttribute("aria-label"),
+            tablistAriaLabel: document.querySelector('.siu-mmd-seg[role="tablist"]')?.getAttribute("aria-label"),
+            actionsRightAligned:
+              actionsRect.left > headRect.left + headRect.width / 3 &&
+              Math.abs(headRect.right - actionsRect.right) <= 20,
+          };
+        });
+
+      // Untitled ZH: no title element in header (only tab labels), dialog still named "图示"
+      expect(await readHeaderState()).toEqual({
+        hasTitleEl: false,
+        titleText: "",
+        headText: "图示代码",
+        dialogAriaLabel: "图示",
+        tablistAriaLabel: "图示",
+        actionsRightAligned: true,
+      });
+
+      // Mobile untitled ZH: actions stay right-aligned with left side blank
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect((await readHeaderState()).actionsRightAligned).toBe(true);
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      // Untitled EN: no title element in header, dialog still named "Diagram"
+      await page.evaluate(() => (window as any).__setViewerConfig({ lang: "en", title: undefined }));
+      await page.waitForFunction(
+        () => document.querySelector('.siu-mmd-viewer[role="dialog"]')?.getAttribute("aria-label") === "Diagram",
+      );
+      expect(await readHeaderState()).toEqual({
+        hasTitleEl: false,
+        titleText: "",
+        headText: "DiagramCode",
+        dialogAriaLabel: "Diagram",
+        tablistAriaLabel: "Diagram",
+        actionsRightAligned: true,
+      });
+
+      // Whitespace-only title is also treated as untitled
+      await page.evaluate(() => (window as any).__setViewerConfig({ lang: "en", title: "   " }));
+      expect(await readHeaderState()).toEqual({
+        hasTitleEl: false,
+        titleText: "",
+        headText: "DiagramCode",
+        dialogAriaLabel: "Diagram",
+        tablistAriaLabel: "Diagram",
+        actionsRightAligned: true,
+      });
+
+      // Explicit title appears on the left and is used as dialog aria-label
+      await page.evaluate(() => (window as any).__setViewerConfig({ lang: "en", title: "Release Pipeline" }));
+      await page.waitForFunction(() => document.querySelector(".siu-mmd-viewer-title")?.textContent === "Release Pipeline");
+      expect(await readHeaderState()).toEqual({
+        hasTitleEl: true,
+        titleText: "Release Pipeline",
+        headText: "Release PipelineDiagramCode",
+        dialogAriaLabel: "Release Pipeline",
+        tablistAriaLabel: "Release Pipeline",
+        actionsRightAligned: true,
+      });
+    } finally {
+      await browser.close();
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  }, 30_000);
 });

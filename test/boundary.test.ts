@@ -82,6 +82,7 @@ describe("package import boundaries", () => {
             spec === "vitest" ||
             spec === "react" ||
             spec === "react-dom" ||
+            spec === "react-dom/client" ||
             spec === "react-dom/server" ||
             spec.startsWith("node:");
           expect(allowed, `${relFile} has disallowed external import "${spec}"`).toBe(true);

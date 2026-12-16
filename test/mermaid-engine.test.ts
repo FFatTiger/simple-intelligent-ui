@@ -684,6 +684,52 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
         expect(item.textCount).toBeGreaterThan(0);
       }
 
+      // 4b. Render all templates from references/mermaid.md and references/mermaid-zh.md in Chrome
+      const refTemplates = [
+        ["en", readFileSync(resolve(WT_ROOT, "skills/simple-intelligent-ui/references/mermaid.md"), "utf8")],
+        ["zh", readFileSync(resolve(WT_ROOT, "skills/simple-intelligent-ui/references/mermaid-zh.md"), "utf8")],
+      ].flatMap(([lang, md]) =>
+        Array.from(md.matchAll(/```mermaid\n([\s\S]*?)```/g), (m, i) => ({
+          id: `ref-${lang}-${i}`,
+          dark: lang === "en",
+          source: m[1]!.trim(),
+        })),
+      );
+      expect(refTemplates.length).toBeGreaterThanOrEqual(40);
+      const refRender = await page.evaluate(
+        async ({
+          mermaidJs,
+          templates,
+        }: {
+          mermaidJs: string;
+          templates: ReadonlyArray<{ id: string; dark: boolean; source: string }>;
+        }) => {
+          const w = window as any;
+          const engine = w.__createMermaidEngine(async () => mermaidJs);
+          const out: Array<{ id: string; ok: boolean; family?: string; textCount?: number; err?: string }> = [];
+          for (const t of templates) {
+            try {
+              const r = await engine.render(t.source, { dark: t.dark, id: t.id });
+              out.push({
+                id: t.id,
+                ok: true,
+                family: r.family,
+                textCount: r.svg.querySelectorAll("text").length,
+              });
+            } catch (e: any) {
+              out.push({ id: t.id, ok: false, err: `${e?.code ?? "err"}:${e?.message ?? e}` });
+            }
+          }
+          engine.dispose();
+          return out;
+        },
+        { mermaidJs, templates: refTemplates },
+      );
+      for (const item of refRender) {
+        expect(item.ok, `${item.id} failed: ${item.err}`).toBe(true);
+        expect(item.textCount ?? 0, `${item.id} missing text`).toBeGreaterThan(0);
+      }
+
       // 5. Loader failure recovery
       const loaderRecovery = await page.evaluate(async (mermaidJs: string) => {
         const w = window as any;

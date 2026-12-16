@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CARD_ICONS, parseReply, classifyCard, cardSegmentCanActivate, validateCard } from "../src/index.ts";
+import { validateDiagramSource } from "../src/react/mermaid/engine-limits.ts";
+import { prepareSankey } from "../src/react/mermaid/sankey.ts";
 import {
   CARD_CHEATSHEET_EN,
   CARD_CHEATSHEET_ZH,
@@ -66,7 +69,6 @@ describe("simple-intelligent-ui/prompt", () => {
     });
   }
 });
-import {readdirSync,readFileSync} from 'node:fs'
 it('ships one bilingual skill with byte-exact guide bodies, concise outer Mermaid summary, and neutral prompts',()=>{
  const dir='skills/simple-intelligent-ui'
  const files=readdirSync('.',{recursive:true,encoding:'utf8'}).filter(x=>!x.startsWith('node_modules/') && /(^|\/)SKILL.md$/.test(x))
@@ -103,10 +105,102 @@ it('ships one bilingual skill with byte-exact guide bodies, concise outer Mermai
  expect(getMermaidGuide('zh', { mermaid: false })).toBe('')
  expect(getMermaidGuide('en', { mermaid: false })).toBe('')
 
- // Bilingual outer guide section structure matches
+ // Bilingual outer guide and Mermaid reference section structure matches
  const h2 = (s: string) => s.match(/^## .+$/gm) ?? []
+ const h3 = (s: string) => s.match(/^### .+$/gm) ?? []
  expect(h2(CARD_GUIDE_ZH).length).toBe(h2(CARD_GUIDE_EN).length)
  expect(h2(getCardGuide('zh', { mermaid: false })).length).toBe(h2(getCardGuide('en', { mermaid: false })).length)
+ expect(h2(MERMAID_GUIDE_ZH).length).toBe(h2(MERMAID_GUIDE_EN).length)
+ expect(h3(MERMAID_GUIDE_ZH).length).toBe(h3(MERMAID_GUIDE_EN).length)
 
  for(const text of [CARD_GUIDE_EN,CARD_GUIDE_ZH,CARD_CHEATSHEET_EN,CARD_CHEATSHEET_ZH,MERMAID_GUIDE_EN,MERMAID_GUIDE_ZH,MERMAID_SUMMARY_EN,MERMAID_SUMMARY_ZH])expect(text).not.toMatch(/hob|ask_user|send_card|web\/src/i)
 })
+
+function extractMermaidBlocks(markdown: string): string[] {
+  return Array.from(markdown.matchAll(/```mermaid\n([\s\S]*?)```/g), (m) => m[1]!.trim());
+}
+
+describe("Mermaid reference templates", () => {
+  const refFiles = [
+    ["en", "skills/simple-intelligent-ui/references/mermaid.md"],
+    ["zh", "skills/simple-intelligent-ui/references/mermaid-zh.md"],
+  ] as const;
+
+  let mermaidApi: {
+    initialize(cfg: Record<string, unknown>): void;
+    parse(text: string): Promise<{ diagramType?: string } | false | void>;
+  };
+
+  let restoreDomPurify: (() => void) | undefined;
+
+  beforeAll(async () => {
+    // DOMPurify exports a window-less factory in Node; provide minimal passthrough
+    // methods so Mermaid's grammar parsers can run without a browser DOM.
+    const dpMod = await import("dompurify");
+    const dp = dpMod.default as unknown as Record<string, unknown>;
+    const saved = {
+      addHook: dp.addHook,
+      removeAllHooks: dp.removeAllHooks,
+      sanitize: dp.sanitize,
+    };
+    if (typeof dp.addHook !== "function") {
+      dp.addHook = () => {};
+      dp.removeAllHooks = () => {};
+      dp.sanitize = (input: unknown) => String(input);
+      restoreDomPurify = () => {
+        for (const [k, v] of Object.entries(saved)) {
+          if (v === undefined) delete dp[k];
+          else dp[k] = v;
+        }
+      };
+    }
+
+    const mod = await import("mermaid");
+    mermaidApi = mod.default as typeof mermaidApi;
+    mermaidApi.initialize({
+      startOnLoad: false,
+      suppressErrorRendering: true,
+      securityLevel: "strict",
+    });
+  });
+
+  afterAll(() => {
+    restoreDomPurify?.();
+  });
+
+  const blocksByLocale = refFiles.map(([locale, filePath]) => ({
+    locale,
+    filePath,
+    blocks: extractMermaidBlocks(readFileSync(filePath, "utf8")),
+  }));
+
+  it("keeps identical template counts and diagram-family order across en and zh references", () => {
+    const [en, zh] = blocksByLocale;
+    expect(en!.blocks.length).toBeGreaterThanOrEqual(20);
+    expect(zh!.blocks.length).toBe(en!.blocks.length);
+    const firstToken = (src: string) => src.split(/\s+/)[0];
+    expect(zh!.blocks.map(firstToken)).toEqual(en!.blocks.map(firstToken));
+  });
+
+  it("rejects genuinely invalid Mermaid syntax with mermaid.parse", async () => {
+    await expect(mermaidApi.parse("flowchart TD\nA --> --> B")).rejects.toThrow();
+  });
+
+  for (const { locale, filePath, blocks } of blocksByLocale) {
+    const cases = blocks.map((source, index) => [index, source.split("\n")[0]!, source] as const);
+    it.each(cases)(
+      `${locale} (${filePath}) template #%i (%s) passes validateDiagramSource and mermaid.parse`,
+      async (_index, _header, source) => {
+        const validated = validateDiagramSource(source);
+        expect(validated).toBe(source);
+        const prepared = prepareSankey(validated);
+        const parsed = await mermaidApi.parse(prepared.source);
+        expect(parsed).toBeTruthy();
+        if (parsed && typeof parsed === "object" && "diagramType" in parsed) {
+          expect(parsed.diagramType).toBeTruthy();
+          expect(parsed.diagramType).not.toBe("error");
+        }
+      },
+    );
+  }
+});

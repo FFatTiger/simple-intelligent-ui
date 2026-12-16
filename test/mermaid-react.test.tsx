@@ -22,6 +22,7 @@ import {
   MermaidMarkdown,
   type MermaidLoader,
 } from "../src/react/mermaid/index.js";
+import { getMermaidMessages } from "../src/react/mermaid/messages.js";
 
 const unusedLoader: MermaidLoader = async () => {
   throw new Error("loadMermaid must not run during SSR or plain-text markdown");
@@ -47,6 +48,17 @@ describe("mermaid package exports and css", () => {
     expect(css).toContain('[data-theme="dark"]');
     expect(css).toContain("@media (max-width: 520px)");
     expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+  });
+
+  it("exports bilingual viewer messages without unused legacy keys", () => {
+    const en = getMermaidMessages("en") as unknown as Record<string, string>;
+    const zh = getMermaidMessages("zh") as unknown as Record<string, string>;
+    expect(en).toMatchObject({ diagram: "Diagram", code: "Code", copy: "Copy", copied: "Copied" });
+    expect(zh).toMatchObject({ diagram: "图示", code: "代码", copy: "复制", copied: "已复制" });
+    for (const removed of ["viewerLabel", "fit", "actualSize"]) {
+      expect(en[removed]).toBeUndefined();
+      expect(zh[removed]).toBeUndefined();
+    }
   });
 });
 

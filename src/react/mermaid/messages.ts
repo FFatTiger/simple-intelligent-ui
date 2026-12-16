@@ -13,9 +13,6 @@ export interface MermaidMessages {
   copy: string;
   copied: string;
   toggleZoom: string;
-  viewerLabel: string;
-  fit: string;
-  actualSize: string;
   zoomOut: string;
   zoomIn: string;
   closeViewer: string;
@@ -36,9 +33,6 @@ const EN_MESSAGES: MermaidMessages = {
   copy: "Copy",
   copied: "Copied",
   toggleZoom: "Toggle fit and 100%",
-  viewerLabel: "Diagram viewer",
-  fit: "Fit",
-  actualSize: "100%",
   zoomOut: "Zoom out",
   zoomIn: "Zoom in",
   closeViewer: "Close",
@@ -59,9 +53,6 @@ const ZH_MESSAGES: MermaidMessages = {
   copy: "复制",
   copied: "已复制",
   toggleZoom: "切换适配与 100%",
-  viewerLabel: "图表查看器",
-  fit: "适配",
-  actualSize: "原尺寸",
   zoomOut: "缩小",
   zoomIn: "放大",
   closeViewer: "关闭",

@@ -143,6 +143,7 @@ Mermaid diagrams are enabled by default in `<InlineCardMessage />` and `<CardVie
 - **Bare ` ```mermaid ` blocks** in reply text render directly as standalone `.hc` cards (bubble → card → bubble) without shifting `records` or `onAction` indices for `<card>` blocks. Only unindented fences are diagrams; a fence indented inside a list item stays an ordinary code block.
 - **Inside `<card title="…">`** wraps the diagram with a card header, notes, metrics, or action buttons.
 - **Opt out or override**: pass `mermaid={false}` to `InlineCardMessage` or `CardView`, or `value={{ mermaid: false }}` to `CardThemeProvider` to disable built-in rendering. Pass `mermaid={{ loadMermaid }}` instead to supply your own self-hosted Mermaid bundle.
+- **Card overlay buttons (`controls`)**: clicking a rendered diagram (or pressing Enter/Space) opens the full viewer, which includes both the interactive diagram and a copyable **Code** tab. Because the diagram itself opens the viewer, the built-in Source and View buttons on the card are hidden by default (`controls: false`). Pass `mermaid={{ controls: true }}` to `InlineCardMessage`, `CardView`, or `CardThemeProvider` (or `controls={true}` to `MermaidDiagram` / `MermaidMarkdown`) to show those card-level buttons. Host-supplied `sourceControl` buttons and render-failure source fallbacks always render regardless of `controls`.
 - **Delivering the Mermaid prompt reference**: the cheatsheet and guide tell the model to consult `references/mermaid.md` (or `references/mermaid-zh.md`) before drawing its first diagram or using a less common diagram family. Give the model `getMermaidGuide(locale)` either by shipping the `references/mermaid*.md` files inside your agent's skill directory (matching the path in the cheatsheet) or by exposing a small tool that returns `getMermaidGuide(locale)`. If your host only injects `getCardCheatsheet()` into the system prompt and does not provide the reference file or tool, pass `{ mermaid: false }` to `getCardCheatsheet(locale, { mermaid: false })` and `getCardGuide(locale, { mermaid: false })`.
 
 ```tsx
@@ -151,6 +152,9 @@ import "simple-intelligent-ui/styles.css";
 
 // Works out of the box for both bare ```mermaid blocks and <card> blocks:
 <InlineCardMessage text={reply} streaming={streaming} />;
+
+// Optionally show the built-in card-level Source / View buttons:
+<InlineCardMessage text={reply} mermaid={{ controls: true }} />;
 
 // Disable globally (or per message / per card) when needed:
 <CardThemeProvider value={{ mermaid: false }}>

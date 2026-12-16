@@ -28,20 +28,19 @@ const unusedLoader: MermaidLoader = async () => {
 };
 
 describe("mermaid package exports and css", () => {
-  it("exports ./mermaid and ./mermaid.css and marks mermaid.css in sideEffects and files", () => {
+  it("exports ./mermaid without a separate mermaid stylesheet entry", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
     expect(pkg.exports["./mermaid"]).toEqual({
       types: "./dist/react/mermaid/index.d.ts",
       import: "./dist/react/mermaid/index.js",
     });
-    expect(pkg.exports["./mermaid.css"]).toBe("./mermaid.css");
-    expect(pkg.sideEffects).toContain("./mermaid.css");
-    expect(pkg.files).toContain("mermaid.css");
+    expect(pkg.exports["./mermaid.css"]).toBeUndefined();
+    expect(pkg.files).not.toContain("mermaid.css");
     expect(pkg.dependencies).toBeUndefined();
   });
 
-  it("ships optional standalone mermaid.css supporting light/dark, 320px mobile, and reduced-motion", () => {
-    const css = readFileSync(new URL("../mermaid.css", import.meta.url), "utf8");
+  it("styles.css carries the Mermaid styles for light/dark, 320px mobile, and reduced-motion", () => {
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     expect(css).toContain(".siu-mmd");
     expect(css).toContain(".siu-mmd-stage");
     expect(css).toContain(".siu-mmd-viewer");
@@ -238,10 +237,9 @@ describe("MermaidDiagram & MermaidMarkdown SSR and integration", () => {
 
 
 describe("default-on Mermaid integration and bare-fence cards", () => {
-  it("syncs mermaid.css into styles.css and styles.layer.css for zero-config upgrades", () => {
-    const mmdCss = readFileSync(new URL("../mermaid.css", import.meta.url), "utf8").trim();
+  it("keeps Mermaid styles in styles.css for zero-config upgrades", () => {
     const mainCss = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-    expect(mainCss).toContain(mmdCss);
+    expect(mainCss).toContain(".siu-mmd-stage");
     expect(mainCss).toContain(".hc > .hc-elements:first-child { margin-top: 0; }");
   });
 

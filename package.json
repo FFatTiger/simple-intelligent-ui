@@ -26,8 +26,7 @@
   "types": "./dist/index.d.ts",
   "sideEffects": [
     "./styles.css",
-    "./styles.layer.css",
-    "./mermaid.css"
+    "./styles.layer.css"
   ],
   "exports": {
     ".": {
@@ -47,14 +46,12 @@
       "import": "./dist/prompt/index.js"
     },
     "./styles.css": "./styles.css",
-    "./styles.layer.css": "./styles.layer.css",
-    "./mermaid.css": "./mermaid.css"
+    "./styles.layer.css": "./styles.layer.css"
   },
   "files": [
     "dist",
     "styles.css",
     "styles.layer.css",
-    "mermaid.css",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",

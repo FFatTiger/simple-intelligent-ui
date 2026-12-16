@@ -132,7 +132,6 @@ You should see a card between two text blocks. Change a field and press the acti
 | `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
 | `simple-intelligent-ui/react` | `CardView`, `InlineCardMessage`, bundled icons, default messages (`DEFAULT_CARD_MESSAGES`, `ZH_CARD_MESSAGES`) | `react`, `react-dom` (peer) |
 | `simple-intelligent-ui/mermaid` | `MermaidDiagram`, `MermaidMarkdown`, `defaultLoadMermaid` (lazy-loaded by default from `/react`) | `react`, `react-dom` (peer) |
-| `simple-intelligent-ui/mermaid.css` | Standalone diagram styles (already included in `styles.css` and `styles.layer.css`) | None |
 | `simple-intelligent-ui/styles.css` | Scoped card styles (`.hc`) with `--siu-*` light & dark CSS variables | None |
 | `simple-intelligent-ui/styles.layer.css` | Same styles inside `@layer siu` | None |
 | `simple-intelligent-ui/prompt` | `CARD_CHEATSHEET_*`, `CARD_GUIDE_*`, `MERMAID_GUIDE_*`, `getCardCheatsheet`, `getCardGuide`, `getMermaidGuide` | None |

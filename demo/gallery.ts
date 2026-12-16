@@ -8,6 +8,7 @@ export interface GalleryItem {
   name: Localized;
   desc: Localized;
   src: Localized;
+  diagramGroup?: DiagramGroupId;
 }
 
 export const GALLERY: GalleryItem[] = [
@@ -336,7 +337,8 @@ The house is from 1962. Test a chip before sanding.
 ];
 
 import { scenes } from "./semantic.js";
-import { library } from "./diagrams/library.js";
+import { DIAGRAM_EXAMPLES, DIAGRAM_GROUPS, type DiagramGroupId } from "./diagram-examples.js";
+export { DIAGRAM_EXAMPLES, DIAGRAM_GROUPS, type DiagramGroupId };
 const en = scenes(false), zh = scenes(true);
 
 function tile(id: string, tag: string, name: Localized, title: Localized, desc: Localized, body: Localized): GalleryItem {
@@ -399,22 +401,15 @@ GALLERY.push(
     { en: en.study, zh: zh.study }),
 );
 
-function diagramCard(title: string, source: string): string {
-  const safeTitle = title.replace(/[\r\n<>\\]/g, " ").replace(/"/g, "”").trim();
-  return `<card title="${safeTitle}">\n\`\`\`mermaid\n${source}\n\`\`\`\n</card>`;
-}
-
-export const DIAGRAM_GALLERY_IDS: string[] = library.map((item) => `diagram-${item.id}`);
+export const DIAGRAM_GALLERY_IDS: string[] = DIAGRAM_EXAMPLES.map((item) => item.id);
 
 GALLERY.push(
-  ...library.map((item): GalleryItem => ({
-    id: `diagram-${item.id}`,
-    tag: "```mermaid",
-    name: { en: item.en, zh: item.zh },
-    desc: { en: item.questionEn, zh: item.question },
-    src: {
-      en: diagramCard(item.en, item.sourceEn || item.source),
-      zh: diagramCard(item.zh, item.source),
-    },
+  ...DIAGRAM_EXAMPLES.map((item): GalleryItem => ({
+    id: item.id,
+    tag: item.tag,
+    name: item.name,
+    desc: item.desc,
+    src: item.src,
+    diagramGroup: item.group,
   })),
 );

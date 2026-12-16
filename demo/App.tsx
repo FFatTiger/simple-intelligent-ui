@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Card, CardState } from "../src/index.js";
 import { CardView, InlineCardMessage, ZH_CARD_MESSAGES } from "../src/react/index.js";
-import { DIAGRAM_GALLERY_IDS, GALLERY } from "./gallery.js";
+import { DIAGRAM_GALLERY_IDS, DIAGRAM_GROUPS, GALLERY, type DiagramGroupId } from "./gallery.js";
 import { highlightMarkup, highlightTsx } from "./highlight.js";
 import { LifecycleDemo } from "./LifecycleDemo.js";
 import { Logo, Preferences, useLang, useTheme } from "./Preferences.js";
@@ -173,22 +173,51 @@ function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
     const idx = q ? categoryKeys.indexOf(q as (typeof categoryKeys)[number]) : -1;
     return idx >= 0 ? idx : 0;
   });
+  const [diagramGroup, setDiagramGroup] = useState<"all" | DiagramGroupId>(() => {
+    const q = param("group")?.toLowerCase();
+    return DIAGRAM_GROUPS.some(g => g.id === q) ? (q as DiagramGroupId) : "all";
+  });
+  const isDiagrams = categoryKeys[filter] === "diagrams";
+  const items = useMemo(() => {
+    const base = categories[filter];
+    if (!isDiagrams || diagramGroup === "all") return base;
+    return base.filter(item => "diagramGroup" in item && item.diagramGroup === diagramGroup);
+  }, [filter, isDiagrams, diagramGroup]);
   const [selected, setSelected] = useState(() => {
     const qItem = param("item");
     const qCat = param("category")?.toLowerCase();
+    const qGroup = param("group")?.toLowerCase();
     const catIdx = qCat ? categoryKeys.indexOf(qCat as (typeof categoryKeys)[number]) : -1;
-    const pool = catIdx >= 0 ? categories[catIdx] : components;
+    let pool = catIdx >= 0 ? categories[catIdx] : components;
+    if (catIdx >= 0 && categoryKeys[catIdx] === "diagrams" && DIAGRAM_GROUPS.some(g => g.id === qGroup)) {
+      pool = pool.filter(item => "diagramGroup" in item && item.diagramGroup === qGroup);
+    }
     return (qItem && pool.find(item => item.id === qItem)) || pool[0];
   });
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useState(() => param("view") === "grid");
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLButtonElement>(null);
-  const items = categories[filter];
   function filterBy(index: number) {
     setOpen(false);
     setFilter(index);
+    setDiagramGroup("all");
     if (!categories[index].includes(selected)) setSelected(categories[index][0]);
   }
+  function filterGroup(next: "all" | DiagramGroupId) {
+    setOpen(false);
+    setDiagramGroup(next);
+    const pool = next === "all"
+      ? categories[filter]
+      : categories[filter].filter(item => "diagramGroup" in item && item.diagramGroup === next);
+    if (pool.length && !pool.includes(selected)) setSelected(pool[0]);
+  }
+  const groupedItems = useMemo(() => {
+    if (!isDiagrams || diagramGroup !== "all") return null;
+    return DIAGRAM_GROUPS.map(g => ({
+      group: g,
+      items: items.filter(item => "diagramGroup" in item && item.diagramGroup === g.id),
+    })).filter(entry => entry.items.length > 0);
+  }, [isDiagrams, diagramGroup, items]);
   return (
     <section className="d-section d-gallery" id="gallery">
       <header className="d-gallery-head">
@@ -206,24 +235,62 @@ function Gallery({ s, lang }: { s: Strings; lang: Lang }) {
           <button aria-pressed={grid} onClick={() => { setOpen(false); setGrid(true); }}>{s.grid}</button>
         </div>
       </header>
-      <div className={grid ? "d-grid" : "d-split"}>
-        {!grid && <nav className="d-catalog" aria-label={s.galleryTitle} onKeyDown={e => {
-          if (open && e.key === "Escape") { setOpen(false); picker.current?.focus(); }
-        }}>
-          <button ref={picker} className="d-picker" aria-expanded={open} aria-controls="directory" onClick={() => setOpen(!open)}>
-            {selected.name[lang]}<span className="d-arrow" />
+      {isDiagrams && (
+        <div className="d-subfilters" role="group" aria-label={s.categories[filter]}>
+          <button aria-pressed={diagramGroup === "all"} onClick={() => filterGroup("all")}>
+            {s.categories[0]} {categories[filter].length}
           </button>
-          <div className="d-directory" id="directory" key={filter} data-open={open}>
-            <div>{items.map(item => <button key={item.id} aria-pressed={item === selected} onClick={() => {
-              setSelected(item);
-              if (open) { setOpen(false); picker.current?.focus(); }
-            }}>{item.name[lang]}</button>)}</div>
-          </div>
-        </nav>}
-        {(grid ? items : [selected]).map(item => (
-          <GalleryTile key={`${lang}-${item.id}`} item={item} s={s} lang={lang} grid={grid} />
-        ))}
-      </div>
+          {DIAGRAM_GROUPS.map(g => {
+            const count = categories[filter].filter(item => "diagramGroup" in item && item.diagramGroup === g.id).length;
+            return (
+              <button key={g.id} aria-pressed={diagramGroup === g.id} onClick={() => filterGroup(g.id)}>
+                {g.name[lang]} {count}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {grid && groupedItems ? (
+        <div className="d-grid-groups">
+          {groupedItems.map(({ group, items: groupList }) => (
+            <div className="d-grid-group" key={group.id} data-diagram-group={group.id}>
+              <h3 className="d-grid-group-title">{group.name[lang]}</h3>
+              <div className="d-grid">
+                {groupList.map(item => (
+                  <GalleryTile key={`${lang}-${item.id}`} item={item} s={s} lang={lang} grid />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={grid ? "d-grid" : "d-split"}>
+          {!grid && <nav className="d-catalog" aria-label={s.galleryTitle} onKeyDown={e => {
+            if (open && e.key === "Escape") { setOpen(false); picker.current?.focus(); }
+          }}>
+            <button ref={picker} className="d-picker" aria-expanded={open} aria-controls="directory" onClick={() => setOpen(!open)}>
+              {selected.name[lang]}<span className="d-arrow" />
+            </button>
+            <div className="d-directory" id="directory" key={`${filter}-${diagramGroup}`} data-open={open}>
+              <div>{groupedItems ? groupedItems.map(({ group, items: groupList }) => (
+                <div className="d-directory-section" key={group.id}>
+                  <span className="d-directory-heading">{group.name[lang]}</span>
+                  {groupList.map(item => <button key={item.id} aria-pressed={item === selected} onClick={() => {
+                    setSelected(item);
+                    if (open) { setOpen(false); picker.current?.focus(); }
+                  }}>{item.name[lang]}</button>)}
+                </div>
+              )) : items.map(item => <button key={item.id} aria-pressed={item === selected} onClick={() => {
+                setSelected(item);
+                if (open) { setOpen(false); picker.current?.focus(); }
+              }}>{item.name[lang]}</button>)}</div>
+            </div>
+          </nav>}
+          {(grid ? items : [selected]).map(item => (
+            <GalleryTile key={`${lang}-${item.id}`} item={item} s={s} lang={lang} grid={grid} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

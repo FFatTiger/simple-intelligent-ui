@@ -8,6 +8,11 @@ export interface MermaidMessages {
   expandDiagram: string;
   viewSource: string;
   hideSource: string;
+  diagram: string;
+  code: string;
+  copy: string;
+  copied: string;
+  toggleZoom: string;
   viewerLabel: string;
   fit: string;
   actualSize: string;
@@ -26,6 +31,11 @@ const EN_MESSAGES: MermaidMessages = {
   expandDiagram: "View diagram",
   viewSource: "Source",
   hideSource: "Hide source",
+  diagram: "Diagram",
+  code: "Code",
+  copy: "Copy",
+  copied: "Copied",
+  toggleZoom: "Toggle fit and 100%",
   viewerLabel: "Diagram viewer",
   fit: "Fit",
   actualSize: "100%",
@@ -44,6 +54,11 @@ const ZH_MESSAGES: MermaidMessages = {
   expandDiagram: "查看大图",
   viewSource: "源码",
   hideSource: "收起源码",
+  diagram: "图示",
+  code: "代码",
+  copy: "复制",
+  copied: "已复制",
+  toggleZoom: "切换适配与 100%",
   viewerLabel: "图表查看器",
   fit: "适配",
   actualSize: "原尺寸",

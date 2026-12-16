@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import { getMermaidMessages, type MermaidLang } from "./messages.js";
 
 export interface MermaidViewerProps {
   svg: SVGSVGElement;
+  source?: string;
   title?: string;
   dark: boolean;
   lang: MermaidLang;
@@ -27,6 +29,7 @@ export interface MermaidViewerProps {
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4] as const;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
+const COPY_RESET_MS = 1800;
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
@@ -96,7 +99,42 @@ export function cloneSvgForViewer(sourceSvg: SVGSVGElement, suffix = "viewer"): 
   return clone;
 }
 
-function ViewerIcon({ name }: { name: "minus" | "plus" | "close" }) {
+function ViewerIcon({ name }: { name: "minus" | "plus" | "close" | "copy" | "check" }) {
+  if (name === "copy") {
+    return (
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="7" y="7" width="10" height="11" rx="2" />
+        <path d="M4.5 13A2 2 0 0 1 3 11V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2" />
+      </svg>
+    );
+  }
+  if (name === "check") {
+    return (
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M4 10.5l4.2 4.2L16.5 6" />
+      </svg>
+    );
+  }
   const d =
     name === "minus"
       ? "M5 12h14"
@@ -122,6 +160,7 @@ function ViewerIcon({ name }: { name: "minus" | "plus" | "close" }) {
 
 export function MermaidViewer({
   svg,
+  source,
   title,
   dark,
   lang,
@@ -129,12 +168,25 @@ export function MermaidViewer({
   anchor,
   onClose,
 }: MermaidViewerProps) {
+  const viewerId = useId();
   const msg = getMermaidMessages(lang);
   const instance = useContext(InstanceTheme);
   const rootRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const diagramTabRef = useRef<HTMLButtonElement>(null);
+  const codeTabRef = useRef<HTMLButtonElement>(null);
+
+  const hasSource = source !== undefined;
+  const displaySource = useMemo(() => {
+    if (source === undefined) return "";
+    return source.length > 50_000 ? `${source.slice(0, 50_000)}\n…` : source;
+  }, [source]);
+
+  const [tab, setTab] = useState<"diagram" | "code">("diagram");
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   // null means "Fit" mode; a positive number is explicit zoom ratio (1 = 100%).
   const [zoom, setZoom] = useState<number | null>(null);
@@ -160,31 +212,40 @@ export function MermaidViewer({
   const dims = useMemo(() => readSvgDimensions(svg), [svg]);
   const viewerSvg = useMemo(() => cloneSvgForViewer(svg), [svg]);
 
+  // Clear copy feedback timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   // Bridge SIU theme variables into the portal when hosted inside a card.
   useBeforePaint(() => {
     const el = rootRef.current;
-    const source = anchor?.isConnected
+    const sourceEl = anchor?.isConnected
       ? anchor
       : trigger?.isConnected
         ? trigger
         : instance?.root.current;
-    if (!el || !source) return;
-    const copied = new Set<string>();
+    if (!el || !sourceEl) return;
+    const copiedVars = new Set<string>();
     const set = (name: string, value: string) => {
       if (!value) return;
       el.style.setProperty(name, value);
-      copied.add(name);
+      copiedVars.add(name);
     };
     const sync = () => {
-      for (const k of copied) el.style.removeProperty(k);
-      copied.clear();
-      const css = getComputedStyle(source);
+      for (const k of copiedVars) el.style.removeProperty(k);
+      copiedVars.clear();
+      const css = getComputedStyle(sourceEl);
       if (css.fontFamily) set("font-family", css.fontFamily);
       portalVariables(css, set);
     };
     sync();
     return () => {
-      for (const k of copied) el.style.removeProperty(k);
+      for (const k of copiedVars) el.style.removeProperty(k);
     };
   }, [anchor, trigger, instance, dark]);
 
@@ -198,13 +259,14 @@ export function MermaidViewer({
     };
   }, [viewerSvg]);
 
-  // Measure viewport dimensions for clean Fit calculations.
+  // Measure viewport dimensions for clean Fit calculations (leaving room for the bottom zoom capsule).
   useBeforePaint(() => {
     const vp = viewportRef.current;
     if (!vp) return;
     const updateSize = () => {
-      const w = Math.max(0, vp.clientWidth - 24);
-      const h = Math.max(0, vp.clientHeight - 24);
+      if (vp.clientWidth <= 0 || vp.clientHeight <= 0) return;
+      const w = Math.max(0, vp.clientWidth - 32);
+      const h = Math.max(0, vp.clientHeight - 92);
       setViewportSize((prev) =>
         prev.width === w && prev.height === h ? prev : { width: w, height: h },
       );
@@ -284,6 +346,10 @@ export function MermaidViewer({
     [],
   );
 
+  const toggleZoomMode = useCallback(() => {
+    applyZoomPreservingCenter(zoom === null ? 1 : null);
+  }, [zoom, applyZoomPreservingCenter]);
+
   const stepZoom = useCallback(
     (direction: 1 | -1) => {
       const base = zoom ?? effectiveFitScale;
@@ -298,6 +364,55 @@ export function MermaidViewer({
     },
     [zoom, effectiveFitScale, applyZoomPreservingCenter],
   );
+
+  const handleCopy = useCallback(async () => {
+    let ok = false;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(displaySource);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok && typeof document !== "undefined") {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = displaySource;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        ta.style.pointerEvents = "none";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        ta.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      if (typeof window !== "undefined") {
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopied(false);
+        }, COPY_RESET_MS);
+      }
+    }
+  }, [displaySource]);
+
+  const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const next = tab === "diagram" ? "code" : "diagram";
+      setTab(next);
+      (next === "diagram" ? diagramTabRef : codeTabRef).current?.focus();
+    }
+  };
 
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
@@ -314,7 +429,7 @@ export function MermaidViewer({
           'button:not(:disabled), [href], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((node) => {
-        if (node.hasAttribute("hidden")) return false;
+        if (node.hasAttribute("hidden") || node.closest("[hidden]")) return false;
         const style = typeof getComputedStyle === "function" ? getComputedStyle(node) : null;
         return !style || (style.display !== "none" && style.visibility !== "hidden");
       });
@@ -330,6 +445,7 @@ export function MermaidViewer({
       }
       return;
     }
+    if (tab !== "diagram") return;
     if (e.key === "+" || e.key === "=") {
       e.preventDefault();
       stepZoom(1);
@@ -407,6 +523,7 @@ export function MermaidViewer({
 
   if (typeof document === "undefined") return null;
 
+  const heading = title || msg.diagram;
   const isFit = zoom === null;
   const displayPercent = `${Math.round(currentScale * 100)}%`;
   const stageWidth =
@@ -420,7 +537,7 @@ export function MermaidViewer({
       className="siu-mmd-viewer"
       role="dialog"
       aria-modal="true"
-      aria-label={title || msg.viewerLabel}
+      aria-label={heading}
       data-theme={dark ? "dark" : "light"}
       onKeyDown={handleKeyDown}
       onClick={(e) => {
@@ -429,49 +546,41 @@ export function MermaidViewer({
     >
       <div className="siu-mmd-viewer-card">
         <header className="siu-mmd-viewer-head">
-          <div className="siu-mmd-viewer-title">{title || msg.viewerLabel}</div>
-          <div className="siu-mmd-viewer-tools" role="toolbar" aria-label={msg.viewerLabel}>
-            <button
-              type="button"
-              className="siu-mmd-vbtn"
-              aria-pressed={isFit}
-              onClick={() => applyZoomPreservingCenter(null)}
-            >
-              {msg.fit}
-            </button>
-            <button
-              type="button"
-              className="siu-mmd-vbtn"
-              aria-pressed={zoom === 1}
-              onClick={() => applyZoomPreservingCenter(1)}
-            >
-              {msg.actualSize}
-            </button>
-            <span className="siu-mmd-vsep" aria-hidden="true" />
-            <button
-              type="button"
-              className="siu-mmd-vbtn siu-mmd-vbtn-icon"
-              aria-label={msg.zoomOut}
-              title={msg.zoomOut}
-              disabled={currentScale <= MIN_ZOOM}
-              onClick={() => stepZoom(-1)}
-            >
-              <ViewerIcon name="minus" />
-            </button>
-            <span className="siu-mmd-zoom-readout" aria-live="polite">
-              {displayPercent}
-            </span>
-            <button
-              type="button"
-              className="siu-mmd-vbtn siu-mmd-vbtn-icon"
-              aria-label={msg.zoomIn}
-              title={msg.zoomIn}
-              disabled={currentScale >= MAX_ZOOM}
-              onClick={() => stepZoom(1)}
-            >
-              <ViewerIcon name="plus" />
-            </button>
-            <span className="siu-mmd-vsep" aria-hidden="true" />
+          <div className="siu-mmd-viewer-title">{heading}</div>
+          <div className="siu-mmd-viewer-actions">
+            {hasSource ? (
+              <div
+                className="siu-mmd-seg"
+                role="tablist"
+                aria-label={heading}
+                onKeyDown={handleTabKeyDown}
+              >
+                <button
+                  ref={diagramTabRef}
+                  type="button"
+                  role="tab"
+                  id={`${viewerId}-tab-diagram`}
+                  aria-selected={tab === "diagram"}
+                  aria-controls={`${viewerId}-panel-diagram`}
+                  className="siu-mmd-seg-btn"
+                  onClick={() => setTab("diagram")}
+                >
+                  {msg.diagram}
+                </button>
+                <button
+                  ref={codeTabRef}
+                  type="button"
+                  role="tab"
+                  id={`${viewerId}-tab-code`}
+                  aria-selected={tab === "code"}
+                  aria-controls={`${viewerId}-panel-code`}
+                  className="siu-mmd-seg-btn"
+                  onClick={() => setTab("code")}
+                >
+                  {msg.code}
+                </button>
+              </div>
+            ) : null}
             <button
               ref={closeBtnRef}
               type="button"
@@ -485,27 +594,90 @@ export function MermaidViewer({
           </div>
         </header>
         <div
-          ref={viewportRef}
-          className="siu-mmd-viewport"
-          tabIndex={0}
-          data-fit={isFit ? "true" : "false"}
-          data-dragging={dragging ? "true" : undefined}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onLostPointerCapture={endDrag}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onWheel={handleWheel}
+          id={`${viewerId}-panel-diagram`}
+          role={hasSource ? "tabpanel" : undefined}
+          aria-labelledby={hasSource ? `${viewerId}-tab-diagram` : undefined}
+          className="siu-mmd-viewer-body siu-mmd-viewer-diagram"
+          hidden={tab !== "diagram"}
         >
           <div
-            ref={stageRef}
-            className="siu-mmd-viewer-stage"
-            style={{ width: stageWidth }}
-          />
+            ref={viewportRef}
+            className="siu-mmd-viewport"
+            tabIndex={0}
+            data-fit={isFit ? "true" : "false"}
+            data-dragging={dragging ? "true" : undefined}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onWheel={handleWheel}
+          >
+            <div
+              ref={stageRef}
+              className="siu-mmd-viewer-stage"
+              style={{ width: stageWidth }}
+            />
+          </div>
+          <div className="siu-mmd-zoom-pill" role="group" aria-label={msg.toggleZoom}>
+            <button
+              type="button"
+              className="siu-mmd-zoom-btn"
+              aria-label={msg.zoomOut}
+              title={msg.zoomOut}
+              disabled={currentScale <= MIN_ZOOM}
+              onClick={() => stepZoom(-1)}
+            >
+              <ViewerIcon name="minus" />
+            </button>
+            <button
+              type="button"
+              className="siu-mmd-zoom-btn siu-mmd-zoom-pct"
+              aria-label={`${displayPercent} · ${msg.toggleZoom}`}
+              title={msg.toggleZoom}
+              aria-pressed={zoom === 1}
+              onClick={toggleZoomMode}
+            >
+              {displayPercent}
+            </button>
+            <button
+              type="button"
+              className="siu-mmd-zoom-btn"
+              aria-label={msg.zoomIn}
+              title={msg.zoomIn}
+              disabled={currentScale >= MAX_ZOOM}
+              onClick={() => stepZoom(1)}
+            >
+              <ViewerIcon name="plus" />
+            </button>
+          </div>
         </div>
+        {hasSource ? (
+          <div
+            id={`${viewerId}-panel-code`}
+            role="tabpanel"
+            aria-labelledby={`${viewerId}-tab-code`}
+            className="siu-mmd-viewer-body siu-mmd-viewer-code"
+            hidden={tab !== "code"}
+          >
+            <button
+              type="button"
+              className="siu-mmd-copy-btn"
+              data-copied={copied ? "true" : undefined}
+              aria-live="polite"
+              onClick={handleCopy}
+            >
+              <ViewerIcon name={copied ? "check" : "copy"} />
+              <span>{copied ? msg.copied : msg.copy}</span>
+            </button>
+            <pre className="siu-mmd-viewer-pre" tabIndex={0}>
+              <code>{displaySource}</code>
+            </pre>
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body,

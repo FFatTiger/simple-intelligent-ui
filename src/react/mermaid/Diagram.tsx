@@ -569,6 +569,7 @@ export function MermaidDiagram({
       {viewerOpen && isReady && snap.svg ? (
         <MermaidViewer
           svg={snap.svg}
+          source={safeDisplaySource}
           title={title}
           dark={resolvedDark}
           lang={resolvedLang}

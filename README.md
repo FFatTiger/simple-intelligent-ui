@@ -2,7 +2,7 @@
 
 Lightweight inline semantic cards for AI chat streams.
 
-[Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [Lifecycle](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle) · [Motion](https://ffattiger.github.io/simple-intelligent-ui/motion.html) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
+[Live demo](https://ffattiger.github.io/simple-intelligent-ui/) · [Diagrams](https://ffattiger.github.io/simple-intelligent-ui/#diagrams) · [Lifecycle](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle) · [Motion](https://ffattiger.github.io/simple-intelligent-ui/motion.html) · [npm](https://www.npmjs.com/package/simple-intelligent-ui)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-streaming-dark.webp">
@@ -129,26 +129,42 @@ You should see a card between two text blocks. Change a field and press the acti
 
 | Import path | Contents | Dependencies |
 |---|---|---|
-| `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, lifecycle helpers (`cardPhase`, `applyCardValues`, `applyCardAction`, `cardAnswerText`, `freezeCard`, `repairReply`), `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
-| `simple-intelligent-ui/react` | `CardView`, `InlineCardMessage`, bundled icons, default messages (`DEFAULT_CARD_MESSAGES`, `ZH_CARD_MESSAGES`) | `react`, `react-dom` (peer) |
-| `simple-intelligent-ui/mermaid` | `MermaidDiagram`, `MermaidMarkdown`, `defaultLoadMermaid` (lazy-loaded by default from `/react`) | `react`, `react-dom` (peer) |
+| `simple-intelligent-ui` | Types, `parseReply`, streaming helpers, lifecycle helpers (`cardPhase`, `applyCardValues`, `applyCardAction`, `cardAnswerText`, `freezeCard`, `repairReply`), `preloadMermaid`, `validateCard`, `formatCardIssues`, chart preprocessors, plain-text exporters | None (zero runtime / DOM / Node deps) |
+| `simple-intelligent-ui/react` | `CardView`, `InlineCardMessage`, `preloadMermaid`, bundled icons, default messages (`DEFAULT_CARD_MESSAGES`, `ZH_CARD_MESSAGES`) | `react`, `react-dom` (peer) |
+| `simple-intelligent-ui/mermaid` | `MermaidDiagram`, `MermaidMarkdown`, `preloadMermaid`, `defaultLoadMermaid` (lazy-loaded by default from `/react`) | `react`, `react-dom` (peer) |
 | `simple-intelligent-ui/styles.css` | Scoped card styles (`.hc`) with `--siu-*` light & dark CSS variables | None |
 | `simple-intelligent-ui/styles.layer.css` | Same styles inside `@layer siu` | None |
 | `simple-intelligent-ui/prompt` | `CARD_CHEATSHEET_*`, `CARD_GUIDE_*`, `MERMAID_GUIDE_*`, `getCardCheatsheet`, `getCardGuide`, `getMermaidGuide` | None |
 
 ### Mermaid diagrams in chat
 
+Browse all supported diagram families in the [live Mermaid diagrams gallery](https://ffattiger.github.io/simple-intelligent-ui/#diagrams).
+
 Mermaid diagrams are enabled by default in `<InlineCardMessage />` and `<CardView />`—existing integrations get support by upgrading `simple-intelligent-ui` with no extra setup or CSS import. The bundled Mermaid 12.4.1 runtime is code-split and lazy-loaded inside a sandboxed iframe only when a reply actually contains a fenced `mermaid` block; ordinary chat messages never download or parse it.
 
 - **Bare ` ```mermaid ` blocks** in reply text render directly as standalone `.hc` cards (bubble → card → bubble) without shifting `records` or `onAction` indices for `<card>` blocks. Only unindented fences are diagrams; a fence indented inside a list item stays an ordinary code block.
 - **Inside `<card title="…">`** wraps the diagram with a card header, notes, metrics, or action buttons.
+- **Preloading on idle (`preloadMermaid`)**: to avoid waiting for the Mermaid runtime download and sandbox boot on the very first streamed diagram, call `preloadMermaid()` (exported from `simple-intelligent-ui`, `simple-intelligent-ui/react`, and `simple-intelligent-ui/mermaid`) once the page is idle. Repeated calls deduplicate work, and failures never reject globally so a later render retries normally.
 - **Opt out or override**: pass `mermaid={false}` to `InlineCardMessage` or `CardView`, or `value={{ mermaid: false }}` to `CardThemeProvider` to disable built-in rendering. Pass `mermaid={{ loadMermaid }}` instead to supply your own self-hosted Mermaid bundle.
 - **Card overlay buttons (`controls`)**: clicking a rendered diagram (or pressing Enter/Space) opens the full viewer, which includes both the interactive diagram and a copyable **Code** tab. Because the diagram itself opens the viewer, the built-in Source and View buttons on the card are hidden by default (`controls: false`). Pass `mermaid={{ controls: true }}` to `InlineCardMessage`, `CardView`, or `CardThemeProvider` (or `controls={true}` to `MermaidDiagram` / `MermaidMarkdown`) to show those card-level buttons. Host-supplied `sourceControl` buttons and render-failure source fallbacks always render regardless of `controls`.
 - **Delivering the Mermaid prompt reference**: the cheatsheet and guide tell the model to consult `references/mermaid.md` (or `references/mermaid-zh.md`) before drawing its first diagram or using a less common diagram family. Give the model `getMermaidGuide(locale)` either by shipping the `references/mermaid*.md` files inside your agent's skill directory (matching the path in the cheatsheet) or by exposing a small tool that returns `getMermaidGuide(locale)`. If your host only injects `getCardCheatsheet()` into the system prompt and does not provide the reference file or tool, pass `{ mermaid: false }` to `getCardCheatsheet(locale, { mermaid: false })` and `getCardGuide(locale, { mermaid: false })`.
 
 ```tsx
-import { CardThemeProvider, InlineCardMessage } from "simple-intelligent-ui/react";
+import { CardThemeProvider, InlineCardMessage, preloadMermaid } from "simple-intelligent-ui/react";
 import "simple-intelligent-ui/styles.css";
+
+// Optional: warm up the Mermaid runtime and sandbox iframe while the page is idle
+if (typeof window !== "undefined") {
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(() => {
+      void preloadMermaid();
+    });
+  } else {
+    window.setTimeout(() => {
+      void preloadMermaid();
+    }, 200);
+  }
+}
 
 // Works out of the box for both bare ```mermaid blocks and <card> blocks:
 <InlineCardMessage text={reply} streaming={streaming} />;
@@ -446,6 +462,7 @@ npm run demo:build
 Demo site pages and sections (available both locally and on GitHub Pages):
 
 - **Main playground & component index** (`/` · [live](https://ffattiger.github.io/simple-intelligent-ui/)): streaming chat carousel (including bare ` ```mermaid ` fences and Mermaid inside `<card>`), plus the component catalog with the **Diagrams** category covering all supported Mermaid diagram families.
+- **Mermaid diagrams gallery** (`/#diagrams` · [live](https://ffattiger.github.io/simple-intelligent-ui/#diagrams)): jump straight to the component index's **Diagrams** category covering all supported Mermaid diagram families across bare fences and `<card>` wrappers.
 - **Interactive card lifecycle walkthrough** (`/#lifecycle` · [live](https://ffattiger.github.io/simple-intelligent-ui/#lifecycle)): step a live card through streaming, editable, silent drafts (`applyCardValues`), submission (`applyCardAction`), bilingual next-turn text (`cardAnswerText`), freezing (`freezeCard`), and in-place degraded card repair (`repairReply` with `holdCards`), alongside a live `cardPhase` and `CardState` JSON inspector.
 - **Motion playground** (`/motion.html` · [live](https://ffattiger.github.io/simple-intelligent-ui/motion.html)): interactive motion presets and timing controls with copyable JSX settings.
 

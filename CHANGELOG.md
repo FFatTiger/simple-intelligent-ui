@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `preloadMermaid(loader?)` exported from `simple-intelligent-ui`, `simple-intelligent-ui/react`, and `simple-intelligent-ui/mermaid` to fetch the Mermaid runtime source and warm up the sandboxed rendering iframe ahead of the first diagram. Repeated calls deduplicate work, and load or boot failures are swallowed so they never produce unhandled rejections and a later render retries cleanly.
+
+### Changed
+
+- Replaced the static text-only Mermaid loading placeholder (`.siu-mmd-placeholder`) with a restrained diagram wireframe skeleton, soft light/dark shimmer sweep, and monochrome progress spinner beside the status label while the engine is not yet ready. All placeholder motion stops under `prefers-reduced-motion: reduce`; streaming behavior once the first SVG frame is ready is unchanged.
+
 ## [0.4.1] - 2026-12-16
 
 ### Changed

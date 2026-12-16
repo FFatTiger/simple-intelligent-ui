@@ -52,7 +52,7 @@ export const DIAGRAM_EXAMPLES: DiagramExample[] = [
     src: {
       en: bare(`
 flowchart TD
-  Check[Check forecast] --> Rain{Rain > 40%?}
+  Check[Check forecast] --> Rain{Rain ≥ 40%?}
   Rain -->|Yes| Porch[Move to porch]
   Rain -->|No| Wind{Windy?}
   Wind -->|Yes| Stakes[Pack weighted mat]
@@ -62,7 +62,7 @@ flowchart TD
 `),
       zh: bare(`
 flowchart TD
-  Check[查看周末天气] --> Rain{降雨概率 > 40%?}
+  Check[查看周末天气] --> Rain{降雨 ≥ 40%?}
   Rain -->|是| Porch[改去阳台聚餐]
   Rain -->|否| Wind{风力较大?}
   Wind -->|是| Stakes[带防风地钉垫]

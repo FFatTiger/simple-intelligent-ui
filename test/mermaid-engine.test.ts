@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -13,7 +15,10 @@ import { buildMermaidConfig } from "../src/react/mermaid/engine-theme.js";
 
 const WT_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const PLAYWRIGHT_PATH = process.env.PLAYWRIGHT_CORE_PATH || resolve(WT_ROOT, "node_modules/playwright-core/index.mjs");
-const CHROME_PATH = process.env.CHROME_PATH || "/usr/bin/google-chrome";
+const CHROME_PATH =
+  process.env.CHROME_PATH ||
+  ["/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync) ||
+  "/usr/bin/google-chrome";
 const MERMAID_DIST_PATH = process.env.MERMAID_DIST || resolve(WT_ROOT, "node_modules/mermaid/dist/mermaid.min.js");
 const LIBRARY_PATH = resolve(WT_ROOT, "demo/diagrams/library.ts");
 
@@ -53,7 +58,7 @@ describe("mermaid engine SSR and validation", () => {
     }
   });
 
-  it("allows ordinary comments and title frontmatter while blocking config directives and unsafe syntax", () => {
+  it("strips sandbox-unsupported directives and links while preserving safe frontmatter and blocking unsafe syntax", () => {
     const safeWithCommentAndTitle = `---
 title: Logistics Dispatch
 ---
@@ -62,20 +67,66 @@ flowchart TD
     A[Dispatch] --> B[Courier]`;
     expect(validateDiagramSource(safeWithCommentAndTitle)).toBe(safeWithCommentAndTitle);
 
+    const strippedCases: Array<[string, string]> = [
+      [
+        '%%{init: {"securityLevel":"loose","theme":"forest"}}%%\nflowchart TD\nA-->B',
+        "flowchart TD\nA-->B",
+      ],
+      [
+        '%%{\n  init: {\n    "theme": "dark"\n  }\n}%%\nflowchart TD\nA-->B',
+        "flowchart TD\nA-->B",
+      ],
+      ["%%{wrap}%%\nflowchart TD\nA-->B", "flowchart TD\nA-->B"],
+      ["---\nconfig:\n  securityLevel: loose\n  theme: dark\n---\nflowchart TD\nA-->B", "flowchart TD\nA-->B"],
+      [
+        "---\ntitle: Baking Steps\nconfig:\n  theme: dark\n  flowchart:\n    curve: linear\ndisplayMode: compact\n---\nflowchart TD\nA-->B",
+        "---\ntitle: Baking Steps\ndisplayMode: compact\n---\nflowchart TD\nA-->B",
+      ],
+      ["---\ntheme: dark\n---\nflowchart TD\nA-->B", "flowchart TD\nA-->B"],
+      ['flowchart TD\nA[Hi]\nclick A "https://example.com"\nA-->B', "flowchart TD\nA[Hi]\nA-->B"],
+      ["flowchart TD\nA[Hi]\nclick A call handleClick(1)\nA-->B", "flowchart TD\nA[Hi]\nA-->B"],
+      ['flowchart TD\nA[Hi]\nclick A href "https://example.com" _blank', "flowchart TD\nA[Hi]\n"],
+      [
+        'flowchart TD\nA[Hi]; click A "https://example.com" "tip;1"; A-->B',
+        "flowchart TD\nA[Hi]; A-->B",
+      ],
+      [
+        'flowchart TD\nclick A "https://example.com"; A-->B',
+        "flowchart TD\nA-->B",
+      ],
+      [
+        "sequenceDiagram\nparticipant A\nparticipant B\nlink A: Docs @ https://example.com\nlinks B: {\"Wiki\": \"https://example.org\"}\nA->>B: Hello",
+        "sequenceDiagram\nparticipant A\nparticipant B\nA->>B: Hello",
+      ],
+      [
+        'classDiagram\nclass Book\nlink Book "https://example.com/book" "Read more"\nBook : +String title',
+        "classDiagram\nclass Book\nBook : +String title",
+      ],
+    ];
+
+    for (const [input, expected] of strippedCases) {
+      expect(validateDiagramSource(input)).toBe(expected);
+    }
+
+    // Source containing only stripped directives becomes empty -> invalid
+    expect(() => validateDiagramSource('%%{init: {"theme":"dark"}}%%')).toThrowError(MermaidEngineError);
+    try {
+      validateDiagramSource('%%{init: {"theme":"dark"}}%%');
+    } catch (e) {
+      expect((e as MermaidEngineError).code).toBe("invalid");
+    }
+
     const blockedCases = [
-      '%%{init: {"securityLevel":"loose"}}%%\nflowchart TD\nA-->B',
-      "%%{wrap}%%\nflowchart TD\nA-->B",
-      "---\nconfig:\n  securityLevel: loose\n---\nflowchart TD\nA-->B",
-      "---\ntheme: dark\n---\nflowchart TD\nA-->B",
-      'flowchart TD\nA[Hi]\nclick A "https://evil.example"',
-      "flowchart TD\nA[Hi]\nclick A call alert(1)",
-      'flowchart TD\nA[Hi]\nclick A href "https://evil.example"',
-      "sequenceDiagram\nparticipant A\nlink A: Docs @ https://evil.example",
+      'flowchart TD\nA[Hi]\nclick A "javascript:alert(1)"',
+      "sequenceDiagram\nparticipant A\nlink A: Bad @ javascript:alert(1)",
+      "%%{init: unclosed\nflowchart TD\nA-->B",
       'flowchart TD\nA@{ img: "https://evil.example/x.png", label: "x" }',
       'flowchart TD\nA@{ icon: "https://evil.example/x.svg", label: "x" }',
       'flowchart TD\nA["<script>alert(1)</script>"]',
       'flowchart TD\nA["<img src=x onerror=alert(1)>"]',
       'flowchart TD\nA["java\tscript:alert(1)"]',
+      'flowchart TD\nA["vbscript:msgbox(1)"]',
+      'flowchart TD\nA["data:text/html,<svg>"]',
     ];
 
     for (const src of blockedCases) {
@@ -168,6 +219,12 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
     const pw = (await import(pathToFileURL(PLAYWRIGHT_PATH).href)) as {
       chromium: { launch(opts: Record<string, unknown>): Promise<any> };
     };
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end('<!doctype html><html><body><div id="mount-a"></div><div id="mount-b"></div></body></html>');
+    });
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+    const { port } = server.address() as AddressInfo;
     const browser = await pw.chromium.launch({ executablePath: CHROME_PATH, headless: true });
 
     try {
@@ -175,6 +232,7 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       const consoleErrors: string[] = [];
       const externalRequests: string[] = [];
 
+      await page.goto(`http://127.0.0.1:${port}/`);
       page.on("console", (msg: any) => {
         if (msg.type() === "error") consoleErrors.push(msg.text());
       });
@@ -187,8 +245,6 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
           externalRequests.push(url);
         }
       });
-
-      await page.setContent('<!doctype html><html><body><div id="mount-a"></div><div id="mount-b"></div></body></html>');
       await page.addScriptTag({
         type: "module",
         content: `${engineCode}\nwindow.__createMermaidEngine = createMermaidEngine;\nwindow.__hostSentinel = { untouched: true };\nwindow.mermaid = window.__hostSentinel;`,
@@ -579,7 +635,56 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       expect(rootCssCheck.css).not.toMatch(/cursor|image-set/);
       expect(rootCssCheck.css).toContain("#siu-m-root-css .n");
 
-      // 4. Loader failure recovery
+      // 4. Stripped directives/frontmatter config/click/links still render cleanly in Chrome
+      const strippedRender = await page.evaluate(async (mermaidJs: string) => {
+        const w = window as any;
+        const engine = w.__createMermaidEngine(async () => mermaidJs);
+        const samples = [
+          {
+            id: "strip-init",
+            source: '%%{init: {"theme":"forest","securityLevel":"loose"}}%%\nflowchart TD\nA[Order] --> B[Pack]',
+          },
+          {
+            id: "strip-frontmatter",
+            source: "---\ntitle: Delivery\nconfig:\n  theme: dark\n---\nflowchart TD\nA[Warehouse] --> B[Doorstep]",
+          },
+          {
+            id: "strip-click",
+            source: 'flowchart TD\nA[Catalog] --> B[Cart]\nclick A "https://example.com" _blank\nclick B call openCart()',
+          },
+          {
+            id: "strip-links",
+            source: 'sequenceDiagram\nparticipant Buyer\nparticipant Shop\nlink Buyer: Help @ https://example.com/help\nlinks Shop: {"FAQ": "https://example.com/faq"}\nBuyer->>Shop: Place order',
+          },
+        ];
+        const out: Array<{ id: string; family: string; anchors: number; textCount: number }> = [];
+        for (const s of samples) {
+          const r = await engine.render(s.source, { dark: false, id: s.id });
+          out.push({
+            id: s.id,
+            family: r.family,
+            anchors: r.svg.querySelectorAll("a").length,
+            textCount: r.svg.querySelectorAll("text").length,
+          });
+        }
+        let blockedCode: string | undefined;
+        try {
+          await engine.render('flowchart TD\nA["<script>alert(1)</script>"]', { dark: false, id: "still-blocked" });
+        } catch (e: any) {
+          blockedCode = e?.code;
+        }
+        engine.dispose();
+        return { out, blockedCode };
+      }, mermaidJs);
+
+      expect(strippedRender.blockedCode).toBe("blocked");
+      expect(strippedRender.out).toHaveLength(4);
+      for (const item of strippedRender.out) {
+        expect(item.anchors).toBe(0);
+        expect(item.textCount).toBeGreaterThan(0);
+      }
+
+      // 5. Loader failure recovery
       const loaderRecovery = await page.evaluate(async (mermaidJs: string) => {
         const w = window as any;
         let shouldFail = true;
@@ -604,6 +709,7 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       expect(externalRequests).toEqual([]);
     } finally {
       await browser.close();
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }
   }, 60_000);
 });

@@ -31,13 +31,25 @@ const FRONTMATTER_RE = /^\s*---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const ALLOWED_FRONTMATTER_KEYS = new Set(["title", "displaymode"]);
 
 const DIRECTIVE_RE = /%%\{/;
+const DIRECTIVE_LINE_RE = /^[ \t]*%%\{[\s\S]*?\}%%[ \t]*(?:\r?\n|$)/gm;
+const DIRECTIVE_INLINE_RE = /%%\{[\s\S]*?\}%%/g;
 const DANGEROUS_SCHEME_RE = /(?:javascript|vbscript)\s*:|data\s*:\s*text\s*\/\s*html/i;
 const DANGEROUS_HTML_TAG_RE =
   /<\s*\/?\s*(?:script|iframe|frame|frameset|object|embed|applet|foreignobject|link|meta|base|style|svg|img|image|audio|video|source|form|input|button|textarea|select)\b/i;
 const INLINE_EVENT_ATTR_RE = /<[^>]*\bon[a-z]{2,24}\s*=/i;
 const CLICK_DIRECTIVE_RE = /(?:^|[;\n])\s*click\s+[^\s;]+\s+(?:call\b|href\b|["'])/i;
+const CLICK_TAIL_SEG_RE =
+  /;[ \t]*click[ \t]+[^\s;]+[ \t]+(?:call\b|href\b|(?:"[^"\r\n]*"|'[^'\r\n]*'))(?:[^;"'\r\n]|"[^"\r\n]*"|'[^'\r\n]*')*/gi;
+const CLICK_LEAD_SEG_RE =
+  /^[ \t]*click[ \t]+[^\s;]+[ \t]+(?:call\b|href\b|(?:"[^"\r\n]*"|'[^'\r\n]*'))(?:[^;"'\r\n]|"[^"\r\n]*"|'[^'\r\n]*')*;[ \t]*/gim;
+const CLICK_LINE_RE =
+  /^[ \t]*click[ \t]+[^\s;]+[ \t]+(?:call\b|href\b|["'])[^\r\n]*(?:\r?\n|$)/gim;
 const SEQUENCE_LINK_RE =
-  /^\s*links?\s+[A-Za-z0-9_.-]+\s*:\s*(?:\{|[^\n@]*@\s*(?:https?:|\/\/|javascript:|vbscript:|data:))/im;
+  /^\s*links?\s+[^:\r\n]+:\s*(?:\{|[^\n@]*@\s*(?:https?:|\/\/|javascript:|vbscript:|data:))/im;
+const SEQUENCE_LINK_LINE_RE =
+  /^[ \t]*links?[ \t]+[^:\r\n]+:[ \t]*(?:\{[^\r\n]*|[^\r\n@]*@[ \t]*(?:https?:|\/\/)[^\r\n]*)(?:\r?\n|$)/gim;
+const CLASS_LINK_LINE_RE =
+  /^[ \t]*link[ \t]+[A-Za-z0-9_.-]+[ \t]+["'](?:https?:|\/\/)[^"'\r\n]*["'][^\r\n]*(?:\r?\n|$)/gim;
 const IMAGE_SHAPE_RE = /@\{[^}]*\bimg\s*:/i;
 const EXTERNAL_ICON_RE = /@\{[^}]*\bicon\s*:\s*["']\s*(?:https?:|data:|blob:|\/\/)/i;
 
@@ -53,32 +65,81 @@ function stripOrdinaryComments(source: string): string {
   return source.replace(/^\s*%%(?!\{)[^\r\n]*/gm, "");
 }
 
-function validateFrontmatter(source: string): void {
+function stripDirectives(source: string): string {
+  return source.replace(DIRECTIVE_LINE_RE, "").replace(DIRECTIVE_INLINE_RE, "");
+}
+
+function stripDisallowedFrontmatter(source: string): string {
   const match = FRONTMATTER_RE.exec(source);
-  if (!match) return;
+  if (!match) return source;
   const body = match[1] ?? "";
+  const keptLines: string[] = [];
+  let skippingBlock = false;
+
   for (const rawLine of body.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    // Disallow indented nested config blocks or list items under frontmatter.
+    if (!trimmed) {
+      if (!skippingBlock) keptLines.push(rawLine);
+      continue;
+    }
     if (/^\s/.test(rawLine) || trimmed.startsWith("-")) {
-      throw new MermaidEngineError("blocked", "Diagram configuration frontmatter is blocked");
+      continue;
+    }
+    if (trimmed.startsWith("#")) {
+      if (!skippingBlock) keptLines.push(rawLine);
+      continue;
     }
     const keyMatch = /^([A-Za-z_][A-Za-z0-9_-]*)\s*:(.*)$/.exec(trimmed);
     if (!keyMatch) {
-      throw new MermaidEngineError("blocked", "Unsupported diagram frontmatter syntax");
+      skippingBlock = true;
+      continue;
     }
     const key = keyMatch[1]!.toLowerCase();
     const rest = keyMatch[2]!.trim();
-    if (!ALLOWED_FRONTMATTER_KEYS.has(key) || rest === "" || rest === "|" || rest === ">") {
-      throw new MermaidEngineError("blocked", "Diagram configuration directive is blocked");
+    if (
+      ALLOWED_FRONTMATTER_KEYS.has(key) &&
+      rest !== "" &&
+      rest !== "|" &&
+      rest !== ">" &&
+      rest !== "|-" &&
+      rest !== ">-"
+    ) {
+      skippingBlock = false;
+      keptLines.push(rawLine);
+    } else {
+      skippingBlock = true;
     }
   }
+
+  const hasAllowedKey = keptLines.some((line) => {
+    const t = line.trim();
+    return t !== "" && !t.startsWith("#");
+  });
+  const restOfSource = source.slice(match[0].length);
+  if (!hasAllowedKey) {
+    return restOfSource;
+  }
+
+  while (keptLines.length > 0 && keptLines[0]!.trim() === "") keptLines.shift();
+  while (keptLines.length > 0 && keptLines[keptLines.length - 1]!.trim() === "") keptLines.pop();
+  const eol = match[0].includes("\r\n") ? "\r\n" : "\n";
+  return `---${eol}${keptLines.join(eol)}${eol}---${eol}${restOfSource}`;
+}
+
+function stripInteractiveDirectives(source: string): string {
+  return source
+    .replace(CLICK_TAIL_SEG_RE, "")
+    .replace(CLICK_LEAD_SEG_RE, "")
+    .replace(CLICK_LINE_RE, "")
+    .replace(SEQUENCE_LINK_LINE_RE, "")
+    .replace(CLASS_LINK_LINE_RE, "");
 }
 
 /**
- * Validate source bounds, syntax-level non-emptiness, and security policies
- * before sending the diagram string as inert data into the sandboxed iframe.
+ * Validate source bounds, syntax-level non-emptiness, and security policies,
+ * and strip sandbox-unsupported directives (`%%{...}%%`, frontmatter config,
+ * `click`/`links` interactions) before sending the diagram string as inert
+ * data into the sandboxed iframe.
  * Never includes source text in any thrown error message.
  */
 export function validateDiagramSource(source: unknown): string {
@@ -101,33 +162,40 @@ export function validateDiagramSource(source: unknown): string {
     }
   }
 
-  // Check directives and frontmatter before stripping comments.
-  if (DIRECTIVE_RE.test(normalized)) {
-    throw new MermaidEngineError("blocked", "Mermaid configuration directives are blocked");
-  }
-  validateFrontmatter(normalized);
-
+  // Block dangerous schemes, raw HTML tags, inline events, and external images/icons up front.
   // Strip ASCII control chars for scheme checks to prevent tab/newline obfuscation.
   const schemeScan = normalized.replace(/[\u0000-\u001F\u007F]/g, "");
   if (
     DANGEROUS_SCHEME_RE.test(schemeScan) ||
     DANGEROUS_HTML_TAG_RE.test(normalized) ||
     INLINE_EVENT_ATTR_RE.test(normalized) ||
-    CLICK_DIRECTIVE_RE.test(normalized) ||
-    SEQUENCE_LINK_RE.test(normalized) ||
     IMAGE_SHAPE_RE.test(normalized) ||
     EXTERNAL_ICON_RE.test(normalized)
   ) {
     throw new MermaidEngineError("blocked", "Unsafe or external resource syntax is blocked");
   }
 
-  const withoutFrontmatter = normalized.replace(FRONTMATTER_RE, "");
+  // Strip harmless sandbox-unsupported configuration and interaction directives so diagrams still render.
+  const cleaned = stripInteractiveDirectives(
+    stripDisallowedFrontmatter(stripDirectives(normalized)),
+  );
+
+  // Defense in depth: reject malformed/unclosed directives or surviving interactive syntax.
+  if (
+    DIRECTIVE_RE.test(cleaned) ||
+    CLICK_DIRECTIVE_RE.test(cleaned) ||
+    SEQUENCE_LINK_RE.test(cleaned)
+  ) {
+    throw new MermaidEngineError("blocked", "Mermaid configuration or interaction directive is blocked");
+  }
+
+  const withoutFrontmatter = cleaned.replace(FRONTMATTER_RE, "");
   const effective = stripOrdinaryComments(withoutFrontmatter).trim();
   if (!effective) {
     throw new MermaidEngineError("invalid", "Diagram source is empty");
   }
 
-  return normalized;
+  return cleaned;
 }
 
 const SAFE_ERROR_MESSAGES: Record<MermaidErrorCode, string> = {

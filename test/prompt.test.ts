@@ -1,4 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CARD_ICONS, parseReply, classifyCard, cardSegmentCanActivate, validateCard } from "../src/index.ts";
 import { validateDiagramSource } from "../src/react/mermaid/engine-limits.ts";
@@ -134,9 +136,12 @@ describe("Mermaid reference templates", () => {
   let restoreDomPurify: (() => void) | undefined;
 
   beforeAll(async () => {
+    const pkgRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
     // DOMPurify exports a window-less factory in Node; provide minimal passthrough
     // methods so Mermaid's grammar parsers can run without a browser DOM.
-    const dpMod = await import("dompurify");
+    const dpMod = await import(
+      pathToFileURL(resolve(pkgRoot, "node_modules/dompurify/dist/purify.es.mjs")).href
+    );
     const dp = dpMod.default as unknown as Record<string, unknown>;
     const saved = {
       addHook: dp.addHook,
@@ -155,7 +160,9 @@ describe("Mermaid reference templates", () => {
       };
     }
 
-    const mod = await import("mermaid");
+    const mod = await import(
+      pathToFileURL(resolve(pkgRoot, "node_modules/mermaid/dist/mermaid.core.mjs")).href
+    );
     mermaidApi = mod.default as typeof mermaidApi;
     mermaidApi.initialize({
       startOnLoad: false,

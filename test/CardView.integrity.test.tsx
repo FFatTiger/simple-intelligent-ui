@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { CardState } from "../src/index.ts";
+import { CUSTOM_OPTION_VALUE, parseReply, type CardState } from "../src/index.ts";
 import { CardView, ZH_CARD_MESSAGES } from "../src/react/index.ts";
 
 function renderCard(record: CardState): string {
@@ -83,6 +83,70 @@ describe("425 CardView 动作标识与旧记录回退", () => {
     expect(html).not.toContain("hc-btn-chosen");
     expect(html).toContain("hc-done-result");
     expect(html).toContain("选择");
+  });
+});
+
+describe("502 tonal answer markers", () => {
+  function parseCard(source: string): CardState["card"] {
+    const segment = parseReply(`<card title="Selection">${source}</card>`).segments.find(s => s.type === "card");
+    if (!segment || segment.type !== "card") throw new Error("Missing card fixture");
+    return segment.card;
+  }
+
+  function button(html: string, label: string): string {
+    const match = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([markup]) => markup.includes(label));
+    expect(match, `button ${label}`).toBeDefined();
+    return match![0];
+  }
+
+  it("keeps the answered action pressed and its label free of icons", () => {
+    const card = parseCard('<button primary action="accept">Accept</button><button action="defer">Defer</button>');
+    const html = renderCard({ card, status: "done", result: { action: { action: "accept" }, buttonText: "Accept" } });
+    const chosen = button(html, "Accept");
+    expect(chosen).toContain("hc-btn-chosen");
+    expect(chosen).toContain('aria-pressed="true"');
+    expect(chosen).toContain('disabled=""');
+    expect(chosen).toMatch(/>Accept<\/button>$/);
+    expect(button(html, "Defer")).not.toContain("hc-btn-chosen");
+  });
+
+  it.each(["quick", "chips"])("keeps answered %s radios checked without selection icons", display => {
+    const card = parseCard(`<choice name="pick" options="One|Two" allow-custom display="chips" />${display === "chips" ? '<button>Send</button>' : ""}`);
+    for (const value of ["Two", CUSTOM_OPTION_VALUE]) {
+      const html = renderCard({ card, status: "done", result: { action: {}, values: { pick: value, pick__custom: "My answer" } } });
+      const chosen = button(html, value === CUSTOM_OPTION_VALUE ? "自己写" : "Two");
+      expect(chosen).toContain('role="radio"');
+      expect(chosen).toContain('aria-checked="true"');
+      expect(chosen).toContain('disabled=""');
+      expect(chosen).not.toContain("<svg");
+      expect(button(html, "One")).toContain('aria-checked="false"');
+    }
+    // The edit icon still explains the custom-input action before submission.
+    expect(button(renderCard({ card, status: "open" }), "自己写")).toContain("<svg");
+  });
+
+  it.each(["open", "done"] as const)("keeps %s multi-select chips pressed without check icons", status => {
+    const card = parseCard('<choice name="pick" options="One|Two|Three" multiple display="chips" /><button>Send</button>');
+    const values = { pick: ["One", "Three"] };
+    const html = renderCard({ card, status, values, result: status === "done" ? { action: {}, values } : undefined });
+    for (const label of ["One", "Three"]) {
+      const chosen = button(html, label);
+      expect(chosen).toContain('class="hob-chip on"');
+      expect(chosen).toContain('aria-pressed="true"');
+      expect(chosen).toMatch(new RegExp(`>${label}</button>$`));
+      expect(chosen.includes('disabled=""')).toBe(status === "done");
+    }
+    expect(button(html, "Two")).toContain('aria-pressed="false"');
+  });
+
+  it("retains result and completed-step check icons", () => {
+    const card: CardState["card"] = { body: { elements: [
+      { tag: "div", icon: "check", text: "Saved" },
+      { tag: "progress", steps: [{ label: "Done", status: "done" }, { label: "Next", status: "current" }] },
+    ] } };
+    const html = renderCard({ card, status: "done", result: { action: {} } });
+    expect(html).toMatch(/class="hc-result"><svg/);
+    expect(html).toMatch(/class="hc-step-dot" aria-hidden="true"><svg/);
   });
 });
 

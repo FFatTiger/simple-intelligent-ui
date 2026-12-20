@@ -30,7 +30,7 @@ const REPLIES: Record<Lang, { full: string; streamCutoff: number; broken: string
 
 <card title="Maintenance Window" badge="Needs decision" tone="warning">
 <stat label="Estimated Downtime" value="12 min" tone="good" />
-<choice name="window" label="Pick a slot" options="Sat 02:00 UTC|Sun 04:00 UTC" default="Sat 02:00 UTC" required />
+<choice name="window" label="Pick a slot" options="Sat 02:00 UTC|Sun 04:00 UTC" default="Sat 02:00 UTC" display="chips" required />
 <input name="owner" label="On-call owner" placeholder="e.g. Maya Lin" />
 <toggle name="notify" label="Post status update beforehand" checked />
 <button primary submit action="schedule">Confirm window</button>
@@ -57,7 +57,7 @@ const REPLIES: Record<Lang, { full: string; streamCutoff: number; broken: string
 
 <card title="维护窗口确认" badge="待确认" tone="warning">
 <stat label="预计停机" value="12 分钟" tone="good" />
-<choice name="window" label="选择时段" options="周六 02:00|周日 04:00" default="周六 02:00" required />
+<choice name="window" label="选择时段" options="周六 02:00|周日 04:00" default="周六 02:00" display="chips" required />
 <input name="owner" label="值班负责人" placeholder="例如：林岚" />
 <toggle name="notify" label="提前发布维护公告" checked />
 <button primary submit action="schedule">确认时段</button>
@@ -539,7 +539,7 @@ export function LifecycleDemo({ lang }: { lang: Lang }) {
       <p className="d-lc-note">{activeNote}</p>
 
       <div className="d-lc-grid">
-        <div className="d-lc-stage">
+        <div className="d-lc-stage" id="lifecycle-preview">
           <div className="d-reply" aria-busy={activeStreaming || repairStage === "holding"}>
             <InlineCardMessage
               key={`${lang}-${track}-${track === "journey" ? resetKey : repairStage}`}

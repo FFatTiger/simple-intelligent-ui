@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Answered buttons and choice chips now use a 14% text-on-card tonal fill without selection check icons, while unselected controls use a subtle 1px outline at full opacity. Dark-mode editable chips use a 22% tonal fill instead of an inverted white surface. Pressed/checked accessibility states, radio rows, dropdowns, result icons, and checkbox indicators are preserved (Hob #485 / SIU #502).
+
 ## [0.4.3] - 2026-12-16
 
 ### Added

@@ -1429,7 +1429,7 @@ function CardInputControl({
               disabled={disabled}
               onClick={() => onChange(option.value)}
               key={option.action_id ?? option.value}
-            >{option.isCustom ? <Icon name={chosen ? "check" : "edit"} size={13} /> : chosen ? <Icon name="check" size={14} /> : null}{option.text}</button>;
+            >{option.isCustom && !chosen ? <Icon name="edit" size={13} /> : null}{option.text}</button>;
           })}
         </div>
         {customNode}
@@ -1465,7 +1465,7 @@ function CardInputControl({
               disabled={disabled}
               onClick={() => onChange(option.value)}
               key={option.value}
-            >{option.isCustom ? <Icon name={isDone && active ? "check" : "edit"} size={12} /> : isDone && active ? <Icon name="check" size={13} /> : null}{option.text}</button>;
+            >{option.isCustom && !(isDone && active) ? <Icon name="edit" size={12} /> : null}{option.text}</button>;
           })}
         </div>
         {customNode}
@@ -1497,7 +1497,7 @@ function CardInputControl({
     if (compact) {
       const selected = Array.isArray(value) ? value.map(String) : [];
       return <>
-        <div className="hc-options" role="group" aria-labelledby={labelId} aria-label={labelId ? undefined : cardLabel(element)}>{options.map((option: any) => { const active = selected.includes(option.value); return <button type="button" className={`hob-chip${active ? " on" : ""}`} disabled={disabled} aria-pressed={active} onClick={() => onChange(active ? selected.filter((item) => item !== option.value) : [...selected, option.value])} key={option.value}>{active ? <Icon name="check" size={13} /> : null}{cardText(option.text)}</button>; })}</div>
+        <div className="hc-options" role="group" aria-labelledby={labelId} aria-label={labelId ? undefined : cardLabel(element)}>{options.map((option: any) => { const active = selected.includes(option.value); return <button type="button" className={`hob-chip${active ? " on" : ""}`} disabled={disabled} aria-pressed={active} onClick={() => onChange(active ? selected.filter((item) => item !== option.value) : [...selected, option.value])} key={option.value}>{cardText(option.text)}</button>; })}</div>
         {fallbackDisplay}
       </>;
     }
@@ -1773,7 +1773,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     if (isDone && !keepSubmitOnDone && element.form_action_type === "submit") return null;
     const buttonDisabled = disabled || props.blocked || Boolean(element.form_action_type === "submit" && formIncomplete);
     const chosen = isDone && (chosenActionId ? element.action_id === chosenActionId : chosenButton === element);
-    return wrap(<button aria-describedby={hint ? labelId : undefined} type={element.form_action_type === "submit" ? "submit" : "button"} {...part("button",`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`,element.type==="primary_filled")} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{chosen ? <Icon name="check" size={14} /> : null}{cardText(element.text)}</button>);
+    return wrap(<button aria-describedby={hint ? labelId : undefined} type={element.form_action_type === "submit" ? "submit" : "button"} {...part("button",`hob-btn${buttonTypeClass}${chosen ? " hc-btn-chosen" : ""}`,element.type==="primary_filled")} disabled={buttonDisabled} aria-pressed={chosen ? true : undefined} onClick={(event) => { event.preventDefault(); if (disabled) return; submit(element, formElements); }}>{cardText(element.text)}</button>);
   }
   if (interactive && field) {
     const isQuickSelect = Boolean(quickChoice && element.tag === "select_static");

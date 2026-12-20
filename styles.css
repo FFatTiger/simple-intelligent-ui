@@ -229,6 +229,11 @@
 }
 .hc .hob-chip.on,
 .hc .hob-chip.active { background: var(--_siu-text); color: var(--_siu-bg); }
+:is(.dark, [data-theme="dark"]) .hc .hob-chip:is(.on, .active),
+.hc[data-theme="dark"] .hob-chip:is(.on, .active) {
+  background: color-mix(in srgb, var(--_siu-text) 22%, var(--_siu-card));
+  color: var(--_siu-text);
+}
 
 .hc .hob-tag {
   display: inline-flex;
@@ -1023,18 +1028,26 @@
 .hc .hc-fallback-answer { margin-top: var(--_siu-sp-2); color: var(--_siu-text); font-size: var(--_siu-fs-md); font-weight: 500; }
 
 /* Frozen / disabled state */
-.hc.hc-disabled .hob-btn:not(.hc-btn-chosen):disabled { background: transparent; color: var(--_siu-text3); box-shadow: none; opacity: 1; }
-.hc.hc-disabled .hob-chip.on:disabled,
+.hc.hc-disabled .hob-btn:not(.hc-btn-chosen):disabled,
+.hc.hc-disabled .hob-chip:not(.on):disabled {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--_siu-text) 14%, transparent);
+  color: var(--_siu-text3);
+  font-weight: 400;
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
 .hc.hc-disabled .hc-option-row.active:disabled { opacity: 1; cursor: default; }
+.hc.hc-disabled .hob-chip.on:disabled,
 .hc.hc-disabled .hob-btn.hc-btn-chosen:disabled {
   opacity: 1;
   cursor: default;
-  background: color-mix(in srgb, var(--_siu-text) var(--_siu-tint-2), transparent);
+  background: color-mix(in srgb, var(--_siu-text) 14%, var(--_siu-card));
   color: var(--_siu-text);
   box-shadow: none;
   font-weight: 500;
 }
-.hc.hc-disabled .hob-chip:not(.on):disabled { opacity: .45; cursor: default; }
 .hc.hc-disabled .hc-option-row:not(.active):disabled { opacity: .48; color: var(--_siu-text2); cursor: default; }
 .hc.hc-disabled .hc-input:disabled,
 .hc.hc-disabled .hc-select-button:disabled {

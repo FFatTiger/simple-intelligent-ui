@@ -134,9 +134,9 @@ const DIAGRAMS_CATEGORY_INDEX = categoryKeys.indexOf("diagrams");
 const categories = [
   components,
   ...[
-    ["stat", "share", "trend", "bars", "progress", "table", "computed-trend", "stats-grid", "range-bars"],
-    ["item", "timeline", "callout", "columns", "tabs", "walkthrough", "accordion"],
-    ["choice", "fields", "buttons", "quick", "checklist", "slider", "rating", "paged", "programmatic-paged"],
+    ["stat", "share", "trend", "bars", "progress", "table", "computed-trend", "stats-grid", "range-bars", "traffic-channels"],
+    ["item", "timeline", "callout", "columns", "tabs", "walkthrough", "accordion", "env-vars"],
+    ["choice", "fields", "buttons", "quick", "checklist", "slider", "rating", "paged", "programmatic-paged", "shipping-address", "mobile-chips"],
     ["carousel", "collage", "flashcards"],
     DIAGRAM_GALLERY_IDS,
   ].map(ids => components.filter(item => ids.includes(item.id))),

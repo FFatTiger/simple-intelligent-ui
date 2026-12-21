@@ -399,6 +399,136 @@ GALLERY.push(
     { en: "Quick review", zh: "翻卡自测" },
     { en: "Flip, mark and restart locally.", zh: "翻面、标记和重来都在本地。" },
     { en: en.study, zh: zh.study }),
+  {
+    id: "mobile-chips",
+    tag: "<choice>",
+    name: { en: "Compact choice chips", zh: "选项胶囊（移动端）" },
+    desc: { en: "Short 1–2 character chips stay 30px tall pills with 44px touch targets on mobile.", zh: "短字选项在手机端保持 30px 纤细胶囊，透明热区扩至 44×44px 且零重叠。" },
+    src: {
+      en: `<card title="Quick order size" subtitle="Short chips stay slim on phones">
+<choice name="size" label="Size" options="S|M|L" default="M" required />
+<choice name="channel" label="Notify via" options="Email|SMS|Push" allow-custom placeholder="Another channel" />
+<choice name="checks" label="Capabilities" options="Validate|Formula|Repair|Paging" default="Validate|Repair" multiple />
+<button primary submit action="confirm">Confirm</button>
+</card>`,
+      zh: `<card title="测试卡：选项胶囊" subtitle="1–2 字选项在手机端保持纤细胶囊与 44px 触区">
+<choice name="size" label="规模" options="小|中|大" default="中" required />
+<choice name="channel" label="消息走哪个渠道" options="邮件|短信|应用内推送" allow-custom placeholder="自己写渠道" />
+<choice name="checks" label="勾选你想测的能力" options="表单校验|实时计算|条件渲染|异常修复|分页卡片" default="表单校验|异常修复" multiple />
+<button primary submit action="confirm">用这个配置</button>
+</card>`,
+    },
+  },
+  {
+    id: "env-vars",
+    tag: "<item copy>",
+    name: { en: "Copy & secret rows", zh: "键值复制与遮掩行" },
+    desc: { en: "Key-value rows with one-click copy, masked secrets with reveal toggle, and share links.", zh: "左右对齐键值一键复制、敏感值遮掩切换与无标题分享链接行。" },
+    src: {
+      en: `<card title="Environment Variables" subtitle="Production · 3 variables" badge="Synced" tone="success">
+<item title="DATABASE_URL" value="postgres://app:prod@db.internal:5432/main" secret copy />
+<item title="NEXT_PUBLIC_API" value="https://api.example.com" copy />
+<item title="STRIPE_SECRET" value="sk_live_demo_only_placeholder" secret copy />
+<item value="https://app.co/invite/x8f2k" copy />
+</card>`,
+      zh: `<card title="环境变量与分享链接" subtitle="生产环境 · 3 个变量" badge="已同步" tone="success">
+<item title="DATABASE_URL" value="postgres://app:prod@db.internal:5432/main" secret copy />
+<item title="NEXT_PUBLIC_API" value="https://api.example.com" copy />
+<item title="STRIPE_SECRET" value="sk_live_demo_only_placeholder" secret copy />
+<item value="https://app.co/invite/x8f2k" copy />
+</card>`,
+    },
+  },
+  {
+    id: "shipping-address",
+    tag: "<columns> form",
+    name: { en: "Two-column address form", zh: "两列并排表单" },
+    desc: { en: "Short fields sit cleanly side by side on desktop and stack on narrow screens.", zh: "短字段桌面端两列齐平并排，窄容器与手机端自动回退单列。" },
+    src: {
+      en: `<card title="Shipping Address" subtitle="Where should we deliver?">
+<input name="street" label="Street address" placeholder="123 Main Street" required />
+<columns>
+<col><input name="city" label="City" placeholder="San Francisco" required /></col>
+<col><choice name="state" label="State" options="California|New York|Oregon|Washington" default="California" /></col>
+</columns>
+<columns>
+<input name="zip" label="ZIP Code" placeholder="94102" required />
+<choice name="country" label="Country" options="United States|Canada|Japan" default="United States" />
+</columns>
+<toggle name="default_addr" label="Save as default address" checked />
+<button primary submit action="save">Save Address</button>
+<button action="cancel">Cancel</button>
+</card>`,
+      zh: `<card title="收货地址" subtitle="请填写配送信息">
+<input name="street" label="详细地址" placeholder="静安区南京西路 1266 号" required />
+<columns>
+<col><input name="city" label="城市" placeholder="上海" required /></col>
+<col><choice name="state" label="省份" options="上海|北京|广东|浙江" default="上海" /></col>
+</columns>
+<columns>
+<input name="zip" label="邮编" placeholder="200040" required />
+<choice name="country" label="国家 / 地区" options="中国|日本|新加坡" default="中国" />
+</columns>
+<toggle name="default_addr" label="设为默认收货地址" checked />
+<button primary submit action="save">保存地址</button>
+<button action="cancel">取消</button>
+</card>`,
+    },
+  },
+  {
+    id: "traffic-channels",
+    tag: "<trend style=\"bar\"> · <tabs>",
+    name: { en: "Grouped bars & tabs", zh: "分组柱图与分段 Tab" },
+    desc: { en: "Multi-series rounded bar chart with gridlines, hover focus, centered legend, tabs and badges.", zh: "带参考网格线、分组悬浮高亮、居中图例的多系列圆角柱图，以及分段 Tab 与徽标。" },
+    src: {
+      en: `<card title="Traffic channels" subtitle="Monthly desktop and mobile sessions" badge="Pending" tone="neutral">
+<tabs label="Channel views">
+<tab label="Overview">
+<trend style="bar" labels="Jan|Feb|Mar|Apr|May|Jun" unit="k">
+  <series label="Desktop" values="120|184|152|108|146|168" />
+  <series label="Mobile" values="58|112|84|62|96|118" />
+</trend>
+<stat label="Desktop" value="1,224" unit="k" />
+<stat label="Mobile" value="860" unit="k" />
+<stat label="Mix delta" value="+42%" tone="good" />
+</tab>
+<tab label="Net delta">
+<bars labels="Q1|Q2|Q3|Q4" unit="%">
+  <series label="Organic" values="12|18|-4|22" />
+  <series label="Paid" values="6|-8|10|14" />
+</bars>
+<badge tone="success">Healthy</badge>
+<badge tone="warning">Warning</badge>
+<badge tone="active">Live</badge>
+<badge tone="danger">Alert</badge>
+</tab>
+</tabs>
+</card>`,
+      zh: `<card title="流量渠道" subtitle="近 6 个月桌面端与移动端访问量" badge="待复核" tone="neutral">
+<tabs label="渠道视图">
+<tab label="总览">
+<trend style="bar" labels="1月|2月|3月|4月|5月|6月" unit="k">
+  <series label="桌面端" values="120|184|152|108|146|168" />
+  <series label="移动端" values="58|112|84|62|96|118" />
+</trend>
+<stat label="桌面端" value="1,224" unit="k" />
+<stat label="移动端" value="860" unit="k" />
+<stat label="增速差" value="+42%" tone="good" />
+</tab>
+<tab label="净变动">
+<bars labels="Q1|Q2|Q3|Q4" unit="%">
+  <series label="自然流量" values="12|18|-4|22" />
+  <series label="付费投放" values="6|-8|10|14" />
+</bars>
+<badge tone="success">健康</badge>
+<badge tone="warning">注意</badge>
+<badge tone="active">进行中</badge>
+<badge tone="danger">告警</badge>
+</tab>
+</tabs>
+</card>`,
+    },
+  },
 );
 
 export const DIAGRAM_GALLERY_IDS: string[] = DIAGRAM_EXAMPLES.map((item) => item.id);

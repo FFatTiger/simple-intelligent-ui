@@ -47,7 +47,7 @@ function extractDocumentedFamilies(guide: string): string[] {
 }
 
 it("keeps both galleries and replies aligned", () => {
-  expect(new Set(GALLERY.map(g => g.id)).size).toBe(27 + DIAGRAM_GALLERY_IDS.length);
+  expect(new Set(GALLERY.map(g => g.id)).size).toBe(31 + DIAGRAM_GALLERY_IDS.length);
   expect(DEMO_EXAMPLES.map(e => e.id)).toEqual(DEMO_EXAMPLES_ZH.map(e => e.id));
   expect(DEMO_EXAMPLES).toHaveLength(21);
 });

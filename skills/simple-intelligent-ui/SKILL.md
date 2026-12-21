@@ -75,7 +75,17 @@ A list of peer objects: orders, files, candidates, checklist items. Consecutive 
 | `thumb` | No | Leading thumbnail (`https://` URL; mutually exclusive with `icon`) |
 | `badge` + `tone` | No | Trailing status badge |
 | `value` | No | Trailing short value or metric |
+| `copy` | No | Boolean (bare or `true`) adds a one-click copy button; or pass custom text (up to 4096 chars; defaults to `value`, then `title`). Purely local and stays usable when done/frozen (disabled only while streaming) |
+| `secret` | No | Masks `value` as `••••••••` with a local reveal/hide toggle (aliases: `mask`, `masked`). Also masked in plaintext fallback and stays usable when frozen |
 | Child `<button>` | No | Trailing action button |
+
+Items with `copy` or `secret` plus `value` render as frameless tonal key-value rows; `title` may be omitted for single-value copy rows such as share links:
+
+```xml
+<item title="API_ENDPOINT" value="https://api.example.com" copy />
+<item title="DB_CONN" value="postgres://app:demo@db.internal/main" secret copy />
+<item value="https://app.example.com/invite/x8f2k" copy />
+```
 
 **Use only one trailing slot per item: `badge`, `value`, `rating`, or a child `<button>`.**
 
@@ -131,7 +141,7 @@ Show how a metric changes over time as a `line` (default) or `bar` chart. Labels
 </trend>
 ```
 
-`<trend>` attributes: `labels` (`|`-separated, required), `values` (`|`-separated for single series), `style` (`line` | `bar`), `unit`, `title`. Use 1–3 `<series label="…" values="…" />` children to compare multiple series.
+`<trend>` attributes: `labels` (`|`-separated, required), `values` (`|`-separated for single series), `style` (`line` | `bar`), `unit`, `title`. Use 1–3 `<series label="…" values="…" />` children to compare multiple series. With `style="bar"`, grouped rounded bars render with horizontal reference gridlines, width caps, hover group highlighting, a centered legend, growth animation, and a shared zero axis for positive/negative values.
 
 ### Bars `<bars>`
 
@@ -144,6 +154,8 @@ Compare independent numbers side by side (which do not sum to a whole). Supports
   <part label="Street Photography" value="28" sub="Sun afternoon · 2 spots left" />
 </bars>
 ```
+
+If `<series>` children are placed inside `<bars>`, it automatically maps to a `<trend style="bar">` grouped bar chart (prefer `<trend style="bar">` directly).
 
 ### Timeline `<timeline>`
 
@@ -193,7 +205,14 @@ Secondary details or tables go here.
 </details>
 ```
 
-Add `open` on `<details open>` to expand by default.
+Add `open` on `<details open>` to expand by default. Inside forms, `<columns>` can also place 2–3 short fields side by side (either wrapped in `<col>` or directly without `<col>`); narrow containers and mobile screens stack back to one column, and values, validation, submission, and formulas work identically to root-level fields.
+
+```xml
+<columns>
+<input name="city" label="City" placeholder="e.g. San Francisco" required />
+<choice name="region" label="Region" options="West|East|Central" default="West" />
+</columns>
+```
 
 ## Interactive Components
 

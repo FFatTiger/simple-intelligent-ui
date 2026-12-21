@@ -100,7 +100,7 @@ function drawLines(card: HTMLElement, plots: Plot[], motion: ResolvedCardMotion,
       entry.top = plot.getBoundingClientRect().top - card.getBoundingClientRect().top;
       return;
     }
-    const data = plot.querySelector(".hc-trend-data");
+    const data = plot.querySelector(".hc-trend-data, .hc-trend-cols");
     if (!data || plot.hasAttribute("data-drawing")) return;
     const elapsed = now - (entry.start ??= now);
     if (elapsed >= total) return;

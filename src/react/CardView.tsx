@@ -825,6 +825,112 @@ function CardDateControl({ element, value, onChange, disabled }: { element: any;
   return <span className="hc-date">{formatted ? <span>{formatted}</span> : <span className="hc-empty">{cardText(element.placeholder) || msg("selectDate")}</span>}<Icon name="cal" size={15} /><input aria-label={cardLabel(element)} {...part("input","hc-date-native")} type="date" disabled={disabled} value={text} onClick={(event) => { if (disabled) return; try { event.currentTarget.showPicker(); } catch { /* 不支持或不在用户操作里：退回浏览器默认 */ } }} onChange={(event) => onChange(event.target.value)} /></span>;
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy textarea copy
+  }
+  try {
+    if (typeof document === "undefined" || !document.body) return false;
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-9999px";
+    ta.style.left = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = typeof document.execCommand === "function" ? document.execCommand("copy") : false;
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function CardKvItem({ element, streaming }: { element: any; streaming?: boolean }) {
+  const part = usePart();
+  const { msg } = useCardCtx();
+  const [revealed, setRevealed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+  }, []);
+
+  const title = cardText(element.title);
+  const desc = element.description ? cardText(element.description) : "";
+  const iconName = typeof element.icon === "string" && element.icon.trim() ? element.icon.trim() : undefined;
+  const hasValue = element.value !== undefined;
+  const valueText = hasValue ? cardText(element.value) : "";
+  const isSecret = Boolean(element.secret);
+  const canCopy = element.copy === true || (typeof element.copy === "string" && element.copy.length > 0);
+  const copyPayload = typeof element.copy === "string" ? element.copy : (hasValue ? valueText : title);
+  const displayValue = hasValue ? (isSecret && !revealed ? "••••••••" : valueText) : "";
+  const disabled = Boolean(streaming);
+
+  const handleCopy = async () => {
+    if (disabled || !canCopy) return;
+    const ok = await copyTextToClipboard(copyPayload);
+    if (!ok) return;
+    setCopied(true);
+    if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  const single = !title;
+  return (
+    <div {...part("item", `hc-item hc-kv${single ? " hc-kv-single" : ""}${isSecret ? " hc-kv-secret" : ""}`)}>
+      {iconName ? <span className="hc-item-ic"><Icon name={iconName} size={16} /></span> : null}
+      {!single ? (
+        <div className="hc-kv-key">
+          <div className="hc-item-title">{title}</div>
+          {desc ? <div className="hc-item-desc">{element[richText] ? <CardMd inline text={desc} parts={element[richText]} /> : desc}</div> : null}
+        </div>
+      ) : null}
+      {hasValue ? (
+        <span
+          className={`hc-kv-val${isSecret && !revealed ? " is-masked" : ""}`}
+          title={!isSecret || revealed ? valueText : undefined}
+        >
+          {displayValue}
+        </span>
+      ) : null}
+      <div className="hc-kv-actions">
+        {isSecret && hasValue ? (
+          <button
+            type="button"
+            className="hc-kv-btn"
+            aria-label={revealed ? msg("hideValue") : msg("showValue")}
+            aria-pressed={revealed}
+            disabled={disabled}
+            onClick={() => setRevealed((prev) => !prev)}
+          >
+            <Icon name={revealed ? "eyeOff" : "eye"} size={15} />
+          </button>
+        ) : null}
+        {canCopy ? (
+          <button
+            type="button"
+            className={`hc-kv-btn${copied ? " is-copied" : ""}`}
+            aria-label={copied ? msg("copied") : msg("copy")}
+            disabled={disabled}
+            onClick={() => { void handleCopy(); }}
+          >
+            <Icon name={copied ? "check" : "copy"} size={15} />
+          </button>
+        ) : null}
+      </div>
+      <span className="sr-only" aria-live="polite">{copied ? msg("copied") : ""}</span>
+    </div>
+  );
+}
+
 function CardBadgeView({ badge }: { badge: { text: unknown; tone?: string } }) {
   const part=usePart();
   const tone = badge.tone === "success" || badge.tone === "active" || badge.tone === "warning" || badge.tone === "danger" || badge.tone === "neutral"
@@ -1180,30 +1286,33 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
   const probe = useChartTooltip(maxPoints, i => <><strong>{xLabels[i].label}</strong>{prepared.map((s, k) => <div key={k}><TipDot index={k} />{s.label} {s.points[i]?.valueText ?? "—"}</div>)}</>);
   const nearest = (x: number) => xPositions.reduce((best, pos, i) => Math.abs(pos + gutter - x) < Math.abs(xPositions[best] + gutter - x) ? i : best, 0);
 
-  const plot = style === "bar" ? <div className="hc-trend-cols" aria-hidden="true" style={{ left: gutter, width: plotWidth, top: padTop, height: plotHeight }}>
+  const plot = style === "bar" ? <div className="hc-trend-cols" data-hovering={probe.active >= 0 ? "true" : undefined} aria-hidden="true" style={{ left: gutter, width: plotWidth, top: padTop, height: plotHeight }}>
+    <div className="hc-trend-bar-grid">
+      {ticks.map((tick, index) => <span key={index} className="hc-trend-bar-gridline" style={{ top: `${yAt(tick) - padTop}px` }} />)}
+    </div>
     {(domain.min < 0 && domain.max >= 0) || allZero ? <span className="hc-trend-bar-zero" style={{ bottom: `${zeroPct}%` }} /> : null}
-    {Array.from({ length: maxPoints }, (_, index) => <div className="hc-trend-col-slot" key={index}>
-      {prepared.map((item, seriesIndex) => {
-        const point = item.points[index];
-        if (!point || point.value === null) return null;
-        const ratio = Math.abs(point.value) / span;
-        const rawPct = point.value === 0 ? 0 : Math.max(ratio * 100, 1);
-        const barPct = point.value >= 0 ? Math.min(rawPct, 100 - zeroPct) : Math.min(rawPct, zeroPct);
-        const bottom = point.value >= 0 ? zeroPct : zeroPct - barPct;
-        const groupWidth = 100 / prepared.length;
-        return <span
-          key={seriesIndex}
-          className={`hc-trend-col${point.value < 0 ? " neg" : ""}`}
-          style={{
-            left: `${seriesIndex * groupWidth + groupWidth / 2}%`,
-            width: `${groupWidth * 0.68}%`,
-            transform: "translateX(-50%)",
-            bottom: `${bottom}%`,
-            height: `${barPct}%`,
-            "--_siu-color": SHARE_COLORS[seriesIndex % SHARE_COLORS.length],
-          } as React.CSSProperties}
-        />;
-      })}
+    {Array.from({ length: maxPoints }, (_, index) => <div className={`hc-trend-col-slot${probe.active === index ? " is-active" : ""}`} data-active={probe.active === index ? "true" : undefined} key={index}>
+      <div className={`hc-trend-col-group${prepared.length === 1 ? " single" : ""}`}>
+        {prepared.map((item, seriesIndex) => {
+          const point = item.points[index];
+          if (!point || point.value === null) return <span className="hc-trend-col-track" key={seriesIndex} />;
+          const ratio = Math.abs(point.value) / span;
+          const rawPct = point.value === 0 ? 0 : Math.max(ratio * 100, 1);
+          const barPct = point.value >= 0 ? Math.min(rawPct, 100 - zeroPct) : Math.min(rawPct, zeroPct);
+          const bottom = point.value >= 0 ? zeroPct : zeroPct - barPct;
+          return <span className="hc-trend-col-track" key={seriesIndex}>
+            <span
+              className={`hc-trend-col${point.value < 0 ? " neg" : ""}`}
+              style={{
+                bottom: `${bottom}%`,
+                height: `${barPct}%`,
+                "--_siu-color": SHARE_COLORS[seriesIndex % SHARE_COLORS.length],
+                "--_siu-bar-delay": `${Math.min(index * 28, 220)}ms`,
+              } as React.CSSProperties}
+            />
+          </span>;
+        })}
+      </div>
     </div>)}
   </div> : <svg className="hc-trend-svg" width={chartWidth} height={height} viewBox={`0 0 ${chartWidth} ${height}`} aria-hidden="true">
     {ticks.map((tick, index) => <line key={index} className="hc-trend-gridline" x1={gutter} x2={gutter + plotWidth} y1={yAt(tick)} y2={yAt(tick)} />)}
@@ -1249,7 +1358,7 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
     <div className="hc-trend-body" role="group" aria-label={trendLabel} {...probe.control(0, nearest)} style={{ "--_siu-height": `${height}px` } as React.CSSProperties}>
       {samples && current>=0 && style==='bar' && <span className="hc-bar-current" style={{left:xAt(current)}}/>}
       {samples && current>=0 && <span className="hc-trend-current-label" style={{left:`clamp(36px, ${xAt(current)}px, 100% - 36px)`}}>{samples[current].label}</span>}
-      {probe.active >= 0 && probe.active!==current && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
+      {style === "line" && probe.active >= 0 && probe.active!==current && <span className="hc-probe-line" style={{ left: gutter + xPositions[probe.active] }} />}
       {plot}
       <div className="hc-trend-yaxis" style={{ width: gutter }}>
         <span ref={probeRef} className="hc-trend-probe" style={{ top: 0 }}>{widestTick}</span>
@@ -1689,6 +1798,7 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
   if (element.tag === "stats") return <div className="hc-stats-grid">{element.elements.map((e: any, i: number) => <CardStatView key={i} element={e} />)}</div>;
   if (element.tag === "callout") return <CardCalloutView element={element}>{element.button && <EmbeddedButton button={element.button} {...props} />}</CardCalloutView>;
   if (element.tag === "item") {
+    if (element.copy || element.secret) return <CardKvItem element={element} streaming={props.streaming} />;
     const desc = element.description ? cardText(element.description) : "";
     const urlBehavior = element.behaviors?.find((behavior: any) => behavior.type === "open_url")?.default_url;
     const hasClick = urlBehavior ? canNavigate : !disabled && !props.blocked && Boolean(element.behaviors?.length);
@@ -1739,7 +1849,11 @@ function CardElementView({ element, ...props }: ElementProps & { element: any })
     }
     return <form className="hc-form" onSubmit={handleFormSubmit}><CardElementList elements={children} {...props} formElements={children} formIncomplete={incomplete} /></form>;
   }
-  if (element.tag === "column_set") return <div className="hc-columns">{(element.columns ?? []).map((column: any, index: number) => <div className="hc-column" key={index} style={typeof column.weight === "number" && column.weight > 0 ? { "--_siu-weight":column.weight } as React.CSSProperties : undefined}><CardElementList elements={column.elements ?? []} {...props} /></div>)}</div>;
+  if (element.tag === "column_set") {
+    const columns: any[] = element.columns ?? [];
+    const hasFields = columns.some((column) => (column.elements ?? []).some(isCardField));
+    return <div className={`hc-columns${hasFields ? " hc-columns-fields" : ""}`}>{columns.map((column: any, index: number) => <div className="hc-column" key={index} style={typeof column.weight === "number" && column.weight > 0 ? { "--_siu-weight":column.weight } as React.CSSProperties : undefined}><CardElementList elements={column.elements ?? []} {...props} /></div>)}</div>;
+  }
   if (element.tag === "collapsible_panel") return <CardCollapse title={cardText(element.header?.title)} expanded={Boolean(element.expanded)}><CardElementList elements={element.elements ?? []} {...props} /></CardCollapse>;
   // 整块可点的容器才有手型光标；只是拿它拼一行的（两行字 + 右侧小字）没有 behaviors，不像能点
   if (element.tag === "interactive_container") {

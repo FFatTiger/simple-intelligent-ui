@@ -253,6 +253,8 @@ export interface CardItem extends CardElementBase {
   thumb?: string;
   badge?: CardBadgeValue;
   value?: CardText;
+  copy?: boolean | string;
+  secret?: boolean;
   button?: CardButton;
   behaviors?: CardBehavior[];
 }

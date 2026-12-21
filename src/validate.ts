@@ -300,8 +300,18 @@ function validateElement(value: unknown, path: string, context: ValidationContex
     return value as CardElement;
   }
   if (tag === "item") {
-    const titleError = requireText(value, "title", path);
-    if (titleError) return titleError;
+    const hasKv = Boolean((value.copy || value.secret) && value.value !== undefined);
+    if (!(hasKv && value.title === "")) {
+      const titleError = requireText(value, "title", path);
+      if (titleError) return titleError;
+    } else if (!isText(value.title)) {
+      return typeFailure(path, "title");
+    }
+    if (value.copy !== undefined) {
+      if (typeof value.copy !== "boolean" && typeof value.copy !== "string") return typeFailure(path, "copy");
+      if (typeof value.copy === "string" && value.copy.length > 4096) return failure(path, "的 copy 不能超过 4096 个字符");
+    }
+    if (value.secret !== undefined && typeof value.secret !== "boolean") return typeFailure(path, "secret");
     if (value.description !== undefined) {
       const error = requireText(value, "description", path);
       if (error) return error;

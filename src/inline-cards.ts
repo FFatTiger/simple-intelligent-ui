@@ -174,7 +174,7 @@ const KNOWN_ATTRS: Record<string, Set<string>> = {
   card: new Set(["title", "subtitle", "badge", "tone", "badge-tone", "paged"]),
   stat: new Set(["label", "value", "note", "unit", "tone", "trend", "icon", "badge", "badge-tone"]),
   badge: new Set(["tone", "text"]),
-  item: new Set(["title", "sub", "description", "icon", "thumb", "badge", "tone", "value", "value-sub", "value-tone", "rating"]),
+  item: new Set(["title", "sub", "description", "icon", "thumb", "badge", "tone", "value", "value-sub", "value-tone", "rating", "copy", "secret", "mask", "masked"]),
   progress: new Set(["label", "steps", "current", "value", "total", "unit"]),
   share: new Set(["title", "unit", "total-label", "style"]),
   part: new Set(["label", "value", "sub", "note", "description"]),
@@ -430,9 +430,9 @@ const CHILD_TAGS_OF: Record<string, string[]> = {
   trend: ["series", "point"],
   line: ["series", "point"],
   trendline: ["series", "point"],
-  bars: ["part", "item", "bar"],
-  bar: ["part", "item", "bar"],
-  ranking: ["part", "item", "bar"],
+  bars: ["part", "item", "bar", "series", "point"],
+  bar: ["part", "item", "bar", "series", "point"],
+  ranking: ["part", "item", "bar", "series", "point"],
   timeline: ["event", "item", "step"],
   events: ["event", "item", "step"],
 };
@@ -1523,6 +1523,23 @@ function trendElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | 
 
 /** 解析条形组件：`<bars>` 里一组 `<part label value sub />`，可以按大小排序、可以有负数。 */
 function barsElements(ctx: Ctx, attrs: AttrMap, inner: string, alias: string | undefined): CardElement[] {
+  let hasSeries = false;
+  for (let k = 0; k < inner.length; ) {
+    if (inner[k] === "<") {
+      const child = scanTagAt(inner, k);
+      if (child && TREND_SERIES_TAGS.has(child.name)) {
+        hasSeries = true;
+        break;
+      }
+      k = child ? child.end : k + 1;
+    } else {
+      k += 1;
+    }
+  }
+  if (hasSeries) {
+    if (alias) issue(ctx, "tag_alias", `用 <${alias}> 写了分组柱图，规范写法是 <trend style="bar">，已兼容`);
+    return trendElements(ctx, { ...attrs, style: "bar" }, inner, undefined);
+  }
   if (alias) issue(ctx, "tag_alias", `用 <${alias}> 写了条形，规范写法是 <bars>，已兼容`);
   unknownAttrs(ctx, "bars", attrs);
   const title = trim(attrStr(attrs, "title"));
@@ -1850,9 +1867,22 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             clean += inner[k]!;
             k += 1;
           }
-          const title = trim(attrStr(open.attrs, "title")) ?? trim(clean);
+          const rawTitle = trim(attrStr(open.attrs, "title")) ?? trim(clean);
           const badgeText = trim(attrStr(open.attrs, "badge"));
           const value = trim(attrStr(open.attrs, "value"));
+          let copy: boolean | string | undefined;
+          if ("copy" in open.attrs) {
+            const rawCopy = open.attrs.copy;
+            if (rawCopy === true || rawCopy === "true" || rawCopy === "1" || rawCopy === "") copy = true;
+            else if (rawCopy === "false" || rawCopy === "0") copy = false;
+            else if (typeof rawCopy === "string") {
+              const trimmedCopy = rawCopy.trim();
+              copy = trimmedCopy ? trimmedCopy : true;
+            }
+          }
+          const secret = attrFlag(open.attrs, "secret", "mask", "masked");
+          const hasKv = Boolean((copy || secret) && value !== undefined);
+          const title = rawTitle ?? (hasKv ? "" : undefined);
           const badgeColor=formulaSource(attrStr(open.attrs,'tone'));
           const badge = childBadge ?? (badgeText ? { text: badgeText,...(badgeColor!==undefined?{tone_formula:badgeColor}:{tone:badgeTone(ctx, attrStr(open.attrs, "tone"), "item")}) } : undefined);
           const score = parseDecimal(attrStr(open.attrs, "rating"));
@@ -1866,7 +1896,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             issue(ctx, "item_aside_conflict", `<item title="${title ?? ""}"> 右侧只能放一样：badge、value 或子 <button> 三选一，现在写了 ${aside.length} 样，只显示第一样`);
             if (childButton && aside[0] !== childButton) ctx.interactionBroken = true;
           }
-          if (!title) {
+          if (title === undefined) {
             issue(ctx, "item_missing_title", "<item> 没写 title，已忽略");
             if (childButton) ctx.interactionBroken = true;
           } else {
@@ -1880,6 +1910,8 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
               ...(iconValue ? { icon: iconValue } : {}),
               ...(thumb && IMAGE_URL.test(thumb) ? { thumb } : {}),
               ...(aside[0] !== undefined ? (badge ? { badge } : value ? { value, ...(sub ? { value_sub: sub } : {}), ...(tone ? { value_tone: statTone(ctx, tone) } : {}) } : childButton ? { button: childButton } : { rating }) : {}),
+              ...(copy ? { copy } : {}),
+              ...(secret ? { secret: true } : {}),
             });
           }
           i = next;
@@ -2177,6 +2209,7 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
             }
             ci += 1;
           }
+          let autoColumns: Array<{ weight: number; elements: CardElement[] }> | undefined;
           if (!cols.length) {
             // 兼容老写法：栏和栏之间用 +++ 分隔
             const parts = inner.split(/^\s*\+\+\+\s*$/m).map((p) => p.trim()).filter(Boolean);
@@ -2184,12 +2217,19 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
               issue(ctx, "columns_legacy_split", "<columns> 里用 <col>…</col> 分栏，+++ 的写法已兼容");
               cols.push(...parts);
             } else if (inner.trim()) {
-              issue(ctx, "columns_no_col", "<columns> 里没有写 <col>，按一栏显示");
-              cols.push(inner);
+              const direct = parseBody(inner, ctx);
+              if (direct.length >= 2 && direct.length <= 3 && direct.every(isCardField)) {
+                autoColumns = direct.map((el) => ({ weight: 1, elements: [el] }));
+              } else {
+                if (!(ctx.streaming && direct.length === 1 && isCardField(direct[0]!))) {
+                  issue(ctx, "columns_no_col", "<columns> 里没有写 <col>，按一栏显示");
+                }
+                autoColumns = [{ weight: 1, elements: direct }];
+              }
             }
           }
-          if (cols.length) {
-            const columns = cols.map((c) => ({ weight: 1, elements: parseBody(c, ctx) }));
+          const columns = autoColumns ?? (cols.length ? cols.map((c) => ({ weight: 1, elements: parseBody(c, ctx) })) : undefined);
+          if (columns?.length) {
             const weights = splitPipe(trim(attrStr(open.attrs, "weights"))?.replace(/[\s,]+/g, "|"));
             const nums = weights.map(Number);
             if (weights.length && (nums.length !== columns.length || nums.some((n) => !(n > 0)))) issue(ctx, "invalid_weights", `<columns> 的 weights="${attrStr(open.attrs, "weights")}" 和栏数（${columns.length}）对不上，按等宽显示`);
@@ -2868,7 +2908,22 @@ export function cardPlainText(card: Card, options: CardPlainTextOptions = {}): s
         case "div": lines.push(t(el.text)); break;
         case "stat": lines.push(`${t(el.label)}：${t(el.value)}${el.unit ? ` ${t(el.unit)}` : ""}${el.note ? `（${t(el.note)}）` : ""}${el.badge ? ` [${t(el.badge.text)}]` : ""}`); break;
         case "badge": lines.push(`[${t(el.text)}]`); break;
-        case "item": lines.push(`- ${t(el.title)}${el.description ? `：${t(el.description)}` : ""}${el.badge ? ` [${t(el.badge.text)}]` : el.value ? ` ${t(el.value)}${el.value_sub ? ` ${t(el.value_sub)}` : ""}` : el.rating !== undefined ? ` ★ ${el.rating}/5` : el.button ? ` ${t(el.button.text)}` : ""}`); break;
+        case "item": {
+          const head = t(el.title);
+          const valText = el.value !== undefined ? (el.secret ? "••••••••" : t(el.value)) : "";
+          const suffix = el.badge
+            ? `[${t(el.badge.text)}]`
+            : el.value !== undefined
+              ? `${valText}${el.value_sub && !el.secret ? ` ${t(el.value_sub)}` : ""}`
+              : el.rating !== undefined
+                ? `★ ${el.rating}/5`
+                : el.button
+                  ? t(el.button.text)
+                  : "";
+          const main = `${head}${el.description ? `${head ? "：" : ""}${t(el.description)}` : ""}`;
+          lines.push(`- ${[main, suffix].filter(Boolean).join(" ")}`);
+          break;
+        }
         case "progress": lines.push(`${el.label ? `${t(el.label)}：` : ""}${el.steps ? el.steps.map((s) => `${t(s.label)}${s.status === "done" ? "✓" : s.status === "current" ? "●" : "○"}`).join(" → ") : `${el.current ?? 0} / ${el.total ?? 0}`}`); break;
         case "share": {
           if (el.title) lines.push(t(el.title));

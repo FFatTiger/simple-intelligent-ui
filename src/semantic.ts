@@ -185,6 +185,8 @@ export function checkExtensions(elements: unknown[], plugin = false, previews?: 
       if (v.rating !== undefined && (!validScore(v.rating) || [v.button, v.value, v.badge].some(x => x !== undefined))) return fail(path + ".rating", "invalid_rating");
       if ((v.value_sub !== undefined && (text(v.value_sub) === undefined || v.value === undefined)) ||
           (v.value_tone !== undefined && (!['good','bad','neutral'].includes(v.value_tone) || v.value === undefined))) return fail(path + ".value");
+      if (v.copy !== undefined && typeof v.copy !== "boolean" && (typeof v.copy !== "string" || v.copy.length > 4096)) return fail(path + ".copy");
+      if (v.secret !== undefined && typeof v.secret !== "boolean") return fail(path + ".secret");
       if (v.button && !id(v.button.action_id)) return fail(path + ".button.action_id");
     }
     if (action) return embedded(v.button, path + ".button") ?? walk(v.button, path + ".button", tag, depth + 1);

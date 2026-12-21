@@ -36,6 +36,10 @@ export interface CardMessages {
   choose: string;
   untitled: string;
   showPassword: string;
+  copy?: string;
+  copied?: string;
+  showValue?: string;
+  hideValue?: string;
   processing: string;
   generate: string;
   multipleAllowed: string;
@@ -104,6 +108,10 @@ export const DEFAULT_CARD_MESSAGES: Required<CardMessages> = {
   choose: "Choose",
   untitled: "Untitled card",
   showPassword: "Show password",
+  copy: "Copy",
+  copied: "Copied",
+  showValue: "Show value",
+  hideValue: "Hide value",
   processing: "Processing…",
   generate: "Generate",
   multipleAllowed: "Multiple allowed",
@@ -172,6 +180,10 @@ export const ZH_CARD_MESSAGES: Required<CardMessages> = {
   choose: "请选择",
   untitled: "未命名卡片",
   showPassword: "显示密码",
+  copy: "复制",
+  copied: "已复制",
+  showValue: "显示内容",
+  hideValue: "隐藏内容",
   processing: "处理中…",
   generate: "生成",
   multipleAllowed: "可多选",

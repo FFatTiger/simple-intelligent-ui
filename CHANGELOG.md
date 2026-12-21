@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- `<item>` supports `copy` and `secret` / `mask` / `masked` key-value rows and titleless copy rows.
+- `<columns>` accepts shorthand with two or three direct form fields, falling back to a single column on narrow and mobile screens.
+- Multi-series grouped bar charts in `<trend style="bar">` add gridlines, rounded grouped columns, hover highlight and dimming, a centered legend, bar growth animation, and `<bars><series>` compatibility.
+- Synchronized English and Chinese prompt cheatsheets, guides, and bundled `skills/simple-intelligent-ui`; added four gallery demos.
+
+### Fixed
+
+- Mobile `.hc-options .hob-chip` controls retain slim 30px pills with transparent, non-overlapping `::after` touch targets of at least 44 × 44px.
+
+### Changed
+
+- Luma-inspired `<badge>` elements have a subtle inner hairline, and `<tabs>` have refined segmented slots (32px desktop / 44px mobile), preserving frameless tonal grouping and the full-width bottom CTA design language.
+
 ## [0.4.4] - 2026-12-20
 
 ### Changed

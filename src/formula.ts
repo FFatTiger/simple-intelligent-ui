@@ -394,7 +394,8 @@ function project(plan: Plan, fields?: Readonly<Record<string, unknown>>, initial
       const parts = tokens.map(render);
       if (parts.some((t) => t.kind === "value" || t.kind === "badge" || t.kind === "image")) {
         target[key] = parts.map(plain).join("");
-        target[richText] = parts;
+        // An item also has templates in `value`; those must not replace the tokens of its description.
+        if (key === "content" || key === "description") target[richText] = parts;
       }
       continue;
     }

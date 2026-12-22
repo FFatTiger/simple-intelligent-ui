@@ -26,6 +26,13 @@ it("draws without touching the network", async () => {
   fetch.mockRestore();
 });
 
+it("shows the pictures it is given", async () => {
+  const src = "https://example.com/a.png", photo: Card = { schema: "2.0", body: { elements: [{ tag: "img", src, alt: "Lake" }] } };
+  const [one, two] = await Promise.all(["Red", "Blue"].map((title) => cardImage(card(`<card title="${title}">Text</card>`), { fonts })));
+  const draw = (image: Uint8Array) => cardImage(photo, { fonts, images: { [src]: image } });
+  expect(Buffer.compare(await draw(one!), await draw(two!))).not.toBe(0);
+});
+
 it("grows for wide tables instead of cutting columns off", async () => {
   expect(size(await cardImage(card(table(3)), { fonts }))[0]).toBe(768);
   const wide = size(await cardImage(card(table(9)), { fonts }))[0];

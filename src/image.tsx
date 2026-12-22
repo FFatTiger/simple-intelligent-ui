@@ -83,6 +83,7 @@ const STILL_CSS = `
 .hc .hc-table .hc-badge { white-space: nowrap; }
 .hc .hc-md > * { margin: 0; }
 .hc .hc-md > * + * { margin-top: 6px; }
+.hc .hc-media-img.loading { opacity: 1; }
 .hc pre, .hc code { font-family: card; font-size: 12px; }
 .hc .hc-kv-val { font-family: card; }
 .hc .hc-share-total { overflow: visible; }

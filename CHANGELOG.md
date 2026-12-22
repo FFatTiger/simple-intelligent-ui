@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `simple-intelligent-ui/render`: `expandCard` splits a card into basic blocks for hosts without React or a DOM. Every element carries a fallback, so new elements still show on platforms that do not know them. `resolveCard` returns the card with its formulas evaluated, and the formula functions are exported for native renderers.
+- `simple-intelligent-ui/image`: `cardImage` draws a card as a PNG without a browser (optional peer dependency `takumi-js`).
+
+### Fixed
+
+- An `<item>` with templates in both `sub` and `value` showed the value in place of its description.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

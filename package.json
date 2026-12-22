@@ -45,6 +45,14 @@
       "types": "./dist/prompt/index.d.ts",
       "import": "./dist/prompt/index.js"
     },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js"
+    },
+    "./image": {
+      "types": "./dist/image.d.ts",
+      "import": "./dist/image.js"
+    },
     "./styles.css": "./styles.css",
     "./styles.layer.css": "./styles.layer.css"
   },
@@ -59,7 +67,8 @@
   ],
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
-    "react-dom": "^18.0.0 || ^19.0.0"
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "takumi-js": "^2.23.0"
   },
   "peerDependenciesMeta": {
     "react": {
@@ -67,9 +76,14 @@
     },
     "react-dom": {
       "optional": true
+    },
+    "takumi-js": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@fontsource-variable/noto-emoji": "^5.3.3",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
@@ -77,6 +91,7 @@
     "mermaid": "12.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "takumi-js": "^2.23.2",
     "typescript": "^5.6.0",
     "vite": "^6.0.0",
     "vitest": "^5.0.5"

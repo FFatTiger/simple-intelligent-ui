@@ -61,6 +61,8 @@ describe("package import boundaries", () => {
             spec === "react" || spec === "react-dom",
             `${relFile} has unexpected external import "${spec}"`,
           ).toBe(true);
+        } else if (relFile === "src/image.tsx") {
+          expect(["node:fs", "node:path", "react", "react-dom/server", "takumi-js"], `${relFile} has unexpected external import "${spec}"`).toContain(spec);
         } else if (relFile.startsWith("src/")) {
           throw new Error(`Core/prompt file ${relFile} must have zero external dependencies, found "${spec}"`);
         } else if (relFile === "vitest.config.ts") {

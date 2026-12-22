@@ -135,6 +135,8 @@ You should see a card between two text blocks. Change a field and press the acti
 | `simple-intelligent-ui/styles.css` | Scoped card styles (`.hc`) with `--siu-*` light & dark CSS variables | None |
 | `simple-intelligent-ui/styles.layer.css` | Same styles inside `@layer siu` | None |
 | `simple-intelligent-ui/prompt` | `CARD_CHEATSHEET_*`, `CARD_GUIDE_*`, `MERMAID_GUIDE_*`, `getCardCheatsheet`, `getCardGuide`, `getMermaidGuide` | None |
+| `simple-intelligent-ui/render` | `expandCard`, `cardFields`, `resolveCard`, formula evaluation (`compileCard`, `evaluateCard`, `defaults`, `validFieldValue`): what a renderer without React needs | None |
+| `simple-intelligent-ui/image` | `cardImage`, `fontsource`: a card as a PNG, without a browser | `react`, `react-dom`, `takumi-js` (peer), Node.js |
 
 ### Mermaid diagrams in chat
 
@@ -204,6 +206,43 @@ Hosts can supply `getMermaidGuide()` in two ways: keep `references/mermaid.md` /
 A closed card can calculate from its own named fields. Root-level `<when>` and `<steps>` hold display content. Formula output renders as text. The library runs no model-provided scripts, network queries or external hooks. Set `formulas={false}` for historical replies that use braces literally. Password inputs turn off formulas for the whole card. Apply the same `formulas` and `hiddenExtraFieldKeys` options to plaintext exports. Hiding keys affects display and copy only. Authorize and validate actions in your host.
 
 `initialValues` seeds declared, non-sensitive fields once. Record values take precedence, and a completed record uses its result. Pass an array aligned with card indices to `InlineCardMessage`. `disabledReason` disables replies while keeping edits and browsing available. With `imagePolicy="click"`, readers authorize each HTTPS image URL before loading it. Pass `onOpenImage` to show card images in your own viewer: clicking an image calls it with the image's gallery (HTTPS images only), the clicked index and the trigger element, instead of opening the built-in lightbox. The host controls requests made by its own renderers and by `renderText` outside cards. Dynamic text and gated Markdown use the built-in renderer.
+
+### Cards outside the browser
+
+Chat platforms, native apps and terminals can show the same cards. The model keeps writing cards as usual; the host adapts them.
+
+`expandCard(card, { record, values, locale })` evaluates the formulas and splits a card into a few basic blocks: `text`, `markdown`, `list`, `table`, `image`, `quote`, `details`, `divider`, `field` and `actions`. A richer element, such as a trend or a checklist, is a `component` that carries its own `fallback` made of basic blocks. Draw the components your platform has, and walk into `fallback` for all others, so a card element added later still shows up:
+
+```ts
+import { cardFields, expandCard } from 'simple-intelligent-ui/render'
+
+const { state, title, nodes, secret } = expandCard(record.card, { record, locale: 'en' })
+
+function draw(node) {
+  if (node.type !== 'component') return drawBasic(node)
+  return native[node.tag]?.(node.element) ?? node.fallback.map(draw)
+}
+
+// Every field the user can fill in, wherever it sits in the card.
+const missing = cardFields(nodes).filter(field => !canCollect(field))
+```
+
+- `actions` carry the `id` to send back as `action_id` in `applyCardAction`. A quick choice also carries `choice`; its `__custom__` option needs text from the user first.
+- `state` is `open`, `submitted` or `expired`. Fields become answers and buttons disappear once a card is no longer open.
+- `secret` tells you the card holds a password field or a masked value. Masked values never appear in the blocks; keep such cards out of chats stored by someone else.
+- `visual: true` marks elements people read by shape (charts, progress, timelines). Where the platform has no equivalent, send a picture:
+
+```ts
+import { cardImage, fontsource } from 'simple-intelligent-ui/image'
+
+const fonts = [
+  ...fontsource('node_modules/@fontsource-variable/noto-sans-sc/index.css'),
+  ...fontsource('node_modules/@fontsource-variable/noto-emoji/index.css'),
+]
+const png = await cardImage({ body: { elements: [node.element] } }, { fonts, theme: 'dark' })
+```
+
+`cardImage` draws with [Takumi](https://takumi.kane.tw) (`npm install takumi-js`), so it needs no browser and makes no network requests: pass `images` for pictures from the web. Fields and buttons are left out, because nobody can press them; tabs, steps, slides and folds are laid out in full, and wide tables widen the picture. Mermaid diagrams need a browser and appear as source.
 
 ### Repairing broken cards out of sight
 

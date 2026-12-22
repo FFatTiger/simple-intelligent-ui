@@ -939,9 +939,12 @@ function CardBadgeView({ badge }: { badge: { text: unknown; tone?: string } }) {
   return <span {...part("badge",`hc-badge hc-badge-${tone}`)}>{cardText(badge.text)}</span>;
 }
 
+/** Chart width before anything can be measured; static rendering sets it. */
+export const LayoutWidth = createContext(0);
+
 function useElementWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(useContext(LayoutWidth));
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -970,9 +973,11 @@ function Sparkline({ values, tone }: { values: number[]; tone: string }) {
     return [x, y] as const;
   });
   const last = coords[coords.length - 1]!;
+  // SVG colors are also written as attributes: image renderers do not apply stylesheets inside an SVG.
+  const color = tone === "good" ? "var(--_siu-ok)" : tone === "bad" ? "var(--_siu-danger)" : "var(--_siu-text3)";
   return <svg className={`hc-spark hc-spark-${tone}`} viewBox={`0 0 ${width} ${height}`} width={width} height={height} aria-hidden="true">
-    <path d={coords.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx={last[0].toFixed(1)} cy={last[1].toFixed(1)} r="2" />
+    <path d={coords.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx={last[0].toFixed(1)} cy={last[1].toFixed(1)} r="2" fill={color} />
   </svg>;
 }
 
@@ -1034,6 +1039,8 @@ function CardProgressView({ element }: { element: any }) {
     )}
   </div>;
 }
+
+const faint = (percent: number) => `color-mix(in srgb, var(--_siu-text) ${percent}%, transparent)`;
 
 export const SHARE_COLORS = [
   "var(--share-c0)",
@@ -1105,7 +1112,7 @@ function CardShareView({ element }: { element: any }) {
     <div className="hc-share-ring-body">
       <div className="hc-share-donut" role="img" aria-label={`${totalLabel} ${totalText}`}>
         <svg viewBox="0 0 132 132" aria-hidden="true">
-          <circle className="hc-share-donut-bg" cx="66" cy="66" r={radius} fill="none" strokeWidth="18" />
+          <circle className="hc-share-donut-bg" cx="66" cy="66" r={radius} fill="none" stroke={faint(7)} strokeWidth="18" />
           {display.map((item, idx) => {
             if (item.value <= 0) return null;
             const segLen = (item.value / total) * circumference;
@@ -1217,7 +1224,7 @@ function CardTrendView({ element }: { element: any }) {
 function TrendPlot({element,series}:{element:any;series:any[]}) {
   const part=usePart();
   const {msg}=useCardCtx();
-  const samples:Sample[]|undefined=element[rows];
+  const samples:Sample[]|undefined=element[rows]??element.samples;
   const current=samples?.findIndex(r=>r.current)??-1;
   const title = element.title ? cardText(element.title) : "";
   const unit = element.unit ? cardText(element.unit) : undefined;
@@ -1315,10 +1322,10 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
       </div>
     </div>)}
   </div> : <svg className="hc-trend-svg" width={chartWidth} height={height} viewBox={`0 0 ${chartWidth} ${height}`} aria-hidden="true">
-    {ticks.map((tick, index) => <line key={index} className="hc-trend-gridline" x1={gutter} x2={gutter + plotWidth} y1={yAt(tick)} y2={yAt(tick)} />)}
-    {zeroY !== undefined ? <line className="hc-trend-zeroline" x1={gutter} x2={gutter + plotWidth} y1={zeroY} y2={zeroY} /> : null}
+    {ticks.map((tick, index) => <line key={index} className="hc-trend-gridline" stroke={faint(13)} strokeDasharray="3 4" x1={gutter} x2={gutter + plotWidth} y1={yAt(tick)} y2={yAt(tick)} />)}
+    {zeroY !== undefined ? <line className="hc-trend-zeroline" stroke={faint(7)} strokeDasharray="3 3" x1={gutter} x2={gutter + plotWidth} y1={zeroY} y2={zeroY} /> : null}
     <g className="hc-trend-data">
-      {samples && current>=0 && <line className="hc-trend-current-line" x1={xAt(current)} x2={xAt(current)} y1={padTop} y2={height-padBottom}/>}
+      {samples && current>=0 && <line className="hc-trend-current-line" stroke={faint(40)} strokeDasharray="4 3" x1={xAt(current)} x2={xAt(current)} y1={padTop} y2={height-padBottom}/>}
       {prepared.map((item, seriesIndex) => {
         const color = prepared.length === 1 ? SHARE_COLORS[0] : SHARE_COLORS[seriesIndex % SHARE_COLORS.length];
         const runs: Array<Array<{ index: number; value: number }>> = [];
@@ -1347,7 +1354,7 @@ function TrendPlot({element,series}:{element:any;series:any[]}) {
           )) : [])}
         </g>;
       })}
-      {samples && current>=0 && samples[current].values.map((y,i)=>y===null?null:<circle className="hc-trend-current-dot" key={i} cx={xAt(current)} cy={yAt(y)} r="4" fill={SHARE_COLORS[i]} />)}
+      {samples && current>=0 && samples[current].values.map((y,i)=>y===null?null:<circle className="hc-trend-current-dot" stroke="var(--_siu-card)" strokeWidth="2" key={i} cx={xAt(current)} cy={yAt(y)} r="4" fill={SHARE_COLORS[i]} />)}
     </g>
   </svg>;
 

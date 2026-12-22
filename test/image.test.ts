@@ -33,6 +33,12 @@ it("shows the pictures it is given", async () => {
   expect(Buffer.compare(await draw(one!), await draw(two!))).not.toBe(0);
 });
 
+it("leaves the header out of a card without a title", async () => {
+  const elements: Card["body"]["elements"] = [{ tag: "markdown", content: "Text" }];
+  const height = async (header?: Card["header"]) => size(await cardImage({ schema: "2.0", ...(header ? { header } : {}), body: { elements } }, { fonts }))[1];
+  expect(await height({ title: "Untitled card" })).toBeGreaterThan(await height());
+});
+
 it("grows for wide tables instead of cutting columns off", async () => {
   expect(size(await cardImage(card(table(3)), { fonts }))[0]).toBe(768);
   const wide = size(await cardImage(card(table(9)), { fonts }))[0];

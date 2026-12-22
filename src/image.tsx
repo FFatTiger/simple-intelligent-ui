@@ -6,9 +6,10 @@ import { measure, render, type FontLoader, type MeasuredNode } from "takumi-js";
 import { isCardField } from "./card-tree.js";
 import { resolveCard } from "./expand.js";
 import type { Policy } from "./formula.js";
-import { CardView, LayoutWidth } from "./react/CardView.js";
+import { CardRenderer, LayoutWidth } from "./react/CardView.js";
 import type { CardMessages } from "./react/messages.js";
 import type { Card, CardElement, CardText } from "./types.js";
+import { cardTitle } from "./validate.js";
 
 export interface CardImageOptions extends Policy {
   /** Fonts to draw with; `fontsource()` reads them from an installed Fontsource package. */
@@ -42,7 +43,7 @@ export async function cardImage(source: Card, options: CardImageOptions): Promis
     const html = renderToStaticMarkup(
       <div data-theme={theme} style={{ "--siu-card-width": "100%", ...tokens, boxSizing: "border-box", display: "block", width, padding: MARGIN, background: color("--_siu-panel"), fontFamily: "card" } as CSSProperties}>
         <LayoutWidth.Provider value={width - INSET}>
-          <CardView card={card} formulas={false} mermaid={false} motion={{ preset: "none" }} messages={options.messages}
+          <CardRenderer card={card} hideHeader={!cardTitle(card) && !card.header?.badge} formulas={false} mermaid={false} motion={{ preset: "none" }} messages={options.messages}
             renderMarkdown={({ text, className, inline }) => createElement(inline ? "span" : "div", { className, dangerouslySetInnerHTML: { __html: markdown(text, Boolean(inline)) } })} />
         </LayoutWidth.Provider>
       </div>,

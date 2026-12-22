@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
 ### Added
 
 - `simple-intelligent-ui/render`: `expandCard` splits a card into basic blocks for hosts without React or a DOM. Every element carries a fallback, so new elements still show on platforms that do not know them. `resolveCard` returns the card with its formulas evaluated, and the formula functions are exported for native renderers.

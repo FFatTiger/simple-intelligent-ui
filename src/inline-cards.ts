@@ -2642,7 +2642,7 @@ function parseCardBlock(block: Block, streaming: boolean): Extract<ReplySegment,
   {
     const problem = checkExtensions(elements, false, ctx.previews);
     if (problem) {
-      broken(ctx, problem.code, `${problem.path} 不符合卡片结构约束`);
+      broken(ctx, problem.code, `${problem.path} 不符合卡片结构约束${problem.code === "invalid_calc" ? "：calc 写在卡片最外层，名字用字母、数字、下划线，不和字段或别的 calc 重名，不用 true、false、and、or、not" : ""}`);
       if (problem.code === "limit_exceeded" || elements.some(e=>["steps","when","calc"].includes(e.tag))) elements = [{ tag: "div", text: "…" }];
     }
   }

@@ -377,7 +377,7 @@ Use 2–10 slides in a carousel. Supply title and cover. Alt defaults to title. 
 
 ## Local calculations and guided reading
 
-Use named fields on the same card. A root-level `<calc>` defines a unique intermediate value. Use a letter or underscore first, then letters, digits or underscores, up to 64 characters. Avoid reserved words, function names and the `__custom` suffix. Wrap expressions in braces. Plain text needs a declared reference. Empty or invalid values display as —. A host may disable calculation. A password field disables it for the entire card.
+Use named fields on the same card. A root-level `<calc>` defines a unique intermediate value. Use a letter or underscore first, then letters, digits or underscores, up to 64 characters. Avoid reserved words and the `__custom` suffix. Wrap expressions in braces. Plain text needs a declared reference. Empty or invalid values display as —. A host may disable calculation. A password field disables it for the entire card.
 
 ```xml
 <card title="Cost estimate">

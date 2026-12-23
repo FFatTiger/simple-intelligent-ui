@@ -480,7 +480,7 @@ carousel 放 2–10 个 slide。title 和 cover 必填，alt 默认标题。sour
 
 ## 本地计算与分步阅读
 
-引用同卡具名字段。根级 \`<calc>\` 定义唯一中间量。用字母或下划线开头，后接字母、数字或下划线，最多 64 字符，避开关键字、函数名和 \`__custom\` 后缀。表达式用花括号包住，普通正文须引用已声明的名称。空值或计算出错显示 —。接入方可以关闭计算，密码字段会让整卡停止计算。
+引用同卡具名字段。根级 \`<calc>\` 定义唯一中间量。用字母或下划线开头，后接字母、数字或下划线，最多 64 字符，避开关键字和 \`__custom\` 后缀。表达式用花括号包住，普通正文须引用已声明的名称。空值或计算出错显示 —。接入方可以关闭计算，密码字段会让整卡停止计算。
 
 \`\`\`xml
 <card title="费用估算">
@@ -897,7 +897,7 @@ Use 2–10 slides in a carousel. Supply title and cover. Alt defaults to title. 
 
 ## Local calculations and guided reading
 
-Use named fields on the same card. A root-level \`<calc>\` defines a unique intermediate value. Use a letter or underscore first, then letters, digits or underscores, up to 64 characters. Avoid reserved words, function names and the \`__custom\` suffix. Wrap expressions in braces. Plain text needs a declared reference. Empty or invalid values display as —. A host may disable calculation. A password field disables it for the entire card.
+Use named fields on the same card. A root-level \`<calc>\` defines a unique intermediate value. Use a letter or underscore first, then letters, digits or underscores, up to 64 characters. Avoid reserved words and the \`__custom\` suffix. Wrap expressions in braces. Plain text needs a declared reference. Empty or invalid values display as —. A host may disable calculation. A password field disables it for the entire card.
 
 \`\`\`xml
 <card title="Cost estimate">

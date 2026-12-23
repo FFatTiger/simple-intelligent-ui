@@ -108,12 +108,12 @@ export function isPlainNumberText(text: string): boolean {
   return Number.isFinite(Number(trimmed));
 }
 
+/** A function name is fine as a field or calc name: only `avg(` calls the function. */
 export function isValidFormulaIdentifier(name: string): boolean {
   if (
     !name ||
     [...name].length > 64 ||
     name.endsWith("__custom") ||
-    FUNCTION_ARITY.has(name) ||
     ["__proto__", "constructor", "prototype", "true", "false", "and", "or", "not"].includes(name)
   )
     return false;

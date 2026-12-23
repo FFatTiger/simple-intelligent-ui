@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { compileCard, evaluateCard } from "../src/formula.js";
 import { parseFormula } from "../src/expression.js";
-import type { Card } from "../src/index.js";
+import { parseReply, type Card } from "../src/index.js";
 const make = (content: string): Card => ({
   body: {
     elements: [
@@ -42,4 +42,11 @@ it("keeps constants and code literal and rejects dangerous or unresolved depende
   expect(result.card.body.elements[1]).toMatchObject({ content: "3 `{n}` {3} {unknown} 2" });
   card.body.elements.push({ tag: "calc", name: "a", value: "b" }, { tag: "calc", name: "b", value: "a" });
   expect(compileCard(card).diagnostics[0].code).toBe("cycle");
+});
+
+it("lets a field or calc share its name with a formula function", () => {
+  const [segment] = parseReply('<card><input name="max" type="number" label="Max"/><input name="b" type="number" label="B"/><calc name="avg" value="{round(avg(max, b), 0)}"/><stat label="Average" value="{avg}"/></card>').segments;
+  if (segment?.type !== "card") throw new Error("no card");
+  expect(segment.issues).toEqual([]);
+  expect(JSON.stringify(evaluateCard(compileCard(segment.card), { max: 3, b: 6 }).card)).toContain('"value":"5"');
 });

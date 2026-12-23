@@ -1261,3 +1261,14 @@ Value {x}. {1 < x < 10 is the range}
     expect(plain(50)).not.toContain("Between 1 and 10");
   });
 });
+
+it("moves what does not fit in a callout to right after it", () => {
+  const read = (inner: string) => parseReply(`<card title="Kiln"><callout tone="danger" title="Too hot">${inner}</callout><divider/></card>`).segments[0] as any;
+  const card = read('Open the vent. <badge tone="danger">now</badge>\n<details><summary>Readings</summary>1240 °C</details>\n<item title="Vent" badge="shut"/>');
+  expect(card.degraded).toBeFalsy();
+  expect(card.card.body.elements.slice(0, 3)).toMatchObject([{ tag: "callout", content: expect.stringContaining("Open the vent.") }, { tag: "collapsible_panel" }, { tag: "item", title: "Vent" }]);
+  expect(card.issues.every((issue: any) => issue.severity === "warning")).toBe(true);
+  expect(card.issues[0].code).toBe("callout_nesting");
+  // Buttons keep their own rule: one, at the end.
+  expect(read("Text<button>A</button><button>B</button>").degraded).toBe(true);
+});

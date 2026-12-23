@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A `<callout>` that holds more than text and one button, such as `<details>` or a list of items, no longer breaks the card: the extra content is shown right after the callout.
 - A field or `<calc>` can share its name with a formula function: `<calc name="avg" value="{avg(a, b)}" />` used to discard the whole card.
 - The issue for a rejected `<calc>` now says which rules it has to follow, so a host that asks the model to rewrite the card gets a usable hint.
 

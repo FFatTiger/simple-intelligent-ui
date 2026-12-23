@@ -2183,9 +2183,16 @@ function parseBody(body: string, ctx: Ctx): CardElement[] {
           const { inner, next, closed } = readInner();
           unknownAttrs(ctx, "callout", open.attrs);
           const title = trim(attrStr(open.attrs, "title"));
-          const { content, button } = tailButton(ctx, inner, closed);
+          // Lists, details and the like do not fit in a callout: keep them, right after it.
+          const nested = closed ? Array.from(tokens(inner)).find((token) => token.name !== "badge") : undefined;
+          const outside = nested?.open && nested.name !== "button" ? inner.slice(nested.start) : "";
+          const { content, button } = tailButton(ctx, outside ? inner.slice(0, nested!.start) : inner, closed);
           if (!content && !title && !button) issue(ctx, "empty_callout", "<callout> 没有内容，已忽略");
           else push({ tag: "callout", tone: calloutTone(ctx, attrStr(open.attrs, "tone")), ...(title ? { title } : {}), content: content ?? "", ...badgeAttrs(ctx, open), ...(button ? { button } : {}) });
+          if (outside) {
+            issue(ctx, "callout_nesting", "<callout> 里只放文字和末尾一个按钮，其余内容已移到它后面");
+            for (const element of parseBody(outside, ctx)) push(element);
+          }
           i = next;
           continue;
         }

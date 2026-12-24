@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-24
+
+### Added
+
+- `markdownBadges` on `CardView`, `InlineCardMessage` and `CardThemeProvider`: set it when your `renderMarkdown` draws `<badge>` tags itself. Card text with badges or calculated values then goes through your renderer, so its lists and headings are laid out instead of showing their `- ` and `#` marks.
+
+### Fixed
+
+- A `gantt` diagram is laid out for the width of a card. Its labels used to shrink until they could not be read on a phone, and dates that would run into each other on the axis are now left out.
+- A copyable `<item>` shows its title in full and cuts the value instead.
+
 ## [0.6.1] - 2026-12-22
 
 ### Fixed

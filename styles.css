@@ -564,10 +564,11 @@
 .hc .hc-item.hc-kv + .hc-item.hc-kv,
 .hc .hc-item + .hc-item.hc-kv,
 .hc .hc-item.hc-kv + .hc-item { border-top: 0; }
+/* The title is shown in full; a long value is cut, copying still takes all of it. */
 .hc .hc-kv-key {
-  flex: 0 1 auto;
+  flex: none;
   min-width: 0;
-  max-width: 48%;
+  max-width: 60%;
   display: flex;
   flex-direction: column;
   gap: 2px;

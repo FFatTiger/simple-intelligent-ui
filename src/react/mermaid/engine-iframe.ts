@@ -75,6 +75,23 @@ function buildSrcdoc(nonce: string, sessionToken: string): string {
     } catch (_) {}
   }
 
+  // Mermaid draws every date on a schedule's axis, even when they run into each other.
+  function thinTicks(svg) {
+    var box = document.createElement("div");
+    box.innerHTML = svg;
+    document.body.appendChild(box);
+    box.querySelectorAll(".grid").forEach(function(axis) {
+      var end = -Infinity;
+      axis.querySelectorAll(".tick text").forEach(function(label) {
+        var r = label.getBoundingClientRect();
+        if (r.left < end + 6) label.remove(); else end = r.right;
+      });
+    });
+    var out = new XMLSerializer().serializeToString(box.firstElementChild);
+    box.remove();
+    return out;
+  }
+
   port.onmessage = async function(ev) {
     var msg = ev && ev.data;
     if (!msg || typeof msg !== "object") return;
@@ -134,7 +151,7 @@ function buildSrcdoc(nonce: string, sessionToken: string): string {
           port.postMessage({ type: "result", reqId: reqId, ok: false, errorCode: "invalid" });
           return;
         }
-        port.postMessage({ type: "result", reqId: reqId, ok: true, svg: rendered.svg, family: String(family) });
+        port.postMessage({ type: "result", reqId: reqId, ok: true, svg: family === "gantt" ? thinTicks(rendered.svg) : rendered.svg, family: String(family) });
       } catch (err) {
         cleanupDom(renderId);
         port.postMessage({ type: "result", reqId: reqId, ok: false, errorCode: classifyError(err) });

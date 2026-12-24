@@ -420,7 +420,8 @@ export function buildMermaidConfig(dark: boolean): Record<string, unknown> {
     class: { htmlLabels: false, useMaxWidth: true },
     state: { useMaxWidth: true },
     er: { useMaxWidth: true },
-    gantt: { useMaxWidth: true },
+    // Laid out for a card, not for the page: at full page width the labels shrink to nothing on a phone.
+    gantt: { useMaxWidth: true, useWidth: 480, fontSize: 13, sectionFontSize: 13, barHeight: 24, leftPadding: 88, rightPadding: 40 },
     journey: { useMaxWidth: true },
     pie: { useMaxWidth: true },
     c4: { useMaxWidth: true },

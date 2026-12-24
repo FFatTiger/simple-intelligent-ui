@@ -437,6 +437,20 @@ describe.skipIf(!HAS_E2E_ENV)("mermaid engine real Chrome isolation & rendering"
       );
 
       expect(libReport.loadCalls).toBe(1);
+
+      // Schedules are laid out for a card, and dates on the axis stay apart.
+      const schedule = await page.evaluate(async (mermaidJs: string) => {
+        const engine = (window as any).__createMermaidEngine(async () => mermaidJs);
+        const { svg } = await engine.render("gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section A\n  First :a1, 2026-01-01, 5d\n  Second :after a1, 4d", { dark: false, id: "schedule" });
+        document.getElementById("mount-b")!.replaceChildren(svg);
+        const dates = [...svg.querySelectorAll(".grid .tick text")].map((t: any) => t.getBoundingClientRect());
+        const report = { width: svg.viewBox.baseVal.width, dates: dates.length, apart: dates.every((r, i) => !i || r.left > dates[i - 1]!.right) };
+        engine.dispose();
+        return report;
+      }, mermaidJs);
+      expect(schedule).toMatchObject({ width: 480, apart: true });
+      expect(schedule.dates).toBeGreaterThan(2);
+
       expect(libReport.sandboxAttrs).toBe("allow-scripts");
       expect(libReport.maxIframes).toBe(1);
       expect(libReport.iframesBeforeDispose).toBe(1);

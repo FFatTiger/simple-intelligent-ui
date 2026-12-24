@@ -51,6 +51,7 @@ interface CardRenderCtx {
   mermaid: ResolvedCardMermaid;
   streaming: boolean;
   renderMarkdown: (props: CardMarkdownProps) => ReactNode;
+  markdownBadges?: boolean;
   renderIcon?: (name: string, props: { size: number; w?: number; className?: string }) => ReactNode;
 }
 
@@ -70,12 +71,18 @@ function useCardCtx(): CardRenderCtx {
   return useContext(CardRenderContext);
 }
 
+/** Values and badges back into Markdown source. */
+function markdownSource(parts: FragmentToken[]): string {
+  return parts.map((t) => t.kind === "value" ? t.text.replace(/[\\`*_<~$&]/g, "\\$&") : t.kind === "badge" ? `<badge${t.tone ? ` tone="${t.tone}"` : ""}>${t.text}</badge>` : t.source).join("");
+}
+
 function CardMd({parts,...props}: CardMarkdownProps & {parts?:FragmentToken[]}) {
   const part=usePart();
-  const { renderMarkdown, msg, mermaid, streaming } = useCardCtx();
+  const { renderMarkdown, markdownBadges, msg, mermaid, streaming } = useCardCtx();
   const subtitle=props.className==='qs';
   const wrapper=subtitle?part('subtitle','qs'):{className:props.className};
   const click=useImagePolicy();
+  if (parts && markdownBadges && !click && !props.inline && !parts.some((t) => t.kind === "badge" && /[<>]/.test(t.text))) return <CardMd {...props} text={markdownSource(parts)} />;
   if (!props.inline && !subtitle && !parts && mermaid.enabled) {
     const parsed = splitMermaidMarkdown(props.text, { streaming });
     if (parsed.hasMermaid || parsed.pending) {
@@ -1988,6 +1995,11 @@ export interface CardViewProps extends Appearance {
   hiddenExtraFieldKeys?: readonly string[];
   /** Custom Markdown renderer for card markdown blocks, subtitles, and callouts. */
   renderMarkdown?: (props: CardMarkdownProps) => ReactNode;
+  /**
+   * Set when `renderMarkdown` draws `<badge tone="…">text</badge>` itself. Text with badges or calculated
+   * values then goes through it too; otherwise it is shown line by line, with list and heading marks as written.
+   */
+  markdownBadges?: boolean;
   /** Optional custom icon renderer override. */
   renderIcon?: (name: string, props: { size: number; w?: number; className?: string }) => ReactNode;
   /** Partial UI message overrides (English by default). */
@@ -2038,6 +2050,7 @@ function CardInstance({
   sourceHeader,
   initialValues: draft, disabledReason, imagePolicy, onOpenImage, hiddenExtraFieldKeys,
   renderMarkdown,
+  markdownBadges,
   renderIcon,
   messages,
   t: translate,
@@ -2058,8 +2071,8 @@ function CardInstance({
   const record: CardState = plan.invalid?{status:'open',card:plan.card}:providedRecord ?? { card: card ?? { body: { elements: [] } }, status: "open" };
   const msg = useMemo(() => createMessageLookup(messages, translate), [messages, translate]);
   const ctxValue = useMemo<CardRenderCtx>(
-    () => ({ msg, title: cardText(record.card.header?.title), mermaid: resolvedMermaid, streaming: skeleton, renderMarkdown: renderMarkdown ?? defaultRenderMarkdown, renderIcon }),
-    [msg, resolvedMermaid, skeleton, renderMarkdown, renderIcon, record.card.header?.title],
+    () => ({ msg, title: cardText(record.card.header?.title), mermaid: resolvedMermaid, streaming: skeleton, renderMarkdown: renderMarkdown ?? defaultRenderMarkdown, markdownBadges, renderIcon }),
+    [msg, resolvedMermaid, skeleton, renderMarkdown, markdownBadges, renderIcon, record.card.header?.title],
   );
   const isAssistantMode = mode === "assistant";
   const isQuickChoice = isAssistantMode && cardIsQuickChoice(record.card);

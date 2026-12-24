@@ -69,6 +69,21 @@ describe("simple-intelligent-ui/react CardView", () => {
     expect(customHtml).toContain("MD:Paragraph **strong**");
   });
 
+  it("sends badges and calculated values through a Markdown renderer that draws badges", () => {
+    const seg = parseReply('<card title="Checks">\n<input name="n" label="Seats" type="number" default="3" />\n- Blood: <badge tone="success">fine</badge>\n- Total: **{n * 2}** seats\n- Note: <badge>{n} left</badge>\n</card>').segments[0];
+    if (!seg || seg.type !== "card") throw new Error("expected card");
+    const seen: string[] = [];
+    const show = (markdownBadges?: boolean) => {
+      seen.length = 0;
+      return renderToStaticMarkup(<CardView card={seg.card} markdownBadges={markdownBadges} renderMarkdown={({ text }) => (seen.push(text), <i>{text}</i>)} />);
+    };
+    show(true);
+    expect(seen).toContain('- Blood: <badge tone="success">fine</badge>\n- Total: **6** seats\n- Note: <badge>3 left</badge>');
+    // A renderer that has not said so gets the finished badges, as before.
+    expect(show()).toContain('hc-badge');
+    expect(seen).toEqual([]);
+  });
+
   it("renders all semantic display components (stat, badge, item, progress, share, trend, bars, timeline, callout, table, columns, details)", () => {
     const reply = `<card title="Operations Snapshot" subtitle="Weekly check" badge="Healthy" tone="success">
 <stat label="Revenue" value="$12,400" note="+8%" tone="good" trend="100,110,120,124" />

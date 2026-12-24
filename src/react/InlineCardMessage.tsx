@@ -40,6 +40,8 @@ export interface InlineCardMessageProps {
   renderText?: (text: string, index: number) => ReactNode;
   /** Custom Markdown renderer passed into each CardView. */
   renderMarkdown?: (props: CardMarkdownProps) => ReactNode;
+  /** Set when `renderMarkdown` draws `<badge>` tags itself. See `CardViewProps`. */
+  markdownBadges?: boolean;
   /** Custom icon renderer override. */
   renderIcon?: (name: string, props: { size: number; w?: number; className?: string }) => ReactNode;
   /** Partial UI message overrides (English by default). */
@@ -89,6 +91,7 @@ export function InlineCardMessage({
   onValuesChange,
   renderText,
   renderMarkdown,
+  markdownBadges,
   renderIcon,
   messages,
   t,
@@ -209,6 +212,7 @@ export function InlineCardMessage({
               styles={cardStyles}
               classNames={cardClassNames}
               renderMarkdown={renderMarkdown}
+              markdownBadges={markdownBadges}
               renderIcon={renderIcon}
               messages={messages}
               t={t}

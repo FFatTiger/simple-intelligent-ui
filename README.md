@@ -429,7 +429,7 @@ import css from './example.module.css'
 </CardThemeProvider>
 ```
 
-`classNames` appends classes. `styles` merges keys per slot from outer provider to inner provider to instance, with `primaryButton` following `button` within each layer. Root `style` wins last. Class order alone does not determine CSS precedence. Providers can also set `messages`, `renderIcon` and `renderMarkdown`. Use `cardClassName`, `cardClassNames`, `cardStyles` and `cardStyle` on `InlineCardMessage`. Its own `className` or `style` creates a `message` wrapper.
+`classNames` appends classes. `styles` merges keys per slot from outer provider to inner provider to instance, with `primaryButton` following `button` within each layer. Root `style` wins last. Class order alone does not determine CSS precedence. Providers can also set `messages`, `renderIcon`, `renderMarkdown` and `markdownBadges`. Use `cardClassName`, `cardClassNames`, `cardStyles` and `cardStyle` on `InlineCardMessage`. Its own `className` or `style` creates a `message` wrapper.
 
 `CardSlot` covers `root`, `header`, `title`, `subtitle`, `badge`, `body`, `footer`, `actions`, `button`, `primaryButton`, `input`, `slider`, `rating`, `tabs`, `tab`, `stepper`, `callout`, `stat`, `item`, `chart`, `carousel`, `collage`, `flashcards`, `menu`, `sheet`, `lightbox` and `tooltip`. Target `data-siu-part` by slot name. Primary buttons use `button` with `data-variant="primary"`. The last four slots mount on the document body and inherit the originating card’s theme, palette, font and direction. Use their own slots for extra overrides because ancestor selectors stop at the portal boundary.
 

@@ -79,7 +79,7 @@ export function resolveMermaidLayers(layers: readonly (CardMermaidOption | undef
   }
   return { enabled, loadMermaid, controls };
 }
-export type CardTheme = Pick<CardViewProps, "motion" | "mermaid" | "classNames" | "styles" | "renderMarkdown" | "renderIcon" | "messages">;
+export type CardTheme = Pick<CardViewProps, "motion" | "mermaid" | "classNames" | "styles" | "renderMarkdown" | "markdownBadges" | "renderIcon" | "messages">;
 const Themes = createContext<readonly CardTheme[]>([]);
 export function useMermaid(override?: CardMermaidOption): ResolvedCardMermaid {
   const parents = useContext(Themes);
@@ -156,7 +156,7 @@ export function useTheme(props: CardViewProps) {
   const overlayMotion = motionProps(settings, false);
   const renderers: CardTheme = {};
   for (const layer of layers) {
-    if (layer.renderMarkdown) renderers.renderMarkdown = layer.renderMarkdown;
+    if (layer.renderMarkdown) Object.assign(renderers, { renderMarkdown: layer.renderMarkdown, markdownBadges: layer.markdownBadges });
     if (layer.renderIcon) renderers.renderIcon = layer.renderIcon;
     if (layer.messages) renderers.messages = { ...renderers.messages, ...layer.messages };
   }

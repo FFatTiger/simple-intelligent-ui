@@ -1432,14 +1432,20 @@ function CardCalloutView({ element, children }: { element: any; children?: React
   </div>;
 }
 
+/** 格子里的文字：<br> 是换行，行内的加粗、代码、链接照样画出来。 */
+function CardCellText({ text }: { text: string }) {
+  const source = text.replace(/[ \t]*<br\s*\/?>[ \t]*/gi, "\n");
+  return /[\n`*[]/.test(source) ? <CardMd inline text={source} parts={fragments(source)} /> : <>{source}</>;
+}
+
 function CardTableValue({ value, disabled }: { value: unknown; disabled?: boolean }) {
   const [checked, setChecked] = useState(typeof value === "boolean" ? value : false);
   if (typeof value === "boolean") return <button type="button" className={`hc-table-switch${checked ? " on" : ""}`} role="switch" aria-checked={checked} disabled={disabled} onClick={() => setChecked((current) => !current)}><span /></button>;
   if (isBadgeValue(value)) return <CardBadgeView badge={value} />;
   // 文字和徽标混写：文字照旧，徽标画成胶囊，和前面的字同一行
-  if (isTextWithBadges(value)) return <>{value.parts.map((part, index) => <Fragment key={index}>{index ? " " : null}{typeof part === "string" ? part : <CardBadgeView badge={part} />}</Fragment>)}</>;
+  if (isTextWithBadges(value)) return <>{value.parts.map((part, index) => <Fragment key={index}>{index ? " " : null}{typeof part === "string" ? <CardCellText text={part} /> : <CardBadgeView badge={part} />}</Fragment>)}</>;
   if (value === undefined || value === null || value === "") return <span className="hc-empty">—</span>;
-  return <span>{String(value)}</span>;
+  return <span><CardCellText text={String(value)} /></span>;
 }
 
 /** 表格：宽了就在框里左右滑，右边还有内容时压一层渐隐，看得出可以往右滑。 */

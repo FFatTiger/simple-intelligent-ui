@@ -84,6 +84,22 @@ describe("simple-intelligent-ui/react CardView", () => {
     expect(seen).toEqual([]);
   });
 
+  it("breaks lines and draws inline marks in table cells", () => {
+    const card = {
+      header: { title: "Venues" },
+      body: { elements: [{ tag: "table", columns: [{ name: "a", display_name: "Venue" }, { name: "b", display_name: "Gear" }], rows: [
+        { a: "Riverside<br>(first choice)", b: "`Type B` risers <br/> **4** rooms" },
+        { a: "Hall_2 <b>x</b>", b: { tag: "text_with_badges", parts: ["Six<br>rows", { tag: "badge", text: "New" }] } },
+      ] }] },
+    };
+    const html = renderToStaticMarkup(<CardView record={{ id: "t", card, status: "open" } as any} />);
+    expect(html).toContain("Riverside\n(first choice)");
+    expect(html).toContain("<code>Type B</code> risers\n<strong>4</strong> rooms");
+    expect(html).toContain("Six\nrows");
+    expect(html).toContain("Hall_2 &lt;b&gt;x&lt;/b&gt;");
+    expect(html).not.toContain("&lt;br");
+  });
+
   it("renders all semantic display components (stat, badge, item, progress, share, trend, bars, timeline, callout, table, columns, details)", () => {
     const reply = `<card title="Operations Snapshot" subtitle="Weekly check" badge="Healthy" tone="success">
 <stat label="Revenue" value="$12,400" note="+8%" tone="good" trend="100,110,120,124" />

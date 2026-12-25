@@ -2837,9 +2837,9 @@ const t = (v: unknown): string => (typeof v === "string" ? v : v && typeof v ===
 
 /** 表格单元格的文字版：徽标写成 `[词]`，混写的按先后排。 */
 function tableCellText(value: unknown): string {
-  if (typeof value !== "object" || value === null) return String(value ?? "");
+  if (typeof value !== "object" || value === null) return String(value ?? "").replace(/\s*<br\s*\/?>\s*/gi, " ");
   if ((value as { tag?: unknown }).tag === "text_with_badges") {
-    return ((value as { parts?: unknown[] }).parts ?? []).map((part) => (typeof part === "string" ? part : `[${t((part as { text?: unknown }).text)}]`)).join(" ");
+    return ((value as { parts?: unknown[] }).parts ?? []).map((part) => (typeof part === "string" ? tableCellText(part) : `[${t((part as { text?: unknown }).text)}]`)).join(" ");
   }
   return `[${t((value as { text?: unknown }).text)}]`;
 }
